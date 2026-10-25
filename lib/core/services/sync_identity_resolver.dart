@@ -48,10 +48,12 @@ class SyncIdentityResolver {
     final people = await _database.getAllPeople(includeDeleted: true);
     final localUuidByUuid = <String, String>{};
     for (final person in people) {
-      localUuidByUuid[person.uuid] = person.uuid;
+      localUuidByUuid.putIfAbsent(person.uuid, () => person.uuid);
       final syncedRemoteUuid = person.syncedRemoteUuid;
       if (syncedRemoteUuid != null && syncedRemoteUuid.isNotEmpty) {
-        localUuidByUuid[syncedRemoteUuid] = person.uuid;
+        if (person.uuid != syncedRemoteUuid) {
+          localUuidByUuid[syncedRemoteUuid] = person.uuid;
+        }
       }
     }
     return uuids.map((uuid) => localUuidByUuid[uuid] ?? uuid).toList();

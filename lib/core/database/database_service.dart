@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_data_scope.dart';
+import '../network/cache_session.dart';
 import '../models/ledger.dart';
 import '../models/local_profile.dart';
 import '../models/person.dart';
@@ -18,26 +20,66 @@ class DatabaseService {
   DatabaseService({this.scope = const LocalDataScope.guest()});
 
   final LocalDataScope scope;
+
+  // One queue for every instance and scope. Composite mutations (claims and
+  // reference replacement) hold the same lock, so they cannot lose row writes.
+  static bool _storageBusy = false;
+  static final _storageQueue = <void Function()>[];
+  static final _storageZoneKey = Object();
+
+  static void _drainStorageQueue() {
+    if (_storageBusy || _storageQueue.isEmpty) return;
+    _storageBusy = true;
+    _storageQueue.removeAt(0)();
+  }
+
+  Future<T> exclusive<T>(Future<T> Function() action) {
+    if (Zone.current[_storageZoneKey] == true) return action();
+    final result = Completer<T>();
+    final callerZone = Zone.current;
+    _storageQueue.add(() {
+      callerZone.run(() async {
+        try {
+          final value = await runZoned(
+            action,
+            zoneValues: {_storageZoneKey: true},
+          );
+          _storageBusy = false;
+          _drainStorageQueue();
+          result.complete(value);
+        } catch (error, stack) {
+          _storageBusy = false;
+          _drainStorageQueue();
+          result.completeError(error, stack);
+        }
+      });
+    });
+    _drainStorageQueue();
+    return result.future;
+  }
+
   Future<void>? _migrationFuture;
 
   Future<void> init() async {
-    await _ensureReady();
-    if (!scope.isGuest) return;
+    return exclusive(() async {
+      await _ensureReady();
+      if (!scope.isGuest) return;
 
-    final profile = await const LocalProfileStore().read();
-    final people = await _readPeople();
-    if (people.isEmpty) {
-      await _writePeople([
-        Person()
-          ..id = 1
-          ..uuid = 'self'
-          ..isLocalSelf = true
-          ..name = profile.normalizedNickname
-          ..avatar = profile.personAvatar,
-      ]);
-      return;
-    }
-    await _syncLocalSelfPerson(people, profile);
+      final profile = await const LocalProfileStore().read();
+      final people = await _readPeople();
+      if (people.isEmpty) {
+        await _writePeople([
+          Person()
+            ..id = 1
+            ..uuid = 'self'
+            ..isLocalSelf = true
+            ..name = profile.normalizedNickname
+            ..avatar = profile.personAvatar,
+        ]);
+        return;
+      }
+      await _syncLocalSelfPerson(people, profile);
+    });
   }
 
   Future<void> _ensureReady() {
@@ -46,6 +88,7 @@ class DatabaseService {
 
   Future<void> _migrateLegacyStore() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!await CacheSession.isCurrent()) return;
     if (prefs.getBool(_migrationKey) != true) {
       final oldLedgers = (await _readJsonList(
         _legacyLedgersKey,
@@ -92,11 +135,129 @@ class DatabaseService {
       await _writeMigratedLedgers(oldLedgers);
       await _writeMigratedPeople(oldPeople);
       await _writeMigratedTransactions(oldTransactions);
+      if (!await CacheSession.isCurrent()) return;
       await prefs.setBool(_migrationKey, true);
       await prefs.remove(_legacyPeopleKey);
       await prefs.remove(_legacyLedgersKey);
       await prefs.remove(_legacyTransactionsKey);
     }
+    await _repairGuestCloudOwnership();
+  }
+
+  Future<void> _repairGuestCloudOwnership() async {
+    const guest = LocalDataScope.guest();
+    final ledgers = await _readLedgersForScope(guest);
+    final cloud = ledgers.where((l) => l.isCloudManaged).toList();
+    final people = await _readPeopleForScope(guest);
+    if (cloud.isEmpty && !people.any((p) => p.hasSyncedRemoteCopy)) return;
+    final transactions = await _readTransactionsForScope(guest);
+    final cloudIds = {for (final l in cloud) l.uuid};
+    final localReferences = {
+      for (final l in ledgers.where((l) => !cloudIds.contains(l.uuid)))
+        ...l.personUuids,
+      for (final t in transactions.where(
+        (t) => !cloudIds.contains(t.ledgerUuid),
+      ))
+        ...t.personUuids,
+      for (final t in transactions.where(
+        (t) => !cloudIds.contains(t.ledgerUuid),
+      ))
+        if (t.payerPersonUuid != null) t.payerPersonUuid!,
+    };
+    final ownersByPerson = <String, Set<String?>>{};
+    final ownerByLedger = <String, String?>{};
+    final quarantine = await _readJsonList(
+      'local_store.guest.cloud_quarantine.v1',
+    );
+    for (final l in cloud) {
+      final candidate = l.cacheOwnerUserUuid?.trim();
+      final owner = candidate == null || candidate.isEmpty ? null : candidate;
+      ownerByLedger[l.uuid] = owner;
+      final refs = {
+        ...l.personUuids,
+        for (final t in transactions.where((t) => t.ledgerUuid == l.uuid))
+          ...t.personUuids,
+        for (final t in transactions.where((t) => t.ledgerUuid == l.uuid))
+          if (t.payerPersonUuid != null) t.payerPersonUuid!,
+      };
+      for (final id in refs) {
+        ownersByPerson.putIfAbsent(id, () => {}).add(owner);
+      }
+      if (owner == null) {
+        quarantine.add({'entityType': 'ledger', 'value': _ledgerToJson(l)});
+      } else {
+        final target = LocalDataScope.account(owner);
+        final existing = await _readLedgersForScope(target);
+        if (!existing.any(
+          (item) =>
+              item.uuid == l.uuid || item.remoteSyncUuid == l.remoteSyncUuid,
+        )) {
+          l.localAccountUuid = owner;
+          existing.add(l);
+          await _writeLedgersForScope(target, existing);
+        }
+      }
+    }
+    // A crash between the old invite's person and ledger saves could leave an
+    // orphan cloud person. Its explicit linked account is the only safe owner.
+    for (final person in people) {
+      if (ownersByPerson.containsKey(person.uuid) ||
+          localReferences.contains(person.uuid) ||
+          !person.hasSyncedRemoteCopy) {
+        continue;
+      }
+      final owner = person.linkedUserUuid?.trim();
+      ownersByPerson[person.uuid] = {
+        owner == null || owner.isEmpty ? null : owner,
+      };
+    }
+    for (final p in people.where((p) => ownersByPerson.containsKey(p.uuid))) {
+      final owners = ownersByPerson[p.uuid]!;
+      final owner = owners.length == 1 ? owners.single : null;
+      if (owner == null) {
+        quarantine.add({'entityType': 'person', 'value': _personToJson(p)});
+      } else {
+        final target = LocalDataScope.account(owner);
+        final existing = await _readPeopleForScope(target);
+        if (!existing.any((item) => item.uuid == p.uuid)) {
+          existing.add(Person.copy(p)..localAccountUuid = owner);
+          await _writePeopleForScope(target, existing);
+        }
+      }
+    }
+    for (final t in transactions.where(
+      (t) => cloudIds.contains(t.ledgerUuid),
+    )) {
+      final owner = ownerByLedger[t.ledgerUuid];
+      if (owner == null) {
+        quarantine.add({
+          'entityType': 'transaction',
+          'value': _transactionToJson(t),
+        });
+      } else {
+        final target = LocalDataScope.account(owner);
+        final existing = await _readTransactionsForScope(target);
+        if (!existing.any((item) => item.uuid == t.uuid)) {
+          t.localAccountUuid = owner;
+          existing.add(t);
+          await _writeTransactionsForScope(target, existing);
+        }
+      }
+    }
+    // Preserve uncertain records for recovery, outside all visible namespaces.
+    if (quarantine.isNotEmpty) {
+      await _writeJsonList('local_store.guest.cloud_quarantine.v1', quarantine);
+    }
+    ledgers.removeWhere((l) => cloudIds.contains(l.uuid));
+    people.removeWhere(
+      (p) =>
+          ownersByPerson.containsKey(p.uuid) &&
+          !localReferences.contains(p.uuid),
+    );
+    transactions.removeWhere((t) => cloudIds.contains(t.ledgerUuid));
+    await _writeLedgersForScope(guest, ledgers);
+    await _writePeopleForScope(guest, people);
+    await _writeTransactionsForScope(guest, transactions);
   }
 
   Future<void> _writeMigratedLedgers(List<Ledger> ledgers) async {
@@ -172,346 +333,375 @@ class DatabaseService {
 
   // Person operations
   Future<List<Person>> getAllPeople({bool includeDeleted = false}) async {
-    await _ensureReady();
-    final people = await _visiblePeople();
-    if (includeDeleted) return people;
-    return people.where((person) => !person.isDeleted).toList();
+    return exclusive(() async {
+      await _ensureReady();
+      final people = await _visiblePeople();
+      if (includeDeleted) return people;
+      return people.where((person) => !person.isDeleted).toList();
+    });
   }
 
   Future<void> savePerson(Person person) async {
-    await _ensureReady();
-    final target = await _personTargetScope(person);
-    final people = await _readPeopleForScope(target);
-    _upsertByUuid<Person>(
-      people,
-      person,
-      uuidOf: (value) => value.uuid,
-      assignId: (value) => value.id = _nextId(people.map((item) => item.id)),
-    );
-    await _writePeopleForScope(target, people);
+    return exclusive(() async {
+      await _ensureReady();
+      final target = await _personTargetScope(person);
+      final people = await _readPeopleForScope(target);
+      _upsertByUuid<Person>(
+        people,
+        person,
+        uuidOf: (value) => value.uuid,
+        assignId: (value) => value.id = _nextId(people.map((item) => item.id)),
+      );
+      await _writePeopleForScope(target, people);
+    });
   }
 
   Future<void> deletePerson(String uuid) async {
-    await _ensureReady();
-    final found = await _findPersonWithScope(uuid);
-    if (found == null) return;
-    found.value.isDeleted = true;
-    await _writePeopleForScope(found.key, await _readPeopleForScope(found.key));
+    return exclusive(() async {
+      await _ensureReady();
+      final found = await _findPersonWithScope(uuid);
+      if (found == null) return;
+      final people = await _readPeopleForScope(found.key);
+      final person = people.where((item) => item.uuid == uuid).firstOrNull;
+      if (person == null) return;
+      person.isDeleted = true;
+      await _writePeopleForScope(found.key, people);
+    });
   }
 
   Future<void> replacePersonUuidReferences({
     required String oldUuid,
     required String newUuid,
   }) async {
-    await _ensureReady();
-    if (oldUuid == newUuid) return;
+    return exclusive(() async {
+      await _ensureReady();
+      if (oldUuid == newUuid) return;
 
-    for (final target in _visibleScopes()) {
-      final people = await _readPeopleForScope(target);
-      final oldIndex = people.indexWhere((person) => person.uuid == oldUuid);
-      final newIndex = people.indexWhere((person) => person.uuid == newUuid);
-      if (oldIndex != -1 && newIndex != -1) {
-        people.removeAt(oldIndex);
-      } else if (oldIndex != -1) {
-        people[oldIndex].uuid = newUuid;
-      }
-      await _writePeopleForScope(target, people);
+      for (final target in _visibleScopes()) {
+        final people = await _readPeopleForScope(target);
+        final oldIndex = people.indexWhere((person) => person.uuid == oldUuid);
+        final newIndex = people.indexWhere((person) => person.uuid == newUuid);
+        if (oldIndex != -1 && newIndex != -1) {
+          people.removeAt(oldIndex);
+        } else if (oldIndex != -1) {
+          people[oldIndex].uuid = newUuid;
+        }
+        await _writePeopleForScope(target, people);
 
-      final ledgers = await _readLedgersForScope(target);
-      var ledgersChanged = false;
-      for (final ledger in ledgers) {
-        if (!ledger.personUuids.contains(oldUuid)) continue;
-        ledger.personUuids = ledger.personUuids
-            .map((uuid) => uuid == oldUuid ? newUuid : uuid)
-            .toSet()
-            .toList();
-        ledgersChanged = true;
-      }
-      if (ledgersChanged) await _writeLedgersForScope(target, ledgers);
-
-      final transactions = await _readTransactionsForScope(target);
-      var transactionsChanged = false;
-      for (final transaction in transactions) {
-        if (transaction.personUuids.contains(oldUuid)) {
-          transaction.personUuids = transaction.personUuids
+        final ledgers = await _readLedgersForScope(target);
+        var ledgersChanged = false;
+        for (final ledger in ledgers) {
+          if (!ledger.personUuids.contains(oldUuid)) continue;
+          ledger.personUuids = ledger.personUuids
               .map((uuid) => uuid == oldUuid ? newUuid : uuid)
               .toSet()
               .toList();
-          transactionsChanged = true;
+          ledgersChanged = true;
         }
-        if (transaction.payerPersonUuid == oldUuid) {
-          transaction.payerPersonUuid = newUuid;
-          transactionsChanged = true;
+        if (ledgersChanged) await _writeLedgersForScope(target, ledgers);
+
+        final transactions = await _readTransactionsForScope(target);
+        var transactionsChanged = false;
+        for (final transaction in transactions) {
+          if (transaction.personUuids.contains(oldUuid)) {
+            transaction.personUuids = transaction.personUuids
+                .map((uuid) => uuid == oldUuid ? newUuid : uuid)
+                .toSet()
+                .toList();
+            transactionsChanged = true;
+          }
+          if (transaction.payerPersonUuid == oldUuid) {
+            transaction.payerPersonUuid = newUuid;
+            transactionsChanged = true;
+          }
+        }
+        if (transactionsChanged) {
+          await _writeTransactionsForScope(target, transactions);
         }
       }
-      if (transactionsChanged) {
-        await _writeTransactionsForScope(target, transactions);
-      }
-    }
+    });
   }
 
   // Ledger operations
   Future<List<Ledger>> getAllLedgers({bool includeDeleted = false}) async {
-    await _ensureReady();
-    final ledgers = await _visibleLedgers();
-    final visible = includeDeleted
-        ? ledgers
-        : ledgers.where((ledger) => !ledger.isDeleted).toList();
-    visible.sort((left, right) => right.sortOrder.compareTo(left.sortOrder));
-    return visible;
+    return exclusive(() async {
+      await _ensureReady();
+      final ledgers = await _visibleLedgers();
+      final visible = includeDeleted
+          ? ledgers
+          : ledgers.where((ledger) => !ledger.isDeleted).toList();
+      visible.sort((left, right) => right.sortOrder.compareTo(left.sortOrder));
+      return visible;
+    });
   }
 
   Future<void> saveLedger(Ledger ledger) async {
-    await _ensureReady();
-    final target = await _ledgerTargetScope(ledger);
-    final ledgers = await _readLedgersForScope(target);
-    _upsertByUuid<Ledger>(
-      ledgers,
-      ledger,
-      uuidOf: (value) => value.uuid,
-      assignId: (value) => value.id = _nextId(ledgers.map((item) => item.id)),
-    );
-    await _writeLedgersForScope(target, ledgers);
+    return exclusive(() async {
+      await _ensureReady();
+      final target = await _ledgerTargetScope(ledger);
+      final ledgers = await _readLedgersForScope(target);
+      _upsertByUuid<Ledger>(
+        ledgers,
+        ledger,
+        uuidOf: (value) => value.uuid,
+        assignId: (value) => value.id = _nextId(ledgers.map((item) => item.id)),
+      );
+      await _writeLedgersForScope(target, ledgers);
+    });
   }
 
   Future<void> claimLedger(String uuid, String accountUuid) async {
-    await _ensureReady();
-    final guestScope = const LocalDataScope.guest();
-    final accountScope = LocalDataScope.account(accountUuid);
-    final guestLedgers = await _readLedgersForScope(guestScope);
-    final ledger = guestLedgers.where((item) => item.uuid == uuid).firstOrNull;
-    if (ledger == null) return;
+    return exclusive(() async {
+      await _ensureReady();
+      final guestScope = const LocalDataScope.guest();
+      final accountScope = LocalDataScope.account(accountUuid);
+      final guestLedgers = await _readLedgersForScope(guestScope);
+      final ledger = guestLedgers
+          .where((item) => item.uuid == uuid)
+          .firstOrNull;
+      if (ledger == null) return;
 
-    final guestPeople = await _readPeopleForScope(guestScope);
-    final guestTransactions = await _readTransactionsForScope(guestScope);
-    final personUuids = <String>{
-      ...ledger.personUuids,
-      for (final transaction in guestTransactions)
-        if (transaction.ledgerUuid == uuid) ...transaction.personUuids,
-      for (final transaction in guestTransactions)
-        if (transaction.ledgerUuid == uuid &&
-            transaction.payerPersonUuid != null)
-          transaction.payerPersonUuid!,
-    };
-    final accountPeople = await _readPeopleForScope(accountScope);
-    final referencedByOtherGuestLedger = <String>{
-      for (final item in guestLedgers)
-        if (item.uuid != uuid) ...item.personUuids,
-      for (final item in guestTransactions)
-        if (item.ledgerUuid != uuid) ...item.personUuids,
-      for (final item in guestTransactions)
-        if (item.ledgerUuid != uuid && item.payerPersonUuid != null)
-          item.payerPersonUuid!,
-    };
-    final profile = await LocalProfileStore(scope: accountScope).read();
-    final claimedUuidByGuestUuid = <String, String>{};
-    final people = <Person>[];
-    for (final source in guestPeople) {
-      if (!personUuids.contains(source.uuid)) continue;
-      final needsCopyUuid =
-          referencedByOtherGuestLedger.contains(source.uuid) ||
-          accountPeople.any((person) => person.uuid == source.uuid);
-      final person = Person.copy(source)
-        ..uuid = needsCopyUuid ? 'claimed:$uuid:${source.uuid}' : source.uuid
+      final guestPeople = await _readPeopleForScope(guestScope);
+      final guestTransactions = await _readTransactionsForScope(guestScope);
+      final personUuids = <String>{
+        ...ledger.personUuids,
+        for (final transaction in guestTransactions)
+          if (transaction.ledgerUuid == uuid) ...transaction.personUuids,
+        for (final transaction in guestTransactions)
+          if (transaction.ledgerUuid == uuid &&
+              transaction.payerPersonUuid != null)
+            transaction.payerPersonUuid!,
+      };
+      final accountPeople = await _readPeopleForScope(accountScope);
+      final referencedByOtherGuestLedger = <String>{
+        for (final item in guestLedgers)
+          if (item.uuid != uuid) ...item.personUuids,
+        for (final item in guestTransactions)
+          if (item.ledgerUuid != uuid) ...item.personUuids,
+        for (final item in guestTransactions)
+          if (item.ledgerUuid != uuid && item.payerPersonUuid != null)
+            item.payerPersonUuid!,
+      };
+      final profile = await LocalProfileStore(scope: accountScope).read();
+      final claimedUuidByGuestUuid = <String, String>{};
+      final people = <Person>[];
+      for (final source in guestPeople) {
+        if (!personUuids.contains(source.uuid)) continue;
+        final needsCopyUuid =
+            referencedByOtherGuestLedger.contains(source.uuid) ||
+            accountPeople.any((person) => person.uuid == source.uuid);
+        final person = Person.copy(source)
+          ..uuid = needsCopyUuid ? 'claimed:$uuid:${source.uuid}' : source.uuid
+          ..localAccountUuid = accountUuid
+          ..pendingLedgerUuid = uuid;
+        if (!ledger.hasSyncedRemoteCopy) {
+          person
+            ..syncedRemoteUuid = null
+            ..version = 1;
+        }
+        if (person.representsLocalSelf) {
+          person
+            ..linkedUserUuid = accountUuid
+            ..name = profile.normalizedNickname
+            ..avatar = profile.personAvatar;
+        }
+        claimedUuidByGuestUuid[source.uuid] = person.uuid;
+        people.add(person);
+      }
+      String claimedUuid(String original) =>
+          claimedUuidByGuestUuid[original] ?? original;
+      final transactions = guestTransactions
+          .where((transaction) => transaction.ledgerUuid == uuid)
+          .map(
+            (transaction) => transaction
+              ..localAccountUuid = accountUuid
+              ..personUuids = transaction.personUuids.map(claimedUuid).toList()
+              ..payerPersonUuid = transaction.payerPersonUuid == null
+                  ? null
+                  : claimedUuid(transaction.payerPersonUuid!),
+          )
+          .toList();
+      final claimedLedger = ledger
         ..localAccountUuid = accountUuid
-        ..pendingLedgerUuid = uuid;
-      if (!ledger.hasSyncedRemoteCopy) {
-        person
-          ..syncedRemoteUuid = null
-          ..version = 1;
-      }
-      if (person.representsLocalSelf) {
-        person
-          ..linkedUserUuid = accountUuid
-          ..name = profile.normalizedNickname
-          ..avatar = profile.personAvatar;
-      }
-      claimedUuidByGuestUuid[source.uuid] = person.uuid;
-      people.add(person);
-    }
-    String claimedUuid(String original) =>
-        claimedUuidByGuestUuid[original] ?? original;
-    final transactions = guestTransactions
-        .where((transaction) => transaction.ledgerUuid == uuid)
-        .map(
-          (transaction) => transaction
-            ..localAccountUuid = accountUuid
-            ..personUuids = transaction.personUuids.map(claimedUuid).toList()
-            ..payerPersonUuid = transaction.payerPersonUuid == null
-                ? null
-                : claimedUuid(transaction.payerPersonUuid!),
-        )
-        .toList();
-    final claimedLedger = ledger
-      ..localAccountUuid = accountUuid
-      ..personUuids = ledger.personUuids.map(claimedUuid).toList()
-      ..claimPending = true;
+        ..personUuids = ledger.personUuids.map(claimedUuid).toList()
+        ..claimPending = true;
 
-    final accountLedgers = await _readLedgersForScope(accountScope);
-    _upsertByUuid<Ledger>(
-      accountLedgers,
-      claimedLedger,
-      uuidOf: (value) => value.uuid,
-      assignId: (value) =>
-          value.id = _nextId(accountLedgers.map((item) => item.id)),
-    );
-    await _writeLedgersForScope(accountScope, accountLedgers);
-
-    for (final person in people) {
-      _upsertByUuid<Person>(
-        accountPeople,
-        person,
+      final accountLedgers = await _readLedgersForScope(accountScope);
+      _upsertByUuid<Ledger>(
+        accountLedgers,
+        claimedLedger,
         uuidOf: (value) => value.uuid,
         assignId: (value) =>
-            value.id = _nextId(accountPeople.map((item) => item.id)),
+            value.id = _nextId(accountLedgers.map((item) => item.id)),
       );
-    }
-    await _writePeopleForScope(accountScope, accountPeople);
+      await _writeLedgersForScope(accountScope, accountLedgers);
 
-    final accountTransactions = await _readTransactionsForScope(accountScope);
-    for (final transaction in transactions) {
-      _upsertByUuid<TransactionRecord>(
-        accountTransactions,
-        transaction,
-        uuidOf: (value) => value.uuid,
-        assignId: (value) =>
-            value.id = _nextId(accountTransactions.map((item) => item.id)),
+      for (final person in people) {
+        _upsertByUuid<Person>(
+          accountPeople,
+          person,
+          uuidOf: (value) => value.uuid,
+          assignId: (value) =>
+              value.id = _nextId(accountPeople.map((item) => item.id)),
+        );
+      }
+      await _writePeopleForScope(accountScope, accountPeople);
+
+      final accountTransactions = await _readTransactionsForScope(accountScope);
+      for (final transaction in transactions) {
+        _upsertByUuid<TransactionRecord>(
+          accountTransactions,
+          transaction,
+          uuidOf: (value) => value.uuid,
+          assignId: (value) =>
+              value.id = _nextId(accountTransactions.map((item) => item.id)),
+        );
+      }
+      await _writeTransactionsForScope(accountScope, accountTransactions);
+
+      guestLedgers.removeWhere((item) => item.uuid == uuid);
+      guestTransactions.removeWhere((item) => item.ledgerUuid == uuid);
+      guestPeople.removeWhere(
+        (person) =>
+            personUuids.contains(person.uuid) &&
+            !referencedByOtherGuestLedger.contains(person.uuid),
       );
-    }
-    await _writeTransactionsForScope(accountScope, accountTransactions);
-
-    guestLedgers.removeWhere((item) => item.uuid == uuid);
-    guestTransactions.removeWhere((item) => item.ledgerUuid == uuid);
-    guestPeople.removeWhere(
-      (person) =>
-          personUuids.contains(person.uuid) &&
-          !referencedByOtherGuestLedger.contains(person.uuid),
-    );
-    // Older claims mutated retained guest records in place. Restore their scope.
-    for (final person in guestPeople) {
-      if (personUuids.contains(person.uuid)) person.localAccountUuid = null;
-    }
-    await _writeLedgersForScope(guestScope, guestLedgers);
-    await _writePeopleForScope(guestScope, guestPeople);
-    await _writeTransactionsForScope(guestScope, guestTransactions);
+      // Older claims mutated retained guest records in place. Restore their scope.
+      for (final person in guestPeople) {
+        if (personUuids.contains(person.uuid)) person.localAccountUuid = null;
+      }
+      await _writeLedgersForScope(guestScope, guestLedgers);
+      await _writePeopleForScope(guestScope, guestPeople);
+      await _writeTransactionsForScope(guestScope, guestTransactions);
+    });
   }
 
   Future<void> releaseLedgerClaim(String uuid) async {
-    await _ensureReady();
-    if (!scope.isAccount) return;
-    final accountScope = scope;
-    final accountLedgers = await _readLedgersForScope(accountScope);
-    final ledger = accountLedgers
-        .where((item) => item.uuid == uuid)
-        .firstOrNull;
-    if (ledger == null || !ledger.claimPending) return;
-    final guestScope = const LocalDataScope.guest();
-    final accountPeople = await _readPeopleForScope(accountScope);
-    final accountTransactions = await _readTransactionsForScope(accountScope);
-    final guestLedgers = await _readLedgersForScope(guestScope);
-    final guestPeople = await _readPeopleForScope(guestScope);
-    final guestTransactions = await _readTransactionsForScope(guestScope);
-
-    ledger
-      ..localAccountUuid = null
-      ..claimPending = false
-      ..cloudPolicy = LedgerCloudPolicy.localOnly
-      ..pendingSync = false
-      ..syncError = null;
-    _upsertByUuid<Ledger>(
-      guestLedgers,
-      ledger,
-      uuidOf: (value) => value.uuid,
-      assignId: (value) =>
-          value.id = _nextId(guestLedgers.map((item) => item.id)),
-    );
-    for (final transaction in accountTransactions.where(
-      (item) => item.ledgerUuid == uuid,
-    )) {
-      transaction.localAccountUuid = null;
-      _upsertByUuid<TransactionRecord>(
-        guestTransactions,
-        transaction,
-        uuidOf: (value) => value.uuid,
-        assignId: (value) =>
-            value.id = _nextId(guestTransactions.map((item) => item.id)),
-      );
-    }
-    for (final personUuid in ledger.personUuids) {
-      final person = accountPeople
-          .where((item) => item.uuid == personUuid)
+    return exclusive(() async {
+      await _ensureReady();
+      if (!scope.isAccount) return;
+      final accountScope = scope;
+      final accountLedgers = await _readLedgersForScope(accountScope);
+      final ledger = accountLedgers
+          .where((item) => item.uuid == uuid)
           .firstOrNull;
-      if (person == null) continue;
-      person.localAccountUuid = null;
-      _upsertByUuid<Person>(
-        guestPeople,
-        person,
+      if (ledger == null || !ledger.claimPending) return;
+      final guestScope = const LocalDataScope.guest();
+      final accountPeople = await _readPeopleForScope(accountScope);
+      final accountTransactions = await _readTransactionsForScope(accountScope);
+      final guestLedgers = await _readLedgersForScope(guestScope);
+      final guestPeople = await _readPeopleForScope(guestScope);
+      final guestTransactions = await _readTransactionsForScope(guestScope);
+
+      ledger
+        ..localAccountUuid = null
+        ..claimPending = false
+        ..cloudPolicy = LedgerCloudPolicy.localOnly
+        ..pendingSync = false
+        ..syncError = null;
+      _upsertByUuid<Ledger>(
+        guestLedgers,
+        ledger,
         uuidOf: (value) => value.uuid,
         assignId: (value) =>
-            value.id = _nextId(guestPeople.map((item) => item.id)),
+            value.id = _nextId(guestLedgers.map((item) => item.id)),
       );
-    }
-    accountLedgers.removeWhere((item) => item.uuid == uuid);
-    accountTransactions.removeWhere((item) => item.ledgerUuid == uuid);
-    accountPeople.removeWhere((item) => ledger.personUuids.contains(item.uuid));
-    await _writeLedgersForScope(accountScope, accountLedgers);
-    await _writePeopleForScope(accountScope, accountPeople);
-    await _writeTransactionsForScope(accountScope, accountTransactions);
-    await _writeLedgersForScope(guestScope, guestLedgers);
-    await _writePeopleForScope(guestScope, guestPeople);
-    await _writeTransactionsForScope(guestScope, guestTransactions);
+      for (final transaction in accountTransactions.where(
+        (item) => item.ledgerUuid == uuid,
+      )) {
+        transaction.localAccountUuid = null;
+        _upsertByUuid<TransactionRecord>(
+          guestTransactions,
+          transaction,
+          uuidOf: (value) => value.uuid,
+          assignId: (value) =>
+              value.id = _nextId(guestTransactions.map((item) => item.id)),
+        );
+      }
+      for (final personUuid in ledger.personUuids) {
+        final person = accountPeople
+            .where((item) => item.uuid == personUuid)
+            .firstOrNull;
+        if (person == null) continue;
+        person.localAccountUuid = null;
+        _upsertByUuid<Person>(
+          guestPeople,
+          person,
+          uuidOf: (value) => value.uuid,
+          assignId: (value) =>
+              value.id = _nextId(guestPeople.map((item) => item.id)),
+        );
+      }
+      accountLedgers.removeWhere((item) => item.uuid == uuid);
+      accountTransactions.removeWhere((item) => item.ledgerUuid == uuid);
+      accountPeople.removeWhere(
+        (item) => ledger.personUuids.contains(item.uuid),
+      );
+      await _writeLedgersForScope(accountScope, accountLedgers);
+      await _writePeopleForScope(accountScope, accountPeople);
+      await _writeTransactionsForScope(accountScope, accountTransactions);
+      await _writeLedgersForScope(guestScope, guestLedgers);
+      await _writePeopleForScope(guestScope, guestPeople);
+      await _writeTransactionsForScope(guestScope, guestTransactions);
+    });
   }
 
   Future<void> deleteLedger(String uuid) async {
-    await _ensureReady();
-    final found = await _findLedgerWithScope(uuid);
-    if (found == null) return;
-    final ledgers = await _readLedgersForScope(found.key);
-    final ledger = ledgers
-        .where((item) => item.uuid == found.value.uuid)
-        .firstOrNull;
-    if (ledger == null) return;
-    ledger.isDeleted = true;
-    await _writeLedgersForScope(found.key, ledgers);
+    return exclusive(() async {
+      await _ensureReady();
+      final found = await _findLedgerWithScope(uuid);
+      if (found == null) return;
+      final ledgers = await _readLedgersForScope(found.key);
+      final ledger = ledgers
+          .where((item) => item.uuid == found.value.uuid)
+          .firstOrNull;
+      if (ledger == null) return;
+      ledger.isDeleted = true;
+      await _writeLedgersForScope(found.key, ledgers);
 
-    final transactions = await _readTransactionsForScope(found.key);
-    var changed = false;
-    for (final transaction in transactions) {
-      if (transaction.ledgerUuid == ledger.uuid && !transaction.isDeleted) {
-        transaction.isDeleted = true;
-        changed = true;
+      final transactions = await _readTransactionsForScope(found.key);
+      var changed = false;
+      for (final transaction in transactions) {
+        if (transaction.ledgerUuid == ledger.uuid && !transaction.isDeleted) {
+          transaction.isDeleted = true;
+          changed = true;
+        }
       }
-    }
-    if (changed) await _writeTransactionsForScope(found.key, transactions);
+      if (changed) await _writeTransactionsForScope(found.key, transactions);
+    });
   }
 
   Future<void> hideLedger(String uuid) async {
-    await _ensureReady();
-    final found = await _findLedgerWithScope(uuid);
-    if (found == null) return;
-    final ledgers = await _readLedgersForScope(found.key);
-    final ledger = ledgers
-        .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
-        .firstOrNull;
-    if (ledger == null) return;
-    ledger.isDeleted = true;
-    await _writeLedgersForScope(found.key, ledgers);
+    return exclusive(() async {
+      await _ensureReady();
+      final found = await _findLedgerWithScope(uuid);
+      if (found == null) return;
+      final ledgers = await _readLedgersForScope(found.key);
+      final ledger = ledgers
+          .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
+          .firstOrNull;
+      if (ledger == null) return;
+      ledger.isDeleted = true;
+      await _writeLedgersForScope(found.key, ledgers);
+    });
   }
 
   Future<void> restoreLedgerAccess(String uuid) async {
-    await _ensureReady();
-    final found = await _findLedgerWithScope(uuid);
-    if (found == null) return;
-    final ledgers = await _readLedgersForScope(found.key);
-    final ledger = ledgers
-        .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
-        .firstOrNull;
-    if (ledger == null) return;
-    ledger
-      ..isDeleted = false
-      ..pendingSync = false
-      ..syncError = null;
-    await _writeLedgersForScope(found.key, ledgers);
+    return exclusive(() async {
+      await _ensureReady();
+      final found = await _findLedgerWithScope(uuid);
+      if (found == null) return;
+      final ledgers = await _readLedgersForScope(found.key);
+      final ledger = ledgers
+          .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
+          .firstOrNull;
+      if (ledger == null) return;
+      ledger
+        ..isDeleted = false
+        ..pendingSync = false
+        ..syncError = null;
+      await _writeLedgersForScope(found.key, ledgers);
+    });
   }
 
   // Transaction operations
@@ -519,63 +709,143 @@ class DatabaseService {
     String ledgerUuid, {
     bool includeDeleted = false,
   }) async {
-    await _ensureReady();
-    final ledger = await _findLedgerWithScope(ledgerUuid);
-    final transactions = ledger == null
-        ? await _visibleTransactions()
-        : await _readTransactionsForScope(ledger.key);
-    final visible = transactions.where((transaction) {
-      if (transaction.ledgerUuid != ledgerUuid) return false;
-      return includeDeleted || !transaction.isDeleted;
-    }).toList();
-    visible.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return visible;
+    return exclusive(() async {
+      await _ensureReady();
+      final ledger = await _findLedgerWithScope(ledgerUuid);
+      final transactions = ledger == null
+          ? await _visibleTransactions()
+          : await _readTransactionsForScope(ledger.key);
+      final visible = transactions.where((transaction) {
+        if (transaction.ledgerUuid != ledgerUuid) return false;
+        return includeDeleted || !transaction.isDeleted;
+      }).toList();
+      visible.sort((left, right) => right.createdAt.compareTo(left.createdAt));
+      return visible;
+    });
   }
 
   Future<List<TransactionRecord>> getTransactionsForLedgers(
     List<String> ledgerUuids, {
     bool includeDeleted = false,
   }) async {
-    if (ledgerUuids.isEmpty) return [];
-    final all = <TransactionRecord>[];
-    for (final ledgerUuid in ledgerUuids) {
-      all.addAll(
-        await getTransactionsForLedger(
-          ledgerUuid,
-          includeDeleted: includeDeleted,
-        ),
-      );
-    }
-    all.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return all;
+    return exclusive(() async {
+      if (ledgerUuids.isEmpty) return [];
+      final all = <TransactionRecord>[];
+      for (final ledgerUuid in ledgerUuids) {
+        all.addAll(
+          await getTransactionsForLedger(
+            ledgerUuid,
+            includeDeleted: includeDeleted,
+          ),
+        );
+      }
+      all.sort((left, right) => right.createdAt.compareTo(left.createdAt));
+      return all;
+    });
   }
 
   Future<void> saveTransaction(TransactionRecord transaction) async {
-    await _ensureReady();
-    final target = await _transactionTargetScope(transaction);
-    final transactions = await _readTransactionsForScope(target);
-    _upsertByUuid<TransactionRecord>(
-      transactions,
-      transaction,
-      uuidOf: (value) => value.uuid,
-      assignId: (value) =>
-          value.id = _nextId(transactions.map((item) => item.id)),
-    );
-    await _writeTransactionsForScope(target, transactions);
+    return exclusive(() async {
+      await _ensureReady();
+      final target = await _transactionTargetScope(transaction);
+      final transactions = await _readTransactionsForScope(target);
+      _upsertByUuid<TransactionRecord>(
+        transactions,
+        transaction,
+        uuidOf: (value) => value.uuid,
+        assignId: (value) =>
+            value.id = _nextId(transactions.map((item) => item.id)),
+      );
+      await _writeTransactionsForScope(target, transactions);
+    });
   }
 
   Future<void> deleteTransaction(String uuid) async {
-    await _ensureReady();
-    final found = await _findTransactionWithScope(uuid);
-    if (found == null) return;
-    final transactions = await _readTransactionsForScope(found.key);
-    final transaction = transactions
-        .where((item) => item.uuid == uuid)
-        .firstOrNull;
-    if (transaction == null) return;
-    transaction.isDeleted = true;
-    await _writeTransactionsForScope(found.key, transactions);
+    return exclusive(() async {
+      await _ensureReady();
+      final found = await _findTransactionWithScope(uuid);
+      if (found == null) return;
+      final transactions = await _readTransactionsForScope(found.key);
+      final transaction = transactions
+          .where((item) => item.uuid == uuid)
+          .firstOrNull;
+      if (transaction == null) return;
+      transaction.isDeleted = true;
+      await _writeTransactionsForScope(found.key, transactions);
+    });
   }
+
+  /// True while a local decision is awaiting conflict resolution. Pending is
+  /// deliberately false for these entities, so refreshing must consult the store.
+  Future<bool> hasUnresolvedConflict(String entityType, String uuid) async {
+    final keys = {
+      'local_store.conflicts.v1',
+      if (scope.isAccount) 'local_store.${scope.storageKey}.conflicts.v2',
+    };
+    for (final key in keys) {
+      for (final record in await _readJsonList(key)) {
+        if (scope.isAccount && record['accountUuid'] != scope.accountUuid) {
+          continue;
+        }
+        if (record['entityType'] == entityType &&
+            (record['localUuid'] == uuid || record['remoteUuid'] == uuid)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Future<void> mergeRemotePerson(Person remote) => exclusive(() async {
+    final people = await getAllPeople(includeDeleted: true);
+    final aliases = people
+        .where(
+          (p) =>
+              p.localAccountUuid == remote.localAccountUuid &&
+              (p.uuid == remote.uuid || p.remoteSyncUuid == remote.uuid),
+        )
+        .toList();
+    if (aliases.any((p) => p.pendingSync || p.version > remote.version) ||
+        await hasUnresolvedConflict('person', remote.uuid)) {
+      return;
+    }
+    for (final local in aliases) {
+      await savePerson(
+        Person.copy(local)
+          ..name = remote.name
+          ..avatar = remote.avatar
+          ..linkedUserUuid = remote.linkedUserUuid
+          ..version = remote.version
+          ..isDeleted = remote.isDeleted,
+      );
+    }
+    if (!aliases.any((p) => p.uuid == remote.uuid)) await savePerson(remote);
+  });
+
+  Future<void> reconcileRemoteTransactions(
+    String ledgerUuid,
+    Set<String> remoteUuids,
+    Set<String> unchangedBeforeFetchUuids,
+  ) => exclusive(() async {
+    final found = await _findLedgerWithScope(ledgerUuid);
+    final target = found?.key ?? scope;
+    final records = await _readTransactionsForScope(target);
+    final removeUuids = <String>{};
+    for (final record in records) {
+      if (record.ledgerUuid != ledgerUuid ||
+          record.pendingSync ||
+          !unchangedBeforeFetchUuids.contains(record.uuid) ||
+          !RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(record.uuid) ||
+          record.uuid == record.clientOperationId ||
+          remoteUuids.contains(record.uuid) ||
+          await hasUnresolvedConflict('transaction', record.uuid)) {
+        continue;
+      }
+      removeUuids.add(record.uuid);
+    }
+    records.removeWhere((record) => removeUuids.contains(record.uuid));
+    await _writeTransactionsForScope(target, records);
+  });
 
   List<LocalDataScope> _visibleScopes() {
     if (scope.isGuest) return [const LocalDataScope.guest()];
@@ -774,6 +1044,7 @@ class DatabaseService {
     List<Map<String, dynamic>> values,
   ) async {
     final prefs = await SharedPreferences.getInstance();
+    if (!await CacheSession.isCurrent()) return;
     await prefs.setString(key, jsonEncode(values));
   }
 
@@ -840,6 +1111,9 @@ class DatabaseService {
       ..baseCurrencyCode = json['baseCurrencyCode']?.toString() ?? 'CNY'
       ..exchangeRateToCNY =
           (json['exchangeRateToCNY'] as num?)?.toDouble() ?? 1.0
+      ..currencyRatesToCny = Ledger.decodeCurrencyRates(
+        json['currencyRatesToCny'],
+      )
       ..personUuids = (json['personUuids'] as List<dynamic>? ?? [])
           .map((value) => value.toString())
           .toList()
@@ -868,6 +1142,7 @@ class DatabaseService {
       'name': ledger.name,
       'baseCurrencyCode': ledger.baseCurrencyCode,
       'exchangeRateToCNY': ledger.exchangeRateToCNY,
+      'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
       'personUuids': ledger.personUuids,
       'sortOrder': ledger.sortOrder,
       'isDeleted': ledger.isDeleted,

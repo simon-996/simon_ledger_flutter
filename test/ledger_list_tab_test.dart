@@ -692,7 +692,7 @@ void main() {
       expect(find.text('删除账本'), findsOneWidget);
       expect(find.text('旅行账本'), findsWidgets);
       expect(find.text(ledger.displayCode), findsWidgets);
-      expect(find.text('本机账本'), findsOneWidget);
+      expect(find.text('本机账本'), findsNWidgets(2));
       expect(find.text('该账本包含 2 条流水，删除后无法恢复。'), findsOneWidget);
 
       await tester.tap(find.text('删除'));
@@ -884,7 +884,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('本机'), findsOneWidget);
+    expect(find.text('本机账本'), findsOneWidget);
     expect(find.text('冲突 1 项'), findsOneWidget);
   });
 }

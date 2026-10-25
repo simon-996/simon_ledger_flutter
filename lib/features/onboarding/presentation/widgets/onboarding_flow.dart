@@ -135,18 +135,16 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
                   label: Text(isLast ? '创建账本' : '继续'),
                 ),
               ),
-              const SizedBox(height: 8),
-              AppPressable(
-                child: TextButton.icon(
-                  onPressed: () => _finish(
-                    isLast ? OnboardingAction.account : OnboardingAction.done,
+              if (isLast) ...[
+                const SizedBox(height: 8),
+                AppPressable(
+                  child: TextButton.icon(
+                    onPressed: () => _finish(OnboardingAction.account),
+                    icon: const Icon(Icons.login_rounded),
+                    label: const Text('先登录同步'),
                   ),
-                  icon: Icon(
-                    isLast ? Icons.login_rounded : Icons.close_rounded,
-                  ),
-                  label: Text(isLast ? '先登录同步' : '先自己看看'),
                 ),
-              ),
+              ],
             ],
           ),
         ),

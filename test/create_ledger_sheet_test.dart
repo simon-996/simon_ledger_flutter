@@ -83,7 +83,7 @@ void main() {
 
     final rateField = tester.widget<TextField>(_rateFieldFinder());
     expect(rateField.enabled, isNot(false));
-    expect(rateField.controller!.text, '1');
+    expect(rateField.controller!.text, isEmpty);
     await tester.enterText(_rateFieldFinder(), '7.2');
     await tester.pump();
     expect(find.text('1 USD = 7.2 CNY'), findsNothing);

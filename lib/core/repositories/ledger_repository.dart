@@ -5,6 +5,7 @@ import '../models/conflict_record.dart';
 import '../models/ledger.dart';
 import '../models/person.dart';
 import '../network/api_client.dart';
+import '../network/cache_session.dart';
 import '../network/api_exception.dart';
 import '../network/token_store.dart';
 import '../services/conflict_coordinator.dart';
@@ -124,150 +125,127 @@ class RemoteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<Ledger>> getAllLedgers({bool includeDeleted = false}) async {
-    try {
-      await syncPendingWrites();
-      var ledgers = await _apiClient.get<List<Ledger>>(
-        '/api/ledgers',
-        fromJson: (json) =>
-            (json! as List<dynamic>).map(_ledgerFromJson).toList(),
-      );
-      final accountUuid = await _tokenStore?.readAccountUuid();
-      final cachedLedgers = await _db.getAllLedgers(includeDeleted: true);
-      final hiddenRemoteLedgerIdentities = _hiddenRemoteLedgerIdentities(
-        cachedLedgers,
-        accountUuid,
-      );
-      ledgers = ledgers.where((ledger) {
-        return !hiddenRemoteLedgerIdentities.contains(ledger.remoteSyncUuid);
-      }).toList();
-      for (final ledger in ledgers) {
-        ledger.cacheOwnerUserUuid = accountUuid;
-        ledger.localAccountUuid = accountUuid;
-      }
-      final cachedPeopleByLedgerUuid = {
-        for (final ledger in cachedLedgers) ledger.uuid: ledger.personUuids,
-      };
-      final cachedSortOrderByRemoteUuid = {
-        for (final ledger in cachedLedgers)
-          ledger.remoteSyncUuid: ledger.sortOrder,
-      };
-      var maxCachedSortOrder = -1;
-      for (final ledger in cachedLedgers) {
-        if (ledger.sortOrder > maxCachedSortOrder) {
-          maxCachedSortOrder = ledger.sortOrder;
+    return CacheSession.run(() async {
+      final accountUuid =
+          await _tokenStore?.readAccountUuid() ?? _db.scope.accountUuid;
+      try {
+        await syncPendingWrites();
+        await CacheSession.ensureCurrent();
+        var remote = await _apiClient.get<List<Ledger>>(
+          '/api/ledgers',
+          fromJson: (json) =>
+              (json! as List<dynamic>).map(_ledgerFromJson).toList(),
+        );
+        await CacheSession.ensureCurrent();
+        final hiddenBeforeBatch = _hiddenRemoteLedgerIdentities(
+          await _db.getAllLedgers(includeDeleted: true),
+          accountUuid,
+        );
+        remote = remote
+            .where((l) => !hiddenBeforeBatch.contains(l.remoteSyncUuid))
+            .toList();
+        _LedgerPeopleBatch? batch;
+        if (remote.isNotEmpty) {
+          try {
+            batch = await _apiClient.get<_LedgerPeopleBatch>(
+              '/api/ledgers/people',
+              queryParameters: {
+                'ledgerUuids': remote.map((l) => l.uuid).join(','),
+              },
+              fromJson: _ledgerPeopleBatchFromJson,
+            );
+          } catch (_) {
+            /* Preserve cached membership if the batch is unavailable. */
+          }
         }
-      }
-      final newRemoteLedgerUuids = [
-        for (final ledger in ledgers)
-          if (!cachedSortOrderByRemoteUuid.containsKey(ledger.uuid))
-            ledger.uuid,
-      ];
-      final newSortOrderByRemoteUuid = {
-        for (var index = 0; index < newRemoteLedgerUuids.length; index += 1)
-          newRemoteLedgerUuids[index]:
-              maxCachedSortOrder + newRemoteLedgerUuids.length - index,
-      };
-
-      if (ledgers.isNotEmpty) {
-        try {
-          final peopleBatch = await _apiClient.get<_LedgerPeopleBatch>(
-            '/api/ledgers/people',
-            queryParameters: {
-              'ledgerUuids': ledgers.map((ledger) => ledger.uuid).join(','),
-            },
-            fromJson: _ledgerPeopleBatchFromJson,
+        await _db.exclusive(() async {
+          await CacheSession.ensureCurrent();
+          final cached = await _db.getAllLedgers(includeDeleted: true);
+          final hidden = _hiddenRemoteLedgerIdentities(cached, accountUuid);
+          if (batch != null) {
+            for (final person in batch.people) {
+              person.localAccountUuid = accountUuid;
+              await _db.mergeRemotePerson(person);
+            }
+          }
+          var maxOrder = cached.fold<int>(
+            -1,
+            (value, l) => l.sortOrder > value ? l.sortOrder : value,
           );
-          for (final person in peopleBatch.people) {
-            person.localAccountUuid = accountUuid;
-            await _db.savePerson(person);
+          for (final cloud in remote.reversed) {
+            if (hidden.contains(cloud.remoteSyncUuid)) continue;
+            final aliases = cached
+                .where(
+                  (l) =>
+                      l.remoteSyncUuid == cloud.uuid &&
+                      (l.localAccountUuid == accountUuid ||
+                          accountUuid == null),
+                )
+                .toList();
+            final targets = aliases.isEmpty ? [cloud] : aliases;
+            for (final local in targets) {
+              if (local.pendingSync ||
+                  local.version > cloud.version ||
+                  await _db.hasUnresolvedConflict('ledger', local.uuid) ||
+                  await _db.hasUnresolvedConflict('ledger', cloud.uuid)) {
+                continue;
+              }
+              final remotePeople = batch?.peopleByLedgerUuid[cloud.uuid];
+              final localPeople = remotePeople == null
+                  ? local.personUuids
+                  : await _identityResolver.resolveLocalPersonUuids(
+                      remotePeople,
+                    );
+              final pendingPeople = <Person>[];
+              for (final person in await _db.getAllPeople(
+                includeDeleted: true,
+              )) {
+                final belongsToLedger =
+                    local.personUuids.contains(person.uuid) ||
+                    person.pendingLedgerUuid == local.uuid ||
+                    person.pendingLedgerUuid == cloud.uuid;
+                if (!belongsToLedger) continue;
+                if (person.pendingSync ||
+                    await _db.hasUnresolvedConflict('person', person.uuid) ||
+                    await _db.hasUnresolvedConflict(
+                      'person',
+                      person.remoteSyncUuid,
+                    )) {
+                  pendingPeople.add(person);
+                }
+              }
+              local
+                ..name = cloud.name
+                ..baseCurrencyCode = cloud.baseCurrencyCode
+                ..exchangeRateToCNY = cloud.exchangeRateToCNY
+                ..currencyRatesToCny = Map.of(cloud.currencyRatesToCny)
+                ..version = cloud.version
+                ..role = cloud.role
+                ..members = cloud.members
+                ..memberCount = cloud.memberCount
+                ..personUuids = {
+                  ...localPeople,
+                  ...pendingPeople.map((p) => p.uuid),
+                }.toList()
+                ..cacheOwnerUserUuid = accountUuid
+                ..localAccountUuid = accountUuid
+                ..cloudPolicy = LedgerCloudPolicy.cloudManaged;
+              if (aliases.isEmpty) local.sortOrder = ++maxOrder;
+              await _db.saveLedger(local);
+            }
           }
-          for (final ledger in ledgers) {
-            ledger.personUuids =
-                peopleBatch.peopleByLedgerUuid[ledger.uuid] ?? const [];
-          }
-        } catch (_) {
-          for (final ledger in ledgers) {
-            ledger.personUuids =
-                cachedPeopleByLedgerUuid[ledger.uuid] ?? const [];
-          }
-        }
+        });
+        return await getCachedLedgers(includeDeleted: includeDeleted);
+      } catch (_) {
+        return getCachedLedgers(includeDeleted: includeDeleted);
       }
-
-      for (var index = 0; index < ledgers.length; index += 1) {
-        ledgers[index].sortOrder =
-            cachedSortOrderByRemoteUuid[ledgers[index].uuid] ??
-            newSortOrderByRemoteUuid[ledgers[index].uuid] ??
-            0;
-        await _db.saveLedger(ledgers[index]);
-      }
-      final localTemporaryLedgers = await _localTemporaryLedgers(
-        includeDeleted: includeDeleted,
-      );
-      await _refreshSyncedLocalTemporaryMetadata(
-        localTemporaryLedgers,
-        ledgers,
-      );
-      return _mergeSyncedLocalTemporaryLedgers([
-        ...localTemporaryLedgers,
-        ...ledgers,
-      ]);
-    } catch (_) {
-      return getCachedLedgers(includeDeleted: includeDeleted);
-    }
+    }, tokenStore: _tokenStore);
   }
 
   @override
   Future<void> saveLedger(Ledger ledger) async {
-    if (ledger.isLocalOnly) {
-      await _db.saveLedger(
-        ledger
-          ..pendingSync = false
-          ..syncError = null,
-      );
-      return;
-    }
-
-    await _db.saveLedger(
-      ledger
-        ..pendingSync = true
-        ..syncError = null,
-    );
-
-    if (ledger.shouldUploadToCloud) {
-      unawaited(syncPendingWrites(ledgerUuid: ledger.uuid).catchError((_) {}));
-      return;
-    }
-
-    unawaited(_pushRemoteLedgerUpdate(ledger));
-  }
-
-  Future<void> _pushRemoteLedgerUpdate(Ledger ledger) async {
-    final data = {
-      'name': ledger.name,
-      'baseCurrencyCode': ledger.baseCurrencyCode,
-      'exchangeRateToCny': ledger.exchangeRateToCNY,
-      'version': ledger.version,
-    };
-    try {
-      final saved = await _apiClient.put<Ledger>(
-        '/api/ledgers/${ledger.remoteSyncUuid}',
-        data: data,
-        idempotencyKey:
-            'update-ledger-${ledger.remoteSyncUuid}-${ledger.version}',
-        fromJson: _ledgerFromJson,
-      );
-      await _db.saveLedger(
-        ledger
-          ..version = saved.version
-          ..pendingSync = false
-          ..syncError = null,
-      );
-    } catch (error) {
-      if (await _captureLedgerConflict(
-        error,
-        ledger,
-        ConflictOperation.update,
-      )) {
+    return CacheSession.run(() async {
+      if (ledger.isLocalOnly) {
         await _db.saveLedger(
           ledger
             ..pendingSync = false
@@ -275,7 +253,96 @@ class RemoteLedgerRepository implements LedgerRepository {
         );
         return;
       }
-      await _db.saveLedger(ledger..syncError = error.toString());
+
+      await _db.saveLedger(
+        ledger
+          ..pendingSync = true
+          ..syncError = null,
+      );
+
+      if (ledger.shouldUploadToCloud) {
+        unawaited(
+          syncPendingWrites(ledgerUuid: ledger.uuid).catchError((_) {}),
+        );
+        return;
+      }
+
+      unawaited(_pushRemoteLedgerUpdate(ledger));
+    }, tokenStore: _tokenStore);
+  }
+
+  bool _sameRates(Map<String, double> left, Map<String, double> right) =>
+      left.length == right.length &&
+      left.entries.every((entry) => right[entry.key] == entry.value);
+
+  Future<void> _pushRemoteLedgerUpdate(Ledger ledger) async {
+    final submittedRates = Map.of(ledger.currencyRatesToCny);
+    final data = {
+      'name': ledger.name,
+      'baseCurrencyCode': ledger.baseCurrencyCode,
+      'exchangeRateToCny': ledger.exchangeRateToCNY,
+      'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
+      'version': ledger.version,
+    };
+    try {
+      await CacheSession.ensureCurrent();
+      final saved = await _apiClient.put<Ledger>(
+        '/api/ledgers/${ledger.remoteSyncUuid}',
+        data: data,
+        idempotencyKey:
+            'update-ledger-${ledger.remoteSyncUuid}-${ledger.version}',
+        fromJson: _ledgerFromJson,
+      );
+      await _db.exclusive(() async {
+        final latest = (await _db.getAllLedgers(
+          includeDeleted: true,
+        )).where((l) => l.uuid == ledger.uuid).firstOrNull;
+        if (latest == null || latest.version > saved.version) return;
+        final changed =
+            latest.name != data['name'] ||
+            latest.baseCurrencyCode != data['baseCurrencyCode'] ||
+            latest.exchangeRateToCNY != data['exchangeRateToCny'] ||
+            !_sameRates(latest.currencyRatesToCny, submittedRates) ||
+            latest.isDeleted;
+        await _db.saveLedger(
+          latest
+            ..version = saved.version
+            ..pendingSync = changed
+            ..syncError = null,
+        );
+      });
+    } catch (error) {
+      return _db.exclusive(() async {
+        if (!await CacheSession.isCurrent()) return;
+        final latest = (await _db.getAllLedgers(
+          includeDeleted: true,
+        )).where((l) => l.uuid == ledger.uuid).firstOrNull;
+        if (latest == null) return;
+        final changed =
+            latest.name != data['name'] ||
+            latest.baseCurrencyCode != data['baseCurrencyCode'] ||
+            latest.exchangeRateToCNY != data['exchangeRateToCny'] ||
+            !_sameRates(latest.currencyRatesToCny, submittedRates) ||
+            latest.isDeleted;
+        ledger = latest;
+        if (changed) {
+          await _db.saveLedger(ledger..syncError = error.toString());
+          return;
+        }
+        if (await _captureLedgerConflict(
+          error,
+          ledger,
+          ConflictOperation.update,
+        )) {
+          await _db.saveLedger(
+            ledger
+              ..pendingSync = false
+              ..syncError = null,
+          );
+          return;
+        }
+        await _db.saveLedger(ledger..syncError = error.toString());
+      });
     }
   }
 
@@ -284,52 +351,58 @@ class RemoteLedgerRepository implements LedgerRepository {
     Ledger ledger,
     List<Person> people,
   ) async {
-    final guestPeople = people
-        .map(
-          (person) => Person()
-            ..uuid = _db.scope.isAccount ? 'guest:${person.uuid}' : person.uuid
-            ..version = person.version
-            ..name = person.name
-            ..avatar = person.avatar
-            ..isLocalSelf = person.representsLocalSelf
-            ..linkedUserUuid = person.linkedUserUuid
-            ..pendingLedgerUuid = ledger.uuid
-            ..localAccountUuid = null,
-        )
-        .toList();
-    for (final person in guestPeople) {
-      await _db.savePerson(person);
-    }
-    ledger
-      ..personUuids = guestPeople.map((person) => person.uuid).toList()
-      ..localAccountUuid = null
-      ..cloudPolicy = LedgerCloudPolicy.localOnly
-      ..pendingSync = false
-      ..claimPending = false
-      ..syncError = null;
-    await _db.saveLedger(ledger);
-    return CreatedLedgerWithPeople(ledger: ledger, people: guestPeople);
+    return CacheSession.run(() async {
+      final guestPeople = people
+          .map(
+            (person) => Person()
+              ..uuid = _db.scope.isAccount
+                  ? 'guest:${person.uuid}'
+                  : person.uuid
+              ..version = person.version
+              ..name = person.name
+              ..avatar = person.avatar
+              ..isLocalSelf = person.representsLocalSelf
+              ..linkedUserUuid = person.linkedUserUuid
+              ..pendingLedgerUuid = ledger.uuid
+              ..localAccountUuid = null,
+          )
+          .toList();
+      for (final person in guestPeople) {
+        await _db.savePerson(person);
+      }
+      ledger
+        ..personUuids = guestPeople.map((person) => person.uuid).toList()
+        ..localAccountUuid = null
+        ..cloudPolicy = LedgerCloudPolicy.localOnly
+        ..pendingSync = false
+        ..claimPending = false
+        ..syncError = null;
+      await _db.saveLedger(ledger);
+      return CreatedLedgerWithPeople(ledger: ledger, people: guestPeople);
+    }, tokenStore: _tokenStore);
   }
 
   @override
   Future<void> claimLedger(String uuid) async {
-    final accountUuid =
-        await _tokenStore?.readAccountUuid() ?? _db.scope.accountUuid;
-    if (accountUuid == null || accountUuid.isEmpty) {
-      throw StateError('请先登录后再同步账本。');
-    }
-    await _db.claimLedger(uuid, accountUuid);
-    final ledger = (await _db.getAllLedgers(
-      includeDeleted: true,
-    )).where((item) => item.uuid == uuid).firstOrNull;
-    if (ledger == null) return;
-    ledger
-      ..localAccountUuid = accountUuid
-      ..cloudPolicy = LedgerCloudPolicy.uploadRequested
-      ..pendingSync = true
-      ..claimPending = true
-      ..syncError = null;
-    await _db.saveLedger(ledger);
+    return CacheSession.run(() async {
+      final accountUuid =
+          await _tokenStore?.readAccountUuid() ?? _db.scope.accountUuid;
+      if (accountUuid == null || accountUuid.isEmpty) {
+        throw StateError('请先登录后再同步账本。');
+      }
+      await _db.claimLedger(uuid, accountUuid);
+      final ledger = (await _db.getAllLedgers(
+        includeDeleted: true,
+      )).where((item) => item.uuid == uuid).firstOrNull;
+      if (ledger == null) return;
+      ledger
+        ..localAccountUuid = accountUuid
+        ..cloudPolicy = LedgerCloudPolicy.uploadRequested
+        ..pendingSync = true
+        ..claimPending = true
+        ..syncError = null;
+      await _db.saveLedger(ledger);
+    }, tokenStore: _tokenStore);
   }
 
   Future<CreatedLedgerWithPeople> _createLedgerWithPeopleRemote(
@@ -342,6 +415,7 @@ class RemoteLedgerRepository implements LedgerRepository {
         'name': ledger.name,
         'baseCurrencyCode': ledger.baseCurrencyCode,
         'exchangeRateToCny': ledger.exchangeRateToCNY,
+        'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
         'people': people.map(_personToJson).toList(),
       },
       idempotencyKey: ledger.uuid,
@@ -362,17 +436,18 @@ class RemoteLedgerRepository implements LedgerRepository {
   }
 
   Future<void> _syncPendingLocalLedger(String ledgerUuid) {
-    final current = _pendingLocalLedgerUploads[ledgerUuid];
+    final uploadKey = '${_db.scope.storageKey}:$ledgerUuid';
+    final current = _pendingLocalLedgerUploads[uploadKey];
     if (current != null) {
       return current;
     }
     late final Future<void> sync;
     sync = _syncPendingLocalLedgerNow(ledgerUuid).whenComplete(() {
-      if (identical(_pendingLocalLedgerUploads[ledgerUuid], sync)) {
-        _pendingLocalLedgerUploads.remove(ledgerUuid);
+      if (identical(_pendingLocalLedgerUploads[uploadKey], sync)) {
+        _pendingLocalLedgerUploads.remove(uploadKey);
       }
     });
-    _pendingLocalLedgerUploads[ledgerUuid] = sync;
+    _pendingLocalLedgerUploads[uploadKey] = sync;
     return sync;
   }
 
@@ -405,38 +480,59 @@ class RemoteLedgerRepository implements LedgerRepository {
         .whereType<Person>()
         .toList();
     final localLedgerUuid = ledger.uuid;
+    final submittedName = ledger.name;
+    final submittedBase = ledger.baseCurrencyCode;
+    final submittedRate = ledger.exchangeRateToCNY;
+    final submittedRates = Map.of(ledger.currencyRatesToCny);
+    await CacheSession.ensureCurrent();
     final created = await _createLedgerWithPeopleRemote(ledger, people);
-    final remoteLedgerUuid = created.ledger.uuid;
-    ledger
-      ..uuid = localLedgerUuid
-      ..syncedRemoteUuid = remoteLedgerUuid
-      ..cloudPolicy = LedgerCloudPolicy.cloudManaged
-      ..role = created.ledger.role
-      ..memberCount = created.ledger.memberCount
-      ..members = created.ledger.members
-      ..localAccountUuid = ledger.localAccountUuid
-      ..pendingSync = false
-      ..syncError = null;
-    await _db.saveLedger(ledger);
-    await _identityResolver.recordLedgerMapping(
-      localUuid: localLedgerUuid,
-      remoteUuid: remoteLedgerUuid,
-    );
-    for (var index = 0; index < people.length; index += 1) {
-      if (index >= created.people.length) break;
-      await _identityResolver.recordPersonMapping(
-        localUuid: people[index].uuid,
-        remoteUuid: created.people[index].uuid,
+    await _db.exclusive(() async {
+      final latest = (await _db.getAllLedgers(
+        includeDeleted: true,
+      )).where((l) => l.uuid == localLedgerUuid).firstOrNull;
+      if (latest == null) return;
+      final changed =
+          latest.name != submittedName ||
+          latest.baseCurrencyCode != submittedBase ||
+          latest.exchangeRateToCNY != submittedRate ||
+          latest.isDeleted ||
+          latest.currencyRatesToCny.length != submittedRates.length ||
+          latest.currencyRatesToCny.entries.any(
+            (e) => submittedRates[e.key] != e.value,
+          );
+      latest
+        ..syncedRemoteUuid = created.ledger.uuid
+        ..cloudPolicy = LedgerCloudPolicy.cloudManaged
+        ..version = created.ledger.version
+        ..role = created.ledger.role
+        ..memberCount = created.ledger.memberCount
+        ..members = created.ledger.members
+        ..pendingSync = changed
+        ..syncError = null;
+      await _db.saveLedger(latest);
+      for (
+        var index = 0;
+        index < people.length && index < created.people.length;
+        index += 1
+      ) {
+        await _identityResolver.recordPersonMapping(
+          localUuid: people[index].uuid,
+          remoteUuid: created.people[index].uuid,
+        );
+      }
+      final latestTransactions = await _db.getTransactionsForLedger(
+        localLedgerUuid,
+        includeDeleted: true,
       );
-    }
-    for (final transaction in transactions) {
-      await _db.saveTransaction(
-        transaction
-          ..clientOperationId ??= transaction.uuid
-          ..pendingSync = true
-          ..syncError = null,
-      );
-    }
+      for (final transaction in latestTransactions) {
+        await _db.saveTransaction(
+          transaction
+            ..clientOperationId ??= transaction.uuid
+            ..pendingSync = true
+            ..syncError = null,
+        );
+      }
+    });
   }
 
   Future<void> _syncPendingLedgerWrites({String? ledgerUuid}) async {
@@ -452,7 +548,7 @@ class RemoteLedgerRepository implements LedgerRepository {
         try {
           await _removeRemoteLedgerAccess(ledger);
         } catch (error) {
-          await _db.saveLedger(ledger..syncError = error.toString());
+          // The removal path already stored the error on the latest row.
         }
       } else {
         await _pushRemoteLedgerUpdate(ledger);
@@ -462,17 +558,10 @@ class RemoteLedgerRepository implements LedgerRepository {
 
   @override
   Future<void> syncPendingWrites({String? ledgerUuid}) async {
-    await _syncPendingLocalLedgers(ledgerUuid: ledgerUuid);
-    await _syncPendingLedgerWrites(ledgerUuid: ledgerUuid);
-  }
-
-  Future<List<Ledger>> _localTemporaryLedgers({
-    required bool includeDeleted,
-  }) async {
-    final cachedLedgers = await _db.getAllLedgers(
-      includeDeleted: includeDeleted,
-    );
-    return cachedLedgers.where((ledger) => ledger.isLocalTemporary).toList();
+    return CacheSession.run(() async {
+      await _syncPendingLocalLedgers(ledgerUuid: ledgerUuid);
+      await _syncPendingLedgerWrites(ledgerUuid: ledgerUuid);
+    }, tokenStore: _tokenStore);
   }
 
   List<Ledger> _mergeSyncedLocalTemporaryLedgers(List<Ledger> ledgers) {
@@ -495,27 +584,6 @@ class RemoteLedgerRepository implements LedgerRepository {
       return left.isLocalTemporary ? -1 : 1;
     });
     return merged;
-  }
-
-  Future<void> _refreshSyncedLocalTemporaryMetadata(
-    List<Ledger> localTemporaryLedgers,
-    List<Ledger> cloudLedgers,
-  ) async {
-    final cloudLedgerByUuid = {
-      for (final ledger in cloudLedgers) ledger.uuid: ledger,
-    };
-    for (final localLedger in localTemporaryLedgers) {
-      if (!localLedger.hasSyncedRemoteCopy) continue;
-      final cloudLedger = cloudLedgerByUuid[localLedger.remoteSyncUuid];
-      if (cloudLedger == null) continue;
-      localLedger
-        ..role = cloudLedger.role
-        ..memberCount = cloudLedger.memberCount
-        ..members = cloudLedger.members
-        ..cacheOwnerUserUuid = cloudLedger.cacheOwnerUserUuid
-        ..cloudPolicy = LedgerCloudPolicy.cloudManaged;
-      await _db.saveLedger(localLedger);
-    }
   }
 
   Future<List<Ledger>> _visibleCachedLedgers(List<Ledger> ledgers) async {
@@ -561,89 +629,102 @@ class RemoteLedgerRepository implements LedgerRepository {
 
   @override
   Future<void> deleteLedger(String uuid) async {
-    final currentLedgers = await _db.getAllLedgers(includeDeleted: true);
-    final currentLedger = currentLedgers
-        .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
-        .firstOrNull;
-    final isLeaveAction =
-        currentLedger != null && _shouldLeaveRemoteLedger(currentLedger);
+    return CacheSession.run(() async {
+      final currentLedgers = await _db.getAllLedgers(includeDeleted: true);
+      final currentLedger = currentLedgers
+          .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
+          .firstOrNull;
+      final isLeaveAction =
+          currentLedger != null && _shouldLeaveRemoteLedger(currentLedger);
 
-    if (isLeaveAction) {
-      await _db.hideLedger(uuid);
-    } else {
-      await _db.deleteLedger(uuid);
-    }
+      if (isLeaveAction) {
+        await _db.hideLedger(uuid);
+      } else {
+        await _db.deleteLedger(uuid);
+      }
 
-    final ledgers = await _db.getAllLedgers(includeDeleted: true);
-    final ledger = ledgers
-        .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
-        .firstOrNull;
-    if (ledger == null) {
-      return;
-    }
-    if (ledger.isLocalOnly) {
-      return;
-    }
-    ledger.cacheOwnerUserUuid ??= await _tokenStore?.readAccountUuid();
-    await _db.saveLedger(
-      ledger
-        ..pendingSync = true
-        ..syncError = null,
-    );
-    unawaited(
-      _removeRemoteLedgerAccess(ledger).catchError(
-        (error) => _db.saveLedger(ledger..syncError = error.toString()),
-      ),
-    );
+      final ledgers = await _db.getAllLedgers(includeDeleted: true);
+      final ledger = ledgers
+          .where((item) => item.uuid == uuid || item.syncedRemoteUuid == uuid)
+          .firstOrNull;
+      if (ledger == null) {
+        return;
+      }
+      if (ledger.isLocalOnly) {
+        return;
+      }
+      ledger.cacheOwnerUserUuid ??= await _tokenStore?.readAccountUuid();
+      await _db.saveLedger(
+        ledger
+          ..pendingSync = true
+          ..syncError = null,
+      );
+      unawaited(_removeRemoteLedgerAccess(ledger).catchError((_) {}));
+    }, tokenStore: _tokenStore);
   }
 
   Future<void> _removeRemoteLedgerAccess(Ledger ledger) async {
-    if (!_looksLikeRemoteUuid(ledger.remoteSyncUuid)) {
-      await _db.saveLedger(
-        ledger
-          ..pendingSync = false
-          ..syncError = null,
-      );
-      return;
-    }
+    final isRemote = _looksLikeRemoteUuid(ledger.remoteSyncUuid);
     final isLeave = _shouldLeaveRemoteLedger(ledger);
     final version = await _accessMutationVersion(ledger, isLeave: isLeave);
     try {
-      if (isLeave) {
+      await CacheSession.ensureCurrent();
+      if (isRemote && isLeave) {
         await _apiClient.postVoid(
           '/api/ledgers/${ledger.remoteSyncUuid}/leave',
           data: {'version': version},
           idempotencyKey: 'leave-ledger-${ledger.remoteSyncUuid}-$version',
         );
-      } else {
+      } else if (isRemote) {
         await _apiClient.deleteVoid(
           '/api/ledgers/${ledger.remoteSyncUuid}',
           data: {'version': version},
           idempotencyKey: 'delete-ledger-${ledger.remoteSyncUuid}-$version',
         );
-        ledger.version = version + 1;
       }
     } catch (error) {
-      if (await _captureLedgerConflict(
-        error,
-        ledger,
-        ConflictOperation.delete,
-        isLeave: isLeave,
-      )) {
-        await _db.saveLedger(
-          ledger
-            ..pendingSync = false
-            ..syncError = null,
-        );
-        return;
-      }
+      if (!await CacheSession.isCurrent()) return;
+      final captured = await _db.exclusive(() async {
+        final latest = (await _db.getAllLedgers(
+          includeDeleted: true,
+        )).where((l) => l.uuid == ledger.uuid).firstOrNull;
+        if (latest == null) return false;
+        final operation = latest.isDeleted
+            ? ConflictOperation.delete
+            : ConflictOperation.update;
+        if (await _captureLedgerConflict(
+          error,
+          latest,
+          operation,
+          isLeave: isLeave && latest.isDeleted,
+        )) {
+          await _db.saveLedger(
+            latest
+              ..pendingSync = false
+              ..syncError = null,
+          );
+          return true;
+        }
+        await _db.saveLedger(latest..syncError = error.toString());
+        return false;
+      });
+      if (captured) return;
       rethrow;
     }
-    await _db.saveLedger(
-      ledger
-        ..pendingSync = false
-        ..syncError = null,
-    );
+    await _db.exclusive(() async {
+      final latest = (await _db.getAllLedgers(
+        includeDeleted: true,
+      )).where((l) => l.uuid == ledger.uuid).firstOrNull;
+      if (latest == null) return;
+      if (isRemote && !isLeave && latest.version <= version) {
+        latest.version = version + 1;
+      }
+      await _db.saveLedger(
+        latest
+          ..pendingSync = !latest.isDeleted
+          ..syncError = null,
+      );
+    });
   }
 
   Future<int> _accessMutationVersion(
@@ -664,6 +745,7 @@ class RemoteLedgerRepository implements LedgerRepository {
     ConflictOperation operation, {
     bool isLeave = false,
   }) async {
+    if (!await CacheSession.isCurrent()) return false;
     final coordinator = _conflictCoordinator;
     final codec = _conflictCodec;
     if (coordinator == null ||
@@ -722,6 +804,9 @@ class RemoteLedgerRepository implements LedgerRepository {
       ..baseCurrencyCode = map['baseCurrencyCode'].toString()
       ..exchangeRateToCNY =
           (map['exchangeRateToCny'] as num?)?.toDouble() ?? 1.0
+      ..currencyRatesToCny = Ledger.decodeCurrencyRates(
+        map['currencyRatesToCny'],
+      )
       ..cloudPolicy = LedgerCloudPolicy.cloudManaged
       ..role = map['role']?.toString()
       ..memberCount = (map['memberCount'] as num?)?.toInt() ?? 1

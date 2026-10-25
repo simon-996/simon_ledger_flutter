@@ -15,8 +15,9 @@ abstract final class AppPalette {
   static const error = Color(0xFFC44747);
   static const errorContainer = Color(0xFFFBE9E7);
   static const onErrorContainer = Color(0xFF6B292A);
-  static const income = Color(0xFF3F7F63);
-  static const expense = Color(0xFF9F6258);
+  static const income = Color(0xFF9F6258);
+  static const expense = primary;
+  static const success = Color(0xFF3F7F63);
   static const background = Color(0xFFF5F5F7);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceLow = Color(0xFFF9F9FB);
@@ -60,7 +61,7 @@ class AppColors extends ThemeExtension<AppColors> {
     expense: AppPalette.expense,
     onIncome: AppPalette.onPrimary,
     onExpense: AppPalette.onPrimary,
-    success: AppPalette.income,
+    success: AppPalette.success,
     info: AppPalette.primary,
     disabledContent: AppPalette.disabledContent,
     chartColors: AppPalette.chartColors,

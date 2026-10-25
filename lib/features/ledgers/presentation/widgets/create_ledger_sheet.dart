@@ -33,6 +33,7 @@ class CreateLedgerResult {
     required this.name,
     required this.baseCurrencyCode,
     required this.exchangeRateToCNY,
+    this.currencyRatesToCny = const {},
     required this.personIds,
     required this.people,
     required this.includeSelf,
@@ -41,6 +42,7 @@ class CreateLedgerResult {
   final String name;
   final String baseCurrencyCode;
   final double exchangeRateToCNY;
+  final Map<String, double> currencyRatesToCny;
   final List<String> personIds;
   final List<Person> people;
   final bool includeSelf;
@@ -66,6 +68,10 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   String? _rateError;
   bool _rateIsInverse = false;
   late String _baseCurrencyCode;
+  final Map<String, TextEditingController> _retainedRateControllers = {};
+  final Map<String, String> _retainedRateErrors = {};
+  String? _historyCurrencyError;
+  bool _loadingHistoricalCurrencies = false;
 
   final Set<String> _selectedPersonIds = {};
   final List<Person> _draftPeople = [];
@@ -85,6 +91,21 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
           ? '1'
           : _formatRateInput(widget.existingLedger?.exchangeRateToCNY),
     );
+    for (final entry
+        in widget.existingLedger?.effectiveCurrencyRatesToCny.entries ??
+            const <MapEntry<String, double>>[]) {
+      if (entry.key != 'CNY') {
+        _retainedRateControllers[entry.key] = TextEditingController(
+          text: _formatRateInput(entry.value),
+        );
+      }
+    }
+    if (widget.existingLedger != null) {
+      _loadingHistoricalCurrencies = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _loadHistoricalCurrencies(),
+      );
+    }
 
     if (widget.existingLedger != null) {
       _selectedPersonIds.addAll(widget.existingLedger!.personUuids);
@@ -95,9 +116,83 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   void dispose() {
     _nameController.dispose();
     _rateController.dispose();
+    for (final controller in _retainedRateControllers.values) {
+      controller.dispose();
+    }
     _nameFocus.dispose();
     _rateFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadHistoricalCurrencies() async {
+    try {
+      final ledger = widget.existingLedger;
+      if (ledger == null) return;
+      final records = await ref
+          .read(databaseProvider)
+          .getTransactionsForLedger(ledger.uuid, includeDeleted: true);
+      if (!mounted) return;
+      setState(() {
+        _historyCurrencyError = null;
+        _loadingHistoricalCurrencies = false;
+        for (final record in records) {
+          final code = record.currencyCode.trim().toUpperCase();
+          if (code != 'CNY' &&
+              RegExp(r'^[A-Z][A-Z0-9]{2,15}$').hasMatch(code)) {
+            _retainedRateControllers.putIfAbsent(
+              code,
+              () => TextEditingController(
+                text: code == _baseCurrencyCode ? _rateController.text : '',
+              ),
+            );
+          }
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingHistoricalCurrencies = false;
+          _historyCurrencyError = '读取历史币种失败，请重试后保存';
+        });
+      }
+    }
+  }
+
+  double? _normalizedCurrentRate() {
+    if (_baseCurrencyCode == 'CNY') return 1;
+    final entered = _validEnteredRate(_rateController.text);
+    if (entered == null) return null;
+    return _roundedRate(_rateIsInverse ? 1 / entered : entered);
+  }
+
+  double? _roundedRate(double? rate) {
+    if (rate == null || !rate.isFinite || rate < 0.00000001 || rate >= 1e10) {
+      return null;
+    }
+    final rounded = double.parse(rate.toStringAsFixed(8));
+    return rounded >= 0.00000001 && rounded < 1e10 ? rounded : null;
+  }
+
+  void _changeCurrency(String? value) {
+    if (value == null || value == _baseCurrencyCode) return;
+    final oldRate = _normalizedCurrentRate();
+    if (_baseCurrencyCode != 'CNY' &&
+        (oldRate != null ||
+            _retainedRateControllers.containsKey(_baseCurrencyCode))) {
+      final oldController = _retainedRateControllers.putIfAbsent(
+        _baseCurrencyCode,
+        () => TextEditingController(),
+      );
+      oldController.text = oldRate == null ? '' : _formatRateInput(oldRate);
+    }
+    setState(() {
+      _baseCurrencyCode = value;
+      _rateError = null;
+      _rateIsInverse = false;
+      _rateController.text = value == 'CNY'
+          ? '1'
+          : _retainedRateControllers[value]?.text ?? '';
+    });
   }
 
   String _formatRateInput(double? rate) {
@@ -323,7 +418,10 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final canSubmit = _nameController.text.trim().isNotEmpty;
+    final canSubmit =
+        _nameController.text.trim().isNotEmpty &&
+        !_loadingHistoricalCurrencies &&
+        _historyCurrencyError == null;
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final sheetHeight = _stableSheetHeight(
       viewportHeight: viewportHeight,
@@ -410,18 +508,51 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                               onDirectionChanged: _changeRateDirection,
                               onRateChanged: (_) =>
                                   setState(() => _rateError = null),
-                              onCurrencyChanged: (value) {
-                                if (value == null) return;
-                                setState(() {
-                                  _baseCurrencyCode = value;
-                                  _rateError = null;
-                                  if (value == 'CNY') {
-                                    _rateIsInverse = false;
-                                    _rateController.text = '1';
-                                  }
-                                });
-                              },
+                              onCurrencyChanged: _changeCurrency,
                             ),
+                            if (widget.existingLedger != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                '手动汇率变更会重算全部历史统计与结算',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                            for (final entry
+                                in _retainedRateControllers.entries)
+                              if (entry.key != _baseCurrencyCode) ...[
+                                const SizedBox(height: 12),
+                                TextField(
+                                  key: ValueKey(
+                                    'ledger-retained-rate-${entry.key}',
+                                  ),
+                                  controller: entry.value,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: InputDecoration(
+                                    labelText: '${entry.key} 对 CNY 汇率',
+                                    prefixText: '1 ${entry.key} = ',
+                                    suffixText: 'CNY',
+                                    errorText: _retainedRateErrors[entry.key],
+                                  ),
+                                  onChanged: (_) => setState(
+                                    () => _retainedRateErrors.remove(entry.key),
+                                  ),
+                                ),
+                              ],
+                            if (_historyCurrencyError != null) ...[
+                              Text(
+                                _historyCurrencyError!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _loadHistoricalCurrencies,
+                                child: const Text('重试'),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -530,14 +661,8 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
 
-    final enteredRate = _validEnteredRate(_rateController.text);
-    final rate = _baseCurrencyCode == 'CNY'
-        ? 1.0
-        : enteredRate == null
-        ? null
-        : _rateIsInverse
-        ? 1 / enteredRate
-        : enteredRate;
+    if (_historyCurrencyError != null) return;
+    final rate = _normalizedCurrentRate();
     if (rate == null || !rate.isFinite || rate <= 0) {
       setState(() => _rateError = '请输入大于 0 的有效汇率');
       _rateFocus.requestFocus();
@@ -547,6 +672,22 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
           Scrollable.ensureVisible(fieldContext, alignment: 0.35);
         }
       });
+      return;
+    }
+
+    final rates = <String, double>{'CNY': 1, _baseCurrencyCode: rate};
+    _retainedRateErrors.clear();
+    for (final entry in _retainedRateControllers.entries) {
+      if (entry.key == _baseCurrencyCode) continue;
+      final retainedRate = _roundedRate(_validEnteredRate(entry.value.text));
+      if (retainedRate == null) {
+        _retainedRateErrors[entry.key] = '请补充大于 0 的有效汇率';
+      } else {
+        rates[entry.key] = retainedRate;
+      }
+    }
+    if (_retainedRateErrors.isNotEmpty) {
+      setState(() {});
       return;
     }
 
@@ -568,6 +709,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
         name: name,
         baseCurrencyCode: _baseCurrencyCode,
         exchangeRateToCNY: rate,
+        currencyRatesToCny: rates,
         personIds: _selectedPersonIds.toList(),
         people: people,
         includeSelf: _shouldIncludeSelfFallback,
@@ -1170,24 +1312,35 @@ class _CurrencyRateFields extends StatelessWidget {
           initialValue: baseCurrencyCode,
           decoration: const InputDecoration(labelText: '默认币种'),
           isExpanded: true,
-          items: const [
-            DropdownMenuItem(
+          items: [
+            if (!const [
+              'CNY',
+              'USD',
+              'EUR',
+              'JPY',
+              'THB',
+            ].contains(baseCurrencyCode))
+              DropdownMenuItem(
+                value: baseCurrencyCode,
+                child: Text(baseCurrencyCode),
+              ),
+            const DropdownMenuItem(
               value: 'CNY',
               child: CurrencyLabel(code: 'CNY'),
             ),
-            DropdownMenuItem(
+            const DropdownMenuItem(
               value: 'USD',
               child: CurrencyLabel(code: 'USD'),
             ),
-            DropdownMenuItem(
+            const DropdownMenuItem(
               value: 'EUR',
               child: CurrencyLabel(code: 'EUR'),
             ),
-            DropdownMenuItem(
+            const DropdownMenuItem(
               value: 'JPY',
               child: CurrencyLabel(code: 'JPY'),
             ),
-            DropdownMenuItem(
+            const DropdownMenuItem(
               value: 'THB',
               child: CurrencyLabel(code: 'THB'),
             ),
@@ -1299,9 +1452,7 @@ class _RateDirectionOption extends StatelessWidget {
           backgroundColor: selected
               ? colors.primaryContainer
               : colors.surfaceContainerLowest,
-          side: BorderSide(
-            color: selected ? colors.primary : colors.outlineVariant,
-          ),
+          side: BorderSide.none,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(

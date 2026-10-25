@@ -326,6 +326,32 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               message: FriendlyError.message(err, fallback: '暂时无法加载统计，请稍后重试。'),
             ),
             data: (allTransactions) {
+              final missingRates = missingCurrencyRates(
+                allTransactions,
+                currentLedger,
+              );
+              if (missingRates.isNotEmpty) {
+                return AppEmptyState(
+                  icon: Icons.currency_exchange_rounded,
+                  title: '需要补充汇率',
+                  message: '请在账本设置中填写 ${missingRates.join('、')} 对人民币的手动汇率。',
+                );
+              }
+              try {
+                for (final transaction in allTransactions) {
+                  transactionAmountForDisplay(
+                    transaction,
+                    currentLedger,
+                    _displayCurrency,
+                  );
+                }
+              } on FormatException catch (error) {
+                return AppEmptyState(
+                  icon: Icons.info_outline,
+                  title: '金额暂无法统计',
+                  message: error.message,
+                );
+              }
               final displayCurrencies = supportedCurrenciesForLedger(
                 currentLedger,
               );
@@ -388,6 +414,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
 
               final personStats = calculatePersonTransactionStats(
                 sortedTransactions,
+                canonicalPersonUuidOf: (uuid) =>
+                    peopleAsyncValue.value
+                        ?.where((person) => person.uuid == uuid)
+                        .firstOrNull
+                        ?.remoteSyncUuid ??
+                    uuid,
                 amountOf: (transaction) => transactionAmountForDisplay(
                   transaction,
                   currentLedger,
@@ -928,7 +960,7 @@ class _SummaryChartCard extends StatelessWidget {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (categories.isNotEmpty && totalAmount > 0)
+                    if (categories.length > 1 && totalAmount > 0)
                       Expanded(child: pie),
                     const SizedBox(width: 24),
                     Expanded(child: trend),
@@ -937,7 +969,7 @@ class _SummaryChartCard extends StatelessWidget {
               }
               return Column(
                 children: [
-                  if (categories.isNotEmpty && totalAmount > 0) pie,
+                  if (categories.length > 1 && totalAmount > 0) pie,
                   const SizedBox(height: 12),
                   trend,
                 ],

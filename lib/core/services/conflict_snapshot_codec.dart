@@ -44,6 +44,7 @@ class ConflictSnapshotCodec {
       'name': value.name,
       'baseCurrencyCode': value.baseCurrencyCode,
       'exchangeRateToCny': value.exchangeRateToCNY,
+      'currencyRatesToCny': value.effectiveCurrencyRatesToCny,
       'version': value.version,
       'role': value.role,
       'memberCount': value.memberCount,
@@ -108,6 +109,8 @@ class ConflictSnapshotCodec {
         'name': snapshot['name'],
         'baseCurrencyCode': snapshot['baseCurrencyCode'],
         'exchangeRateToCny': snapshot['exchangeRateToCny'],
+        if (snapshot.containsKey('currencyRatesToCny'))
+          'currencyRatesToCny': snapshot['currencyRatesToCny'],
         'version': version,
       },
       ConflictEntityType.member => {
@@ -222,6 +225,8 @@ class ConflictSnapshotCodec {
         existing ??
         (Ledger()
           ..uuid = record.localUuid
+          ..localAccountUuid = record.accountUuid
+          ..cacheOwnerUserUuid = record.accountUuid
           ..name = ''
           ..baseCurrencyCode = 'CNY');
     final members = _memberList(snapshot['members']);
@@ -235,6 +240,9 @@ class ConflictSnapshotCodec {
         snapshot['exchangeRateToCny'],
         ledger.exchangeRateToCNY,
       )
+      ..currencyRatesToCny = snapshot.containsKey('currencyRatesToCny')
+          ? Ledger.decodeCurrencyRates(snapshot['currencyRatesToCny'])
+          : ledger.currencyRatesToCny
       ..version = _version(record, snapshot, ledger.version)
       ..role = _nullableText(snapshot, 'role', ledger.role)
       ..memberCount = _integer(snapshot['memberCount'], ledger.memberCount)
@@ -318,6 +326,7 @@ class ConflictSnapshotCodec {
         existing ??
         (Person()
           ..uuid = record.localUuid
+          ..localAccountUuid = record.accountUuid
           ..name = '参与人');
     person
       ..name = _text(snapshot['name'], person.name)
@@ -368,6 +377,7 @@ class ConflictSnapshotCodec {
         (replacesTemporaryIdentity ? _copyTransaction(existing) : existing) ??
         (TransactionRecord()
           ..uuid = remoteUuid
+          ..localAccountUuid = record.accountUuid
           ..ledgerUuid = ledgerUuid
           ..amount = 0
           ..currencyCode = 'CNY'
@@ -430,6 +440,7 @@ class ConflictSnapshotCodec {
       ..createdByNickname = source.createdByNickname
       ..createdByAvatar = source.createdByAvatar
       ..createdAt = source.createdAt
+      ..localAccountUuid = source.localAccountUuid
       ..pendingSync = source.pendingSync
       ..syncError = source.syncError
       ..isDeleted = source.isDeleted;

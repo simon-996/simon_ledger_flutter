@@ -4,6 +4,52 @@ import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 
 void main() {
   group('calculatePersonTransactionStats', () {
+    test('splits cents deterministically and conserves personal advances', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(amount: 100, people: ['c', 'b', 'a'], payer: 'a'),
+      ]);
+      expect(stats.personBalances, {'a': 66.66, 'b': -33.33, 'c': -33.33});
+      expect(
+        stats.personBalances.values.fold<double>(0, (sum, v) => sum + v),
+        closeTo(0, 1e-10),
+      );
+      final tiny = calculatePersonTransactionStats([
+        _transaction(amount: 0.01, people: ['c', 'b', 'a'], payer: 'd'),
+      ]);
+      expect(tiny.personBalances, {'d': 0.01, 'a': -0.01, 'b': 0, 'c': 0});
+      expect(tiny.settlements.single.amount, 0.01);
+      expect(tiny.settlements.single.fromPersonUuid, 'a');
+    });
+
+    test(
+      'allocates remainder cents by canonical identity while retaining local output keys',
+      () {
+        final remoteByLocal = {'local-a': 'remote-z', 'local-b': 'remote-a'};
+        final stats = calculatePersonTransactionStats([
+          _transaction(
+            amount: 0.01,
+            people: ['local-a', 'local-b'],
+            payer: 'local-payer',
+          ),
+        ], canonicalPersonUuidOf: (uuid) => remoteByLocal[uuid] ?? uuid);
+        expect(stats.personBalances, {
+          'local-payer': 0.01,
+          'local-b': -0.01,
+          'local-a': 0,
+        });
+        expect(stats.settlements.single.fromPersonUuid, 'local-b');
+        expect(stats.settlements.single.toPersonUuid, 'local-payer');
+        expect(stats.settlements.single.amount, 0.01);
+      },
+    );
+
+    test('breaks equal canonical identity ties by local UUID', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(amount: 0.01, people: ['local-b', 'local-a']),
+      ], canonicalPersonUuidOf: (_) => 'same-remote-key');
+      expect(stats.personBalances, {'local-a': -0.01, 'local-b': 0});
+    });
+
     test('keeps shared pool expenses compatible with existing behavior', () {
       final stats = calculatePersonTransactionStats([
         _transaction(amount: 100, people: ['a', 'b']),

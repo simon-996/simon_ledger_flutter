@@ -301,6 +301,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ..name = result.name
       ..baseCurrencyCode = result.baseCurrencyCode
       ..exchangeRateToCNY = result.exchangeRateToCNY
+      ..currencyRatesToCny = Map.of(result.currencyRatesToCny)
       ..personUuids = result.personIds;
 
     try {
@@ -350,11 +351,13 @@ class _HomePageState extends ConsumerState<HomePage> {
     final oldName = ledger.name;
     final oldBaseCurrencyCode = ledger.baseCurrencyCode;
     final oldExchangeRateToCNY = ledger.exchangeRateToCNY;
+    final oldCurrencyRatesToCny = ledger.effectiveCurrencyRatesToCny;
     final oldPersonUuids = List<String>.from(ledger.personUuids);
 
     ledger.name = result.name;
     ledger.baseCurrencyCode = result.baseCurrencyCode;
     ledger.exchangeRateToCNY = result.exchangeRateToCNY;
+    ledger.currencyRatesToCny = Map.of(result.currencyRatesToCny);
     ledger.personUuids = result.personIds;
 
     try {
@@ -383,6 +386,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ledger.name = oldName;
       ledger.baseCurrencyCode = oldBaseCurrencyCode;
       ledger.exchangeRateToCNY = oldExchangeRateToCNY;
+      ledger.currencyRatesToCny = oldCurrencyRatesToCny;
       ledger.personUuids = oldPersonUuids;
       _showWriteError(e);
     }

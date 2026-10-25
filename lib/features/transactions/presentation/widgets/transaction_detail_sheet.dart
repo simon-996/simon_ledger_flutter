@@ -5,6 +5,7 @@ import '../../../../core/models/person_lookup.dart';
 import '../../../../core/models/ledger.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/models/transaction_record.dart';
+import '../../../../core/models/person_transaction_stats.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
@@ -38,10 +39,19 @@ class TransactionDetailSheet extends ConsumerWidget {
     );
     final canEditTransaction = ledger.canRecordTransactions;
 
-    final splitAmount = transaction.personUuids.isNotEmpty
-        ? transaction.amount / transaction.personUuids.length
-        : transaction.amount;
     final personMap = peopleByUuid(peoplePool);
+    var shares = <String, int>{};
+    String? splitError;
+    try {
+      shares = splitMoneyMinorUnits(
+        transaction.amount,
+        transaction.personUuids,
+        canonicalPersonUuidOf: (uuid) =>
+            personMap[uuid]?.remoteSyncUuid ?? uuid,
+      );
+    } on FormatException catch (error) {
+      splitError = error.message;
+    }
     final payer = transaction.payerPersonUuid == null
         ? null
         : personOrFallback(personMap, transaction.payerPersonUuid!);
@@ -273,6 +283,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                             '${transaction.type == 0 ? '使用人员' : '参与人员'} (${transaction.personUuids.length}人)',
                       ),
                       const SizedBox(height: 10),
+                      if (splitError != null) Text(splitError),
                       ...transaction.personUuids.map((pid) {
                         final person = personOrFallback(personMap, pid);
 
@@ -304,7 +315,9 @@ class TransactionDetailSheet extends ConsumerWidget {
                                 Text(
                                   formatMoney(
                                     transaction.currencyCode,
-                                    splitAmount,
+                                    shares[pid] == null
+                                        ? double.nan
+                                        : shares[pid]! / 100,
                                   ),
                                   style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(

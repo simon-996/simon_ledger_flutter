@@ -1848,7 +1848,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
 
     try {
       final authRepository = ref.read(authRepositoryProvider);
-      final password = _passwordController.text.trim();
+      final password = _passwordController.text;
       if (_isRegister) {
         final localProfile = await ref.read(localProfileProvider.future);
         final email = _emailController.text.trim();

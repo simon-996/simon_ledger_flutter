@@ -20,7 +20,15 @@ LedgerStatsMap calculateLedgerStats({
     if (ledgerStats == null) continue;
     final ledger = ledgersByUuid[transaction.ledgerUuid];
     if (ledger == null) continue;
-    final amount = transactionAmountInCny(transaction, ledger);
+    final double amount;
+    try {
+      amount = transactionAmountInCny(transaction, ledger);
+    } on FormatException {
+      ledgerStats['expense'] = double.nan;
+      ledgerStats['income'] = double.nan;
+      ledgerStats['balance'] = double.nan;
+      continue;
+    }
 
     if (transaction.type == 0) {
       ledgerStats['expense'] = ledgerStats['expense']! + amount;

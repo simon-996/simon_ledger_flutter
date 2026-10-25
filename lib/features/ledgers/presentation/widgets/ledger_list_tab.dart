@@ -690,6 +690,8 @@ class _LedgerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final hasRate = ledger.exchangeRateToCNY != 1.0;
+    final needsRates =
+        !income.isFinite || !expense.isFinite || !balance.isFinite;
     final syncStatusValue = syncStatus.value;
     final hasPendingSync = syncStatusValue?.hasPending == true;
     final isBusy = operation != null;
@@ -781,11 +783,12 @@ class _LedgerCard extends StatelessWidget {
                                           _SyncMetaChip(
                                             status: syncStatusValue!,
                                           )
-                                        else if (isLocalUnsynced)
+                                        else if (isLocalUnsynced ||
+                                            ledger.isLocalOnly)
                                           _MetaChip(
                                             text: ledger.shouldUploadToCloud
                                                 ? '待同步'
-                                                : '本机',
+                                                : '本机账本',
                                             emphasized:
                                                 ledger.shouldUploadToCloud,
                                           ),
@@ -800,6 +803,8 @@ class _LedgerCard extends StatelessWidget {
                                             tooltip:
                                                 '1 ${ledger.baseCurrencyCode} = ${ledger.exchangeRateToCNY.toStringAsFixed(4)} CNY',
                                           ),
+                                        if (needsRates)
+                                          const _MetaChip(text: '统计待处理'),
                                         if (isCloudSynced)
                                           const _MetaChip(
                                             text: '已同步',

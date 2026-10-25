@@ -66,10 +66,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
 
   String? get _amountError {
     final amount = double.tryParse(_amountController.text);
-    return _validationActive &&
-            (amount == null || !amount.isFinite || amount <= 0)
-        ? '请输入大于 0 的有效金额'
-        : null;
+    return _validationActive ? transactionAmountError(amount) : null;
   }
 
   String? get _peopleError =>

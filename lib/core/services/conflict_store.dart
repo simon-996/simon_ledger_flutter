@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/local_data_scope.dart';
 import '../models/conflict_record.dart';
+import '../network/cache_session.dart';
 
 class ConflictStore {
   static const storageKey = 'local_store.conflicts.v1';
@@ -169,6 +170,7 @@ class ConflictStore {
   }) async {
     records.sort((left, right) => left.detectedAt.compareTo(right.detectedAt));
     final prefs = await SharedPreferences.getInstance();
+    if (!await CacheSession.isCurrent()) return;
     await prefs.setString(
       _storageKey,
       jsonEncode([

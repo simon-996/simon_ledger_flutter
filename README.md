@@ -103,6 +103,12 @@ flutter build web --release
 flutter build ios --no-codesign
 ```
 
+Android 正式发布需要将 `android/key.properties.example` 复制为被 Git 忽略的 `android/key.properties`，填写现有发布密钥路径及密码。release 构建缺少完整签名配置会明确失败；debug 构建继续使用调试签名。App Links 的发布证书指纹须与该密钥一致。不要把密钥或真实密码提交到 Git。
+
+当前 Flutter SDK 的 iOS 最低目标版本为 15.0。可用 `flutter build ios --simulator --no-codesign` 验证模拟器构建；真机录音权限、音频格式、深链与系统键盘仍需在设备上验收。
+
+部署多币种手动汇率版本前，先部署已执行 `008_add_currency_rates_to_cny.sql` 的新版 API。流水保留原币金额，修改基础币种及手动汇率会重算历史统计；缺失汇率需在账本编辑页补充。
+
 Web 构建产物需要通过 HTTP 服务或 nginx 部署，不能直接双击 `build/web/index.html`。
 
 ## 文档

@@ -5,6 +5,15 @@ import '../../../../core/models/money.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/currency_widgets.dart';
 
+bool _hasShareRemainder(double? total, int count) {
+  if (total == null || count <= 0) return false;
+  try {
+    return moneyMinorUnits(total) % count != 0;
+  } on FormatException {
+    return false;
+  }
+}
+
 class TransactionSplitSummary extends StatelessWidget {
   const TransactionSplitSummary({
     super.key,
@@ -34,13 +43,13 @@ class TransactionSplitSummary extends StatelessWidget {
     if (value == null || !value.isFinite || value <= 0) return null;
     if (target == source) return value;
     final book = ledger;
-    if (book == null || !supportedCurrenciesForLedger(book).contains(source)) {
+    if (book == null) return null;
+    try {
+      final converted = convertCurrencyAmount(value, source, target, book);
+      return converted > 0 ? converted : null;
+    } on FormatException {
       return null;
     }
-    final rate = book.exchangeRateToCNY;
-    if (!rate.isFinite || rate <= 0) return null;
-    final converted = source == 'CNY' ? value / rate : value * rate;
-    return converted.isFinite && converted > 0 ? converted : null;
   }
 
   @override
@@ -89,7 +98,7 @@ class TransactionSplitSummary extends StatelessWidget {
                 Text('$payer · $participantCount 人${type == 1 ? '收款' : '均分'}'),
                 if (total != null)
                   Text(
-                    '每人 $source ${(total / participantCount).toStringAsFixed(2)}',
+                    '每人 ${_hasShareRemainder(total, participantCount) ? '≈ ' : ''}$source ${(total / participantCount).toStringAsFixed(2)}',
                   ),
               ],
               if (missingConversion) const Text('当前汇率或金额无法换算，换算金额暂不显示'),
@@ -149,10 +158,13 @@ class _SplitCurrencyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final prefix = converted ? '≈ ' : '';
+    final sharePrefix = converted || _hasShareRemainder(total, participantCount)
+        ? '≈ '
+        : '';
     final totalLabel =
         '总额 $prefix$currency ${total?.toStringAsFixed(2) ?? '—'}';
     final splitLabel =
-        '每人 $prefix$currency ${total != null && participantCount > 0 ? (total! / participantCount).toStringAsFixed(2) : '—'}';
+        '每人 $sharePrefix$currency ${total != null && participantCount > 0 ? (total! / participantCount).toStringAsFixed(2) : '—'}';
     return Container(
       key: ValueKey('split-currency-$currency'),
       margin: const EdgeInsets.symmetric(vertical: 4),

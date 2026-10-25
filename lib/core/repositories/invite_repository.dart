@@ -3,6 +3,7 @@ import 'dart:math';
 import '../database/database_service.dart';
 import '../models/invite_join_result.dart';
 import '../network/api_client.dart';
+import '../network/cache_session.dart';
 import '../network/token_store.dart';
 import '../services/invite_join_cache.dart';
 
@@ -174,23 +175,26 @@ class InviteRepository {
   }
 
   Future<LedgerInvite> join(String code) async {
-    final normalizedCode = code.trim().toUpperCase();
-    final session = await _captureSession(_tokenStore);
-    final result = await _apiClient.post<InviteJoinResult>(
-      '/api/invites/$normalizedCode/join',
-      idempotencyKey: 'join-invite-v2-${_newUuid()}',
-      fromJson: InviteJoinResult.fromJson,
-    );
-    await _assertJoinSessionUnchanged(_tokenStore, session);
-    if (result.isComplete && !result.isValid) {
-      throw StateError('加入响应身份校验失败，请重试');
-    }
-    if (_joinCache != null) {
-      await _joinCache.apply(result, accountUuid: session?.accountUuid);
-    } else {
-      await _database?.restoreLedgerAccess(result.invite.ledgerUuid);
-    }
-    return result.invite;
+    return CacheSession.run(() async {
+      final normalizedCode = code.trim().toUpperCase();
+      final session = await _captureSession(_tokenStore);
+      final result = await _apiClient.post<InviteJoinResult>(
+        '/api/invites/$normalizedCode/join',
+        idempotencyKey: 'join-invite-v2-${_newUuid()}',
+        fromJson: InviteJoinResult.fromJson,
+      );
+      await CacheSession.ensureCurrent();
+      await _assertJoinSessionUnchanged(_tokenStore, session);
+      if (result.isComplete && !result.isValid) {
+        throw StateError('加入响应身份校验失败，请重试');
+      }
+      if (_joinCache != null) {
+        await _joinCache.apply(result, accountUuid: session?.accountUuid);
+      } else {
+        await _database?.restoreLedgerAccess(result.invite.ledgerUuid);
+      }
+      return result.invite;
+    }, tokenStore: _tokenStore);
   }
 
   Future<LedgerInvite> preview(String code) {

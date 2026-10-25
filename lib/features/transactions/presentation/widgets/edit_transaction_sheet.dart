@@ -46,10 +46,7 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
   final _peopleAnchor = GlobalKey();
   String? get _amountError {
     final amount = double.tryParse(_amountController.text);
-    return _validationActive &&
-            (amount == null || !amount.isFinite || amount <= 0)
-        ? '请输入大于 0 的有效金额'
-        : null;
+    return _validationActive ? transactionAmountError(amount) : null;
   }
 
   String? get _peopleError {
@@ -262,10 +259,11 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
       bottomInset: bottomInset,
     );
     final colorScheme = Theme.of(context).colorScheme;
-    final currencyOptions = supportedCurrenciesForLedger(widget.ledger);
-    if (!currencyOptions.contains(_selectedCurrency)) {
-      _selectedCurrency = currencyOptions.last;
-    }
+    final currencyOptions = <String>{
+      ...supportedCurrenciesForLedger(widget.ledger),
+      widget.transaction.currencyCode.trim().toUpperCase(),
+      _selectedCurrency,
+    }.toList();
     final peopleAsyncValue = ref.watch(
       personProvider(includeDeleted: true, ledgerUuid: widget.ledger.uuid),
     );

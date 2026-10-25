@@ -41,6 +41,7 @@ class ShareLedgerImageWidget extends StatelessWidget {
     final balance = totalIncome - totalExpense;
     final personBalances = calculatePersonTransactionStats(
       summary,
+      canonicalPersonUuidOf: (uuid) => personMap[uuid]?.remoteSyncUuid ?? uuid,
       amountOf: (transaction) => transactionAmountInCny(transaction, ledger),
     ).personBalances;
     final peopleInImage = personBalances.keys.map((pid) {

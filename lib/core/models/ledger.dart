@@ -14,6 +14,42 @@ class Ledger {
   // Rate to convert baseCurrency to CNY (e.g. if USD, rate might be 7.2)
   double exchangeRateToCNY = 1.0;
 
+  /// Latest manually configured rates. Original transaction amounts never change.
+  Map<String, double> currencyRatesToCny = {};
+
+  Map<String, double> get effectiveCurrencyRatesToCny {
+    final rates = decodeCurrencyRates(currencyRatesToCny);
+    final base = baseCurrencyCode.trim().toUpperCase();
+    if (base != 'CNY') {
+      if (exchangeRateToCNY.isFinite && exchangeRateToCNY > 0) {
+        rates[base] = exchangeRateToCNY;
+      } else {
+        rates.remove(base);
+      }
+    }
+    rates['CNY'] = 1;
+    return rates;
+  }
+
+  double? rateToCny(String currency) =>
+      effectiveCurrencyRatesToCny[currency.trim().toUpperCase()];
+
+  static Map<String, double> decodeCurrencyRates(Object? value) {
+    if (value is! Map) return {};
+    final result = <String, double>{};
+    for (final entry in value.entries) {
+      final code = entry.key.toString().trim().toUpperCase();
+      final rate = entry.value;
+      if (RegExp(r'^[A-Z][A-Z0-9]{2,15}$').hasMatch(code) &&
+          rate is num &&
+          rate.isFinite &&
+          rate > 0) {
+        result[code] = rate.toDouble();
+      }
+    }
+    return result;
+  }
+
   // Storing UUIDs of people associated with this ledger
   List<String> personUuids = [];
 

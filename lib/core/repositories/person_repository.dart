@@ -6,6 +6,7 @@ import '../models/ledger.dart';
 import '../models/person.dart';
 import '../preferences/local_profile_store.dart';
 import '../network/api_client.dart';
+import '../network/cache_session.dart';
 import '../network/api_exception.dart';
 import '../services/conflict_coordinator.dart';
 import '../services/conflict_snapshot_codec.dart';
@@ -103,63 +104,65 @@ class RemotePersonRepository implements PersonRepository {
     bool includeDeleted = false,
     String? ledgerUuid,
   }) async {
-    if (ledgerUuid != null) {
-      if (await _isLocalOnlyLedger(ledgerUuid)) {
-        return _cachedPeopleForLedger(
-          ledgerUuid,
-          includeDeleted: includeDeleted,
-        );
-      }
-      try {
-        await syncPendingPeople(ledgerUuid);
-        final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
-          ledgerUuid,
-        );
-        final cachedPersonUuidsBeforeRefresh = await _ledgerPersonUuids(
-          ledgerUuid,
-        );
-        final people = await _apiClient.get<List<Person>>(
-          '/api/ledgers/$remoteLedgerUuid/people',
-          fromJson: (json) =>
-              (json! as List<dynamic>).map(_personFromJson).toList(),
-        );
-        for (final person in people) {
-          person.localAccountUuid = _db.scope.accountUuid;
-          await _db.savePerson(person);
-        }
-        await _cacheLedgerPeople(
-          ledgerUuid,
-          people,
-          cachedPersonUuidsBeforeRefresh: cachedPersonUuidsBeforeRefresh,
-        );
-        return await _mergeCachedPeople(
-          ledgerUuid,
-          people,
-          includeDeleted: includeDeleted,
-        );
-      } catch (_) {
-        return await _cachedPeopleForLedger(
-          ledgerUuid,
-          includeDeleted: includeDeleted,
-        );
-      }
-    }
-
-    try {
-      final ledgers = await _ledgerRepository.getAllLedgers();
-      final people = <Person>[];
-      for (final ledger in ledgers) {
-        people.addAll(
-          await getAllPeople(
+    return CacheSession.run(() async {
+      if (ledgerUuid != null) {
+        if (await _isLocalOnlyLedger(ledgerUuid)) {
+          return _cachedPeopleForLedger(
+            ledgerUuid,
             includeDeleted: includeDeleted,
-            ledgerUuid: ledger.uuid,
-          ),
-        );
+          );
+        }
+        try {
+          await syncPendingPeople(ledgerUuid);
+          final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
+            ledgerUuid,
+          );
+          final cachedPersonUuidsBeforeRefresh = await _ledgerPersonUuids(
+            ledgerUuid,
+          );
+          await CacheSession.ensureCurrent();
+          final people = await _apiClient.get<List<Person>>(
+            '/api/ledgers/$remoteLedgerUuid/people',
+            fromJson: (json) =>
+                (json! as List<dynamic>).map(_personFromJson).toList(),
+          );
+          for (final person in people) {
+            person.localAccountUuid = _db.scope.accountUuid;
+            await _db.mergeRemotePerson(person);
+          }
+          await _cacheLedgerPeople(
+            ledgerUuid,
+            people,
+            cachedPersonUuidsBeforeRefresh: cachedPersonUuidsBeforeRefresh,
+          );
+          return await _cachedPeopleForLedger(
+            ledgerUuid,
+            includeDeleted: includeDeleted,
+          );
+        } catch (_) {
+          return await _cachedPeopleForLedger(
+            ledgerUuid,
+            includeDeleted: includeDeleted,
+          );
+        }
       }
-      return people;
-    } catch (_) {
-      return _db.getAllPeople(includeDeleted: includeDeleted);
-    }
+
+      try {
+        final ledgers = await _ledgerRepository.getAllLedgers();
+        final people = <Person>[];
+        for (final ledger in ledgers) {
+          people.addAll(
+            await getAllPeople(
+              includeDeleted: includeDeleted,
+              ledgerUuid: ledger.uuid,
+            ),
+          );
+        }
+        return people;
+      } catch (_) {
+        return _db.getAllPeople(includeDeleted: includeDeleted);
+      }
+    });
   }
 
   Future<List<Person>> _cachedPeopleForLedger(
@@ -186,21 +189,6 @@ class RemotePersonRepository implements PersonRepository {
     return people
         .where((person) => personUuidSet.contains(person.uuid))
         .toList();
-  }
-
-  Future<List<Person>> _mergeCachedPeople(
-    String ledgerUuid,
-    List<Person> remotePeople, {
-    required bool includeDeleted,
-  }) async {
-    final cachedPeople = await _cachedPeopleForLedger(
-      ledgerUuid,
-      includeDeleted: includeDeleted,
-    );
-    return {
-      for (final person in remotePeople) person.uuid: person,
-      for (final person in cachedPeople) person.uuid: person,
-    }.values.toList();
   }
 
   Future<Set<String>> _cachedPersonUuidsForLedger(
@@ -239,30 +227,42 @@ class RemotePersonRepository implements PersonRepository {
     List<Person> remotePeople, {
     required Set<String> cachedPersonUuidsBeforeRefresh,
   }) async {
-    final ledgers = await _db.getAllLedgers(includeDeleted: true);
-    final ledger = ledgers
-        .where((ledger) => ledger.uuid == ledgerUuid)
-        .firstOrNull;
-    if (ledger == null) {
-      return;
-    }
-    final activePeople = await _db.getAllPeople();
-    final activePersonUuids = activePeople.map((person) => person.uuid).toSet();
-    final localPersonUuidsAddedDuringRefresh = ledger.personUuids
-        .where((uuid) => !cachedPersonUuidsBeforeRefresh.contains(uuid))
-        .where(activePersonUuids.contains);
-    final pendingPersonUuids = activePeople
-        .where(
-          (person) =>
-              person.pendingSync && person.pendingLedgerUuid == ledgerUuid,
-        )
-        .map((person) => person.uuid);
-    ledger.personUuids = {
-      ...remotePeople.map((person) => person.uuid),
-      ...localPersonUuidsAddedDuringRefresh,
-      ...pendingPersonUuids,
-    }.toList();
-    await _db.saveLedger(ledger);
+    return _db.exclusive(() async {
+      final ledgers = await _db.getAllLedgers(includeDeleted: true);
+      final ledger = ledgers
+          .where((ledger) => ledger.uuid == ledgerUuid)
+          .firstOrNull;
+      if (ledger == null) {
+        return;
+      }
+      final activePeople = await _db.getAllPeople();
+      final activePersonUuids = activePeople
+          .map((person) => person.uuid)
+          .toSet();
+      final localPersonUuidsAddedDuringRefresh = ledger.personUuids
+          .where((uuid) => !cachedPersonUuidsBeforeRefresh.contains(uuid))
+          .where(activePersonUuids.contains);
+      final pendingPersonUuids = <String>{};
+      for (final person in await _db.getAllPeople(includeDeleted: true)) {
+        if (person.pendingLedgerUuid == ledgerUuid && person.pendingSync ||
+            ledger.personUuids.contains(person.uuid) &&
+                (await _db.hasUnresolvedConflict('person', person.uuid) ||
+                    await _db.hasUnresolvedConflict(
+                      'person',
+                      person.remoteSyncUuid,
+                    ))) {
+          pendingPersonUuids.add(person.uuid);
+        }
+      }
+      ledger.personUuids = {
+        ...await _identityResolver.resolveLocalPersonUuids(
+          remotePeople.map((person) => person.uuid),
+        ),
+        ...localPersonUuidsAddedDuringRefresh,
+        ...pendingPersonUuids,
+      }.toList();
+      await _db.saveLedger(ledger);
+    });
   }
 
   Future<Set<String>> _ledgerPersonUuids(String ledgerUuid) async {
@@ -285,6 +285,7 @@ class RemotePersonRepository implements PersonRepository {
     }
     await _savePersonLocally(
       person
+        ..localAccountUuid = person.localAccountUuid ?? _db.scope.accountUuid
         ..pendingSync = true
         ..syncError = null
         ..pendingLedgerUuid = ledgerUuid,
@@ -303,6 +304,7 @@ class RemotePersonRepository implements PersonRepository {
       'linkedUserUuid': person.linkedUserUuid,
     };
     try {
+      await CacheSession.ensureCurrent();
       final remotePersonUuid = await _identityResolver.resolvePersonUuid(
         person.uuid,
       );
@@ -313,17 +315,30 @@ class RemotePersonRepository implements PersonRepository {
           idempotencyKey: 'update-person-$remotePersonUuid-${person.version}',
           fromJson: _personFromJson,
         );
-        person
-          ..name = saved.name
-          ..avatar = saved.avatar
-          ..linkedUserUuid = saved.linkedUserUuid
-          ..localAccountUuid = _db.scope.accountUuid
-          ..version = saved.version
-          ..pendingSync = false
-          ..syncError = null
-          ..pendingLedgerUuid = null;
-        await _savePersonLocally(person);
-        await _updateMappedPersonCache(person);
+        await _db.exclusive(() async {
+          final latest = (await _db.getAllPeople(
+            includeDeleted: true,
+          )).where((p) => p.uuid == person.uuid).firstOrNull;
+          if (latest == null || latest.version > saved.version) return;
+          final changed =
+              latest.name != data['name'] ||
+              latest.avatar != data['avatar'] ||
+              latest.linkedUserUuid != data['linkedUserUuid'] ||
+              latest.isDeleted;
+          latest
+            ..version = saved.version
+            ..pendingSync = changed
+            ..syncError = null
+            ..pendingLedgerUuid = changed ? ledgerUuid : null;
+          if (!changed) {
+            latest
+              ..name = saved.name
+              ..avatar = saved.avatar
+              ..linkedUserUuid = saved.linkedUserUuid;
+          }
+          await _savePersonLocally(latest);
+          await _updateMappedPersonCache(latest);
+        });
         return;
       }
 
@@ -334,119 +349,147 @@ class RemotePersonRepository implements PersonRepository {
         fromJson: _personFromJson,
       );
       final localUuid = person.uuid;
-      await _identityResolver.recordPersonMapping(
-        localUuid: localUuid,
-        remoteUuid: saved.uuid,
-      );
-      person
-        ..uuid = saved.uuid
-        ..name = saved.name
-        ..avatar = saved.avatar
-        ..linkedUserUuid = saved.linkedUserUuid
-        ..localAccountUuid = _db.scope.accountUuid
-        ..version = saved.version
-        ..pendingSync = false
-        ..syncError = null
-        ..pendingLedgerUuid = null;
-      await _savePersonLocally(person);
-      await _db.replacePersonUuidReferences(
-        oldUuid: localUuid,
-        newUuid: saved.uuid,
-      );
+      await _db.exclusive(() async {
+        final latest = (await _db.getAllPeople(
+          includeDeleted: true,
+        )).where((p) => p.uuid == localUuid).firstOrNull;
+        if (latest == null) return;
+        final changed =
+            latest.name != data['name'] ||
+            latest.avatar != data['avatar'] ||
+            latest.linkedUserUuid != data['linkedUserUuid'] ||
+            latest.isDeleted;
+        latest
+          ..uuid = saved.uuid
+          ..syncedRemoteUuid = saved.uuid
+          ..localAccountUuid = latest.localAccountUuid ?? _db.scope.accountUuid
+          ..version = saved.version
+          ..pendingSync = changed
+          ..syncError = null
+          ..pendingLedgerUuid = changed ? ledgerUuid : null;
+        if (!changed) {
+          latest
+            ..name = saved.name
+            ..avatar = saved.avatar
+            ..linkedUserUuid = saved.linkedUserUuid;
+        }
+        await _savePersonLocally(latest);
+        await _db.replacePersonUuidReferences(
+          oldUuid: localUuid,
+          newUuid: saved.uuid,
+        );
+      });
     } catch (error) {
-      if (await _capturePersonConflict(
-        error,
-        person,
-        ledgerUuid,
-        ConflictOperation.update,
-      )) {
+      return _db.exclusive(() async {
+        if (!await CacheSession.isCurrent()) return;
+        final latest = (await _db.getAllPeople(
+          includeDeleted: true,
+        )).where((p) => p.uuid == person.uuid).firstOrNull;
+        if (latest != null &&
+            (latest.name != data['name'] ||
+                latest.avatar != data['avatar'] ||
+                latest.linkedUserUuid != data['linkedUserUuid'] ||
+                latest.isDeleted != person.isDeleted)) {
+          await _savePersonLocally(latest..syncError = error.toString());
+          return;
+        }
+        if (await _capturePersonConflict(
+          error,
+          person,
+          ledgerUuid,
+          ConflictOperation.update,
+        )) {
+          await _savePersonLocally(
+            person
+              ..pendingSync = false
+              ..syncError = null
+              ..pendingLedgerUuid = null,
+          );
+          return;
+        }
+        await _savePersonLocally(person..syncError = error.toString());
+      });
+    }
+  }
+
+  @override
+  Future<void> savePerson(Person person, {String? ledgerUuid}) async {
+    return CacheSession.run(() async {
+      if (ledgerUuid == null) {
+        throw ArgumentError('Remote person writes require ledgerUuid.');
+      }
+
+      if (await _isLocalOnlyLedger(ledgerUuid)) {
         await _savePersonLocally(
           person
             ..pendingSync = false
             ..syncError = null
             ..pendingLedgerUuid = null,
         );
+        await _attachPersonToLedger(ledgerUuid, person.uuid);
         return;
       }
-      await _savePersonLocally(person..syncError = error.toString());
-    }
-  }
-
-  @override
-  Future<void> savePerson(Person person, {String? ledgerUuid}) async {
-    if (ledgerUuid == null) {
-      throw ArgumentError('Remote person writes require ledgerUuid.');
-    }
-
-    if (await _isLocalOnlyLedger(ledgerUuid)) {
       await _savePersonLocally(
         person
-          ..pendingSync = false
+          ..localAccountUuid = person.localAccountUuid ?? _db.scope.accountUuid
+          ..pendingSync = true
           ..syncError = null
-          ..pendingLedgerUuid = null,
+          ..pendingLedgerUuid = ledgerUuid,
       );
       await _attachPersonToLedger(ledgerUuid, person.uuid);
-      return;
-    }
-    await _savePersonLocally(
-      person
-        ..pendingSync = true
-        ..syncError = null
-        ..pendingLedgerUuid = ledgerUuid,
-    );
-    await _attachPersonToLedger(ledgerUuid, person.uuid);
-    unawaited(_saveRemotePerson(person, ledgerUuid));
+      unawaited(_saveRemotePerson(person, ledgerUuid));
+    });
   }
 
   @override
   Future<void> deletePerson(String uuid, {String? ledgerUuid}) async {
-    if (ledgerUuid == null) {
-      throw ArgumentError('Remote person deletes require ledgerUuid.');
-    }
-    await _deletePersonLocally(uuid);
-    if (await _isLocalOnlyLedger(ledgerUuid)) {
-      return;
-    }
-    final people = await _db.getAllPeople(includeDeleted: true);
-    final person = people.where((item) => item.uuid == uuid).firstOrNull;
-    if (person == null) return;
-    person
-      ..pendingSync = true
-      ..syncError = null
-      ..pendingLedgerUuid = ledgerUuid;
-    await _savePersonLocally(person);
-    final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
-      ledgerUuid,
-    );
-    final remotePersonUuid = await _identityResolver.resolvePersonUuid(uuid);
-    if (!_looksLikeRemoteUuid(remoteLedgerUuid) ||
-        !_looksLikeRemoteUuid(remotePersonUuid)) {
-      return;
-    }
-    unawaited(
-      _deleteRemotePerson(person, ledgerUuid).catchError(
-        (error) => _savePersonLocally(person..syncError = error.toString()),
-      ),
-    );
+    return CacheSession.run(() async {
+      if (ledgerUuid == null) {
+        throw ArgumentError('Remote person deletes require ledgerUuid.');
+      }
+      await _deletePersonLocally(uuid);
+      if (await _isLocalOnlyLedger(ledgerUuid)) {
+        return;
+      }
+      final people = await _db.getAllPeople(includeDeleted: true);
+      final person = people.where((item) => item.uuid == uuid).firstOrNull;
+      if (person == null) return;
+      person
+        ..pendingSync = true
+        ..syncError = null
+        ..pendingLedgerUuid = ledgerUuid;
+      await _savePersonLocally(person);
+      final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
+        ledgerUuid,
+      );
+      final remotePersonUuid = await _identityResolver.resolvePersonUuid(uuid);
+      if (!_looksLikeRemoteUuid(remoteLedgerUuid) ||
+          !_looksLikeRemoteUuid(remotePersonUuid)) {
+        return;
+      }
+      unawaited(_deleteRemotePerson(person, ledgerUuid).catchError((_) {}));
+    });
   }
 
   @override
   Future<void> syncPendingPeople(String ledgerUuid) async {
-    if (await _isLocalOnlyLedger(ledgerUuid)) {
-      return;
-    }
-    await _repairUnlinkedLocalSelf(ledgerUuid);
-    final people = await _db.getAllPeople(includeDeleted: true);
-    final pending = people.where((person) {
-      return person.pendingSync && person.pendingLedgerUuid == ledgerUuid;
-    });
-    for (final person in pending) {
-      if (person.isDeleted) {
-        await _deleteRemotePerson(person, ledgerUuid);
-        continue;
+    return CacheSession.run(() async {
+      if (await _isLocalOnlyLedger(ledgerUuid)) {
+        return;
       }
-      await _saveRemotePerson(person, ledgerUuid);
-    }
+      await _repairUnlinkedLocalSelf(ledgerUuid);
+      final people = await _db.getAllPeople(includeDeleted: true);
+      final pending = people.where((person) {
+        return person.pendingSync && person.pendingLedgerUuid == ledgerUuid;
+      });
+      for (final person in pending) {
+        if (person.isDeleted) {
+          await _deleteRemotePerson(person, ledgerUuid);
+          continue;
+        }
+        await _saveRemotePerson(person, ledgerUuid);
+      }
+    });
   }
 
   Future<void> _repairUnlinkedLocalSelf(String ledgerUuid) async {
@@ -480,39 +523,56 @@ class RemotePersonRepository implements PersonRepository {
     if (candidates.isEmpty) return;
 
     // Verify the mapped UUID in this ledger before changing a legacy record.
+    await CacheSession.ensureCurrent();
     final remotePeople = await _apiClient.get<List<Person>>(
       '/api/ledgers/${ledger.remoteSyncUuid}/people',
       fromJson: (json) =>
           (json! as List<dynamic>).map(_personFromJson).toList(),
     );
     final profile = await LocalProfileStore(scope: _db.scope).read();
-    for (final person in candidates) {
-      final remote = remotePeople
-          .where(
-            (item) => item.uuid == person.remoteSyncUuid && !item.isDeleted,
-          )
-          .firstOrNull;
-      if (remote == null ||
-          (remote.linkedUserUuid != null &&
-              remote.linkedUserUuid != accountUuid)) {
-        continue;
-      }
-      person
-        ..version = remote.version
-        ..linkedUserUuid = accountUuid
-        ..name = remote.linkedUserUuid == accountUuid
-            ? remote.name
-            : profile.normalizedNickname
-        ..avatar = remote.linkedUserUuid == accountUuid
-            ? remote.avatar
-            : profile.personAvatar
-        ..pendingSync = remote.linkedUserUuid != accountUuid
-        ..pendingLedgerUuid = remote.linkedUserUuid == accountUuid
-            ? null
-            : ledgerUuid
-        ..syncError = null;
-      await _savePersonLocally(person);
-      if (!person.pendingSync) await _updateMappedPersonCache(person);
+    for (final source in candidates) {
+      await _db.exclusive(() async {
+        final person = (await _db.getAllPeople(
+          includeDeleted: true,
+        )).where((p) => p.uuid == source.uuid).firstOrNull;
+        if (person == null ||
+            person.pendingSync ||
+            person.isDeleted ||
+            person.version != source.version ||
+            person.name != source.name ||
+            person.avatar != source.avatar ||
+            person.linkedUserUuid != source.linkedUserUuid ||
+            await _db.hasUnresolvedConflict('person', person.uuid)) {
+          return;
+        }
+
+        final remote = remotePeople
+            .where(
+              (item) => item.uuid == person.remoteSyncUuid && !item.isDeleted,
+            )
+            .firstOrNull;
+        if (remote == null ||
+            (remote.linkedUserUuid != null &&
+                remote.linkedUserUuid != accountUuid)) {
+          return;
+        }
+        person
+          ..version = remote.version
+          ..linkedUserUuid = accountUuid
+          ..name = remote.linkedUserUuid == accountUuid
+              ? remote.name
+              : profile.normalizedNickname
+          ..avatar = remote.linkedUserUuid == accountUuid
+              ? remote.avatar
+              : profile.personAvatar
+          ..pendingSync = remote.linkedUserUuid != accountUuid
+          ..pendingLedgerUuid = remote.linkedUserUuid == accountUuid
+              ? null
+              : ledgerUuid
+          ..syncError = null;
+        await _savePersonLocally(person);
+        if (!person.pendingSync) await _updateMappedPersonCache(person);
+      });
     }
   }
 
@@ -527,7 +587,9 @@ class RemotePersonRepository implements PersonRepository {
               !item.pendingSync,
         )
         .firstOrNull;
-    if (alias == null) return;
+    if (alias == null || await _db.hasUnresolvedConflict('person', alias.uuid)) {
+      return;
+    }
     await _savePersonLocally(
       Person.copy(alias)
         ..name = person.name
@@ -549,34 +611,58 @@ class RemotePersonRepository implements PersonRepository {
         !_looksLikeRemoteUuid(remotePersonUuid)) {
       return;
     }
+    final submittedVersion = person.version;
     try {
+      await CacheSession.ensureCurrent();
       await _apiClient.deleteVoid(
         '/api/ledgers/$remoteLedgerUuid/people/$remotePersonUuid',
-        data: {'version': person.version},
-        idempotencyKey: 'delete-person-$remotePersonUuid-${person.version}',
+        data: {'version': submittedVersion},
+        idempotencyKey: 'delete-person-$remotePersonUuid-$submittedVersion',
       );
-      person.version += 1;
     } catch (error) {
-      if (await _capturePersonConflict(
-        error,
-        person,
-        ledgerUuid,
-        ConflictOperation.delete,
-      )) {
-        person
-          ..pendingSync = false
-          ..syncError = null
-          ..pendingLedgerUuid = null;
-        await _savePersonLocally(person);
-        return;
-      }
+      if (!await CacheSession.isCurrent()) return;
+      final captured = await _db.exclusive(() async {
+        final latest = (await _db.getAllPeople(
+          includeDeleted: true,
+        )).where((p) => p.uuid == person.uuid).firstOrNull;
+        if (latest == null) return false;
+        final operation = latest.isDeleted
+            ? ConflictOperation.delete
+            : ConflictOperation.update;
+        if (await _capturePersonConflict(
+          error,
+          latest,
+          ledgerUuid,
+          operation,
+        )) {
+          await _savePersonLocally(
+            latest
+              ..pendingSync = false
+              ..syncError = null
+              ..pendingLedgerUuid = null,
+          );
+          return true;
+        }
+        await _savePersonLocally(latest..syncError = error.toString());
+        return false;
+      });
+      if (captured) return;
       rethrow;
     }
-    person
-      ..pendingSync = false
-      ..syncError = null
-      ..pendingLedgerUuid = null;
-    await _savePersonLocally(person);
+    await _db.exclusive(() async {
+      final latest = (await _db.getAllPeople(
+        includeDeleted: true,
+      )).where((p) => p.uuid == person.uuid).firstOrNull;
+      if (latest == null) return;
+      latest
+        ..version = latest.version > submittedVersion
+            ? latest.version
+            : submittedVersion + 1
+        ..pendingSync = !latest.isDeleted
+        ..syncError = null
+        ..pendingLedgerUuid = latest.isDeleted ? null : ledgerUuid;
+      await _savePersonLocally(latest);
+    });
   }
 
   Future<bool> _capturePersonConflict(
@@ -585,6 +671,7 @@ class RemotePersonRepository implements PersonRepository {
     String ledgerUuid,
     ConflictOperation operation,
   ) async {
+    if (!await CacheSession.isCurrent()) return false;
     final coordinator = _conflictCoordinator;
     final codec = _conflictCodec;
     if (coordinator == null ||
@@ -618,15 +705,17 @@ class RemotePersonRepository implements PersonRepository {
     String ledgerUuid,
     String personUuid,
   ) async {
-    final ledgers = await _db.getAllLedgers(includeDeleted: true);
-    final ledger = ledgers
-        .where((ledger) => ledger.uuid == ledgerUuid)
-        .firstOrNull;
-    if (ledger == null || ledger.personUuids.contains(personUuid)) {
-      return;
-    }
-    ledger.personUuids = [...ledger.personUuids, personUuid];
-    await _db.saveLedger(ledger);
+    return _db.exclusive(() async {
+      final ledgers = await _db.getAllLedgers(includeDeleted: true);
+      final ledger = ledgers
+          .where((ledger) => ledger.uuid == ledgerUuid)
+          .firstOrNull;
+      if (ledger == null || ledger.personUuids.contains(personUuid)) {
+        return;
+      }
+      ledger.personUuids = [...ledger.personUuids, personUuid];
+      await _db.saveLedger(ledger);
+    });
   }
 
   static Person _personFromJson(Object? json) {

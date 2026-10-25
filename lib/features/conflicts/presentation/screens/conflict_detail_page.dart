@@ -666,6 +666,7 @@ List<_FieldDescriptor> _descriptors(ConflictEntityType type) {
       _FieldDescriptor('name', '账本名称'),
       _FieldDescriptor('baseCurrencyCode', '本位币'),
       _FieldDescriptor('exchangeRateToCny', '人民币汇率'),
+      _FieldDescriptor('currencyRatesToCny', '各币种手动汇率'),
       _FieldDescriptor('deleted', '删除状态'),
     ],
     ConflictEntityType.member => const [
@@ -697,6 +698,13 @@ List<_FieldDescriptor> _descriptors(ConflictEntityType type) {
 String _canonical(Object? value) {
   if (value == null) return '';
   if (value is num) return value.toDouble().toString();
+  if (value is Map) {
+    final entries = value.entries.toList()
+      ..sort((a, b) => a.key.toString().compareTo(b.key.toString()));
+    return entries
+        .map((entry) => '${entry.key}:${_canonical(entry.value)}')
+        .join('\u001e');
+  }
   if (value is Iterable<dynamic>) {
     return value.map(_canonical).join('\u001f');
   }
@@ -710,6 +718,15 @@ String _displayValue(
 ) {
   if (key == 'deleted') return value == true ? '已删除' : '保留';
   if (value == null || value.toString().trim().isEmpty) return '未设置';
+  if (key == 'currencyRatesToCny' && value is Map) {
+    final entries = value.entries.toList()
+      ..sort((a, b) => a.key.toString().compareTo(b.key.toString()));
+    return entries.isEmpty
+        ? '未设置'
+        : entries
+              .map((entry) => '1 ${entry.key} = ${entry.value} CNY')
+              .join('\n');
+  }
   if (key == 'payerPersonUuid' || key == 'linkedUserUuid') {
     return identityLabels[value.toString()] ??
         (key == 'linkedUserUuid' ? '账号信息不可用' : '参与人信息不可用');

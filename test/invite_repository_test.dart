@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
+import 'package:simon_ledger_flutter/core/database/local_data_scope.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/network/api_client.dart';
 import 'package:simon_ledger_flutter/core/network/token_store.dart';
@@ -100,7 +101,9 @@ void main() {
     'join accepts the complete envelope and caches the linked person',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final database = DatabaseService();
+      final database = DatabaseService(
+        scope: const LocalDataScope.account('remote-user'),
+      );
       final apiClient = _InviteApiClient(nextPostJson: _completeJoinJson);
       final repository = InviteRepository(apiClient, database: database);
 

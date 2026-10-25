@@ -1,5 +1,6 @@
 import '../models/conflict_record.dart';
 import '../network/api_client.dart';
+import '../network/cache_session.dart';
 import '../network/api_exception.dart';
 import '../network/token_store.dart';
 import 'conflict_snapshot_codec.dart';
@@ -227,7 +228,7 @@ class ConflictCoordinator {
     final payload = error.conflict;
     if (!error.isConflict || payload == null) return false;
     final accountUuid = await _activeAccountUuid();
-    if (accountUuid == null) return false;
+    if (accountUuid == null || !await CacheSession.isCurrent()) return false;
 
     await _store.upsert(
       ConflictRecord(

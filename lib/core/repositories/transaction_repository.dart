@@ -4,6 +4,7 @@ import '../database/database_service.dart';
 import '../models/conflict_record.dart';
 import '../models/transaction_record.dart';
 import '../network/api_client.dart';
+import '../network/cache_session.dart';
 import '../network/api_exception.dart';
 import '../services/conflict_coordinator.dart';
 import '../services/conflict_snapshot_codec.dart';
@@ -125,7 +126,7 @@ class RemoteTransactionRepository implements TransactionRepository {
     final result = Completer<T>();
     _cacheMutation = _cacheMutation.then((_) async {
       try {
-        result.complete(await action());
+        result.complete(await _db.exclusive(action));
       } catch (error, stack) {
         result.completeError(error, stack);
       }
@@ -149,35 +150,29 @@ class RemoteTransactionRepository implements TransactionRepository {
     String ledgerUuid, {
     bool includeDeleted = false,
   }) async {
-    final localTransactions = await _db.getTransactionsForLedger(
-      ledgerUuid,
-      includeDeleted: includeDeleted,
-    );
-    if (await _isLocalOnlyLedger(ledgerUuid)) {
-      return localTransactions;
-    }
-
-    try {
-      await syncPendingTransactions(ledgerUuid);
-      final remoteTransactions = await _fetchRemoteTransactions(ledgerUuid);
-      final latestLocalTransactions = await _db.getTransactionsForLedger(
-        ledgerUuid,
-        includeDeleted: true,
-      );
-      final latestPending = latestLocalTransactions
-          .where((transaction) => transaction.pendingSync)
-          .toList();
-
-      return _mergeTransactions(
-        remoteTransactions,
-        latestPending,
-      ).where((record) => includeDeleted || !record.isDeleted).toList();
-    } catch (_) {
-      return _db.getTransactionsForLedger(
+    return CacheSession.run(() async {
+      final localTransactions = await _db.getTransactionsForLedger(
         ledgerUuid,
         includeDeleted: includeDeleted,
       );
-    }
+      if (await _isLocalOnlyLedger(ledgerUuid)) {
+        return localTransactions;
+      }
+
+      try {
+        await syncPendingTransactions(ledgerUuid);
+        await _fetchRemoteTransactions(ledgerUuid);
+        return await _db.getTransactionsForLedger(
+          ledgerUuid,
+          includeDeleted: includeDeleted,
+        );
+      } catch (_) {
+        return _db.getTransactionsForLedger(
+          ledgerUuid,
+          includeDeleted: includeDeleted,
+        );
+      }
+    });
   }
 
   @override
@@ -185,53 +180,59 @@ class RemoteTransactionRepository implements TransactionRepository {
     List<String> ledgerUuids, {
     bool includeDeleted = false,
   }) async {
-    final all = <TransactionRecord>[];
-    for (final ledgerUuid in ledgerUuids) {
-      all.addAll(
-        await getTransactionsForLedger(
-          ledgerUuid,
-          includeDeleted: includeDeleted,
-        ),
-      );
-    }
-    return all;
+    return CacheSession.run(() async {
+      final all = <TransactionRecord>[];
+      for (final ledgerUuid in ledgerUuids) {
+        all.addAll(
+          await getTransactionsForLedger(
+            ledgerUuid,
+            includeDeleted: includeDeleted,
+          ),
+        );
+      }
+      return all;
+    });
   }
 
   @override
   Future<void> saveTransaction(TransactionRecord transaction) async {
-    if (await _isLocalOnlyLedger(transaction.ledgerUuid)) {
-      await _db.saveTransaction(
-        transaction
-          ..pendingSync = false
-          ..syncError = null,
-      );
-      return;
-    }
-    final local = _localPendingTransaction(transaction);
-    await _mutateCache(() => _db.saveTransaction(local));
-    transaction
-      ..clientOperationId = local.clientOperationId
-      ..pendingSync = local.pendingSync
-      ..syncError = local.syncError;
-    if (_activeSyncs.containsKey(transaction.ledgerUuid)) {
-      _syncAgain.add(transaction.ledgerUuid);
-    }
-    unawaited(syncPendingTransactions(transaction.ledgerUuid));
+    return CacheSession.run(() async {
+      if (await _isLocalOnlyLedger(transaction.ledgerUuid)) {
+        await _db.saveTransaction(
+          transaction
+            ..pendingSync = false
+            ..syncError = null,
+        );
+        return;
+      }
+      final local = _localPendingTransaction(transaction);
+      await _mutateCache(() => _db.saveTransaction(local));
+      transaction
+        ..clientOperationId = local.clientOperationId
+        ..pendingSync = local.pendingSync
+        ..syncError = local.syncError;
+      if (_activeSyncs.containsKey(transaction.ledgerUuid)) {
+        _syncAgain.add(transaction.ledgerUuid);
+      }
+      unawaited(syncPendingTransactions(transaction.ledgerUuid));
+    });
   }
 
   @override
   Future<TransactionSyncResult> syncPendingTransactions(String ledgerUuid) {
-    final active = _activeSyncs[ledgerUuid];
-    if (active != null) return active;
-    final operation = _drainPendingTransactions(ledgerUuid);
-    _activeSyncs[ledgerUuid] = operation;
-    operation.then<void>(
-      (_) => _activeSyncs.remove(ledgerUuid),
-      onError: (Object error, StackTrace stack) {
-        _activeSyncs.remove(ledgerUuid);
-      },
-    );
-    return operation;
+    return CacheSession.run(() async {
+      final active = _activeSyncs[ledgerUuid];
+      if (active != null) return active;
+      final operation = _drainPendingTransactions(ledgerUuid);
+      _activeSyncs[ledgerUuid] = operation;
+      operation.then<void>(
+        (_) => _activeSyncs.remove(ledgerUuid),
+        onError: (Object error, StackTrace stack) {
+          _activeSyncs.remove(ledgerUuid);
+        },
+      );
+      return operation;
+    });
   }
 
   Future<TransactionSyncResult> _drainPendingTransactions(
@@ -273,16 +274,31 @@ class RemoteTransactionRepository implements TransactionRepository {
         }
         synced += 1;
       } catch (error) {
-        final operation = transaction.isDeleted
-            ? ConflictOperation.delete
-            : ConflictOperation.update;
-        if (await _captureTransactionConflict(error, transaction, operation)) {
-          transaction
-            ..pendingSync = false
-            ..syncError = null;
-          await _db.saveTransaction(transaction);
-          continue;
-        }
+        if (!await CacheSession.isCurrent()) break;
+        final captured = await _mutateCache(
+          () => _db.exclusive(() async {
+            final latest = (await _db.getTransactionsForLedger(
+              ledgerUuid,
+              includeDeleted: true,
+            )).where((t) => t.uuid == transaction.uuid).firstOrNull;
+            if (latest == null || latest.version > transaction.version) {
+              return false;
+            }
+            final operation = latest.isDeleted
+                ? ConflictOperation.delete
+                : ConflictOperation.update;
+            if (!await _captureTransactionConflict(error, latest, operation)) {
+              return false;
+            }
+            await _db.saveTransaction(
+              latest
+                ..pendingSync = false
+                ..syncError = null,
+            );
+            return true;
+          }),
+        );
+        if (captured) continue;
         firstError ??= error;
         await _mutateCache(() async {
           final records = await _db.getTransactionsForLedger(
@@ -345,6 +361,7 @@ class RemoteTransactionRepository implements TransactionRepository {
       'personUuids': remotePersonUuids,
     };
 
+    await CacheSession.ensureCurrent();
     final remoteUuid = _hasRemoteIdentity(transaction)
         ? transaction.uuid
         : null;
@@ -375,31 +392,35 @@ class RemoteTransactionRepository implements TransactionRepository {
 
   @override
   Future<void> deleteTransaction(String ledgerUuid, String uuid) async {
-    final localOnly = await _isLocalOnlyLedger(ledgerUuid);
-    await _mutateCache(() async {
-      final records = await _db.getTransactionsForLedger(
-        ledgerUuid,
-        includeDeleted: true,
-      );
-      final source = records.where((record) => record.uuid == uuid).firstOrNull;
-      if (source == null) return;
-      final operationId = source.clientOperationId ?? source.uuid;
-      // Upload can replace a local uuid. Retain aliases and delete every current
-      // representation of the same operation, including the returned cloud row.
-      for (final record in records.where(
-        (record) =>
-            record.uuid == uuid ||
-            (record.clientOperationId != null &&
-                record.clientOperationId == operationId),
-      )) {
-        final pendingDelete =
-            !localOnly && (record.pendingSync || _hasRemoteIdentity(record));
-        record
-          ..isDeleted = true
-          ..pendingSync = pendingDelete
-          ..syncError = null;
-        await _db.saveTransaction(record);
-      }
+    return CacheSession.run(() async {
+      final localOnly = await _isLocalOnlyLedger(ledgerUuid);
+      await _mutateCache(() async {
+        final records = await _db.getTransactionsForLedger(
+          ledgerUuid,
+          includeDeleted: true,
+        );
+        final source = records
+            .where((record) => record.uuid == uuid)
+            .firstOrNull;
+        if (source == null) return;
+        final operationId = source.clientOperationId ?? source.uuid;
+        // Upload can replace a local uuid. Retain aliases and delete every current
+        // representation of the same operation, including the returned cloud row.
+        for (final record in records.where(
+          (record) =>
+              record.uuid == uuid ||
+              (record.clientOperationId != null &&
+                  record.clientOperationId == operationId),
+        )) {
+          final pendingDelete =
+              !localOnly && (record.pendingSync || _hasRemoteIdentity(record));
+          record
+            ..isDeleted = true
+            ..pendingSync = pendingDelete
+            ..syncError = null;
+          await _db.saveTransaction(record);
+        }
+      });
     });
   }
 
@@ -407,6 +428,7 @@ class RemoteTransactionRepository implements TransactionRepository {
     final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
       transaction.ledgerUuid,
     );
+    await CacheSession.ensureCurrent();
     final remoteUuid = _hasRemoteIdentity(transaction)
         ? transaction.uuid
         : null;
@@ -432,6 +454,7 @@ class RemoteTransactionRepository implements TransactionRepository {
     TransactionRecord transaction,
     ConflictOperation operation,
   ) async {
+    if (!await CacheSession.isCurrent()) return false;
     final coordinator = _conflictCoordinator;
     final codec = _conflictCodec;
     if (coordinator == null ||
@@ -470,67 +493,106 @@ class RemoteTransactionRepository implements TransactionRepository {
     final remoteLedgerUuid = await _identityResolver.resolveLedgerUuid(
       ledgerUuid,
     );
+    final beforeFetch = {
+      for (final t in await _db.getTransactionsForLedger(
+        ledgerUuid,
+        includeDeleted: true,
+      ))
+        t.uuid: t,
+    };
     final all = <TransactionRecord>[];
     var page = 1;
+    int? expectedTotal;
     var total = 0;
 
     do {
+      await CacheSession.ensureCurrent();
       final pageData = await _getTransactionPage(remoteLedgerUuid, page);
       total = pageData.total;
+      expectedTotal ??= total;
+      if (total < 0 || total != expectedTotal) {
+        throw const FormatException('流水分页总数发生变化');
+      }
       all.addAll(pageData.records);
-      if (pageData.records.isEmpty) {
-        break;
+      if (pageData.records.isEmpty && all.length < total) {
+        throw const FormatException('流水分页未完整返回');
       }
       page += 1;
     } while (all.length < total);
+    if (all.length != total || all.map((t) => t.uuid).toSet().length != total) {
+      throw const FormatException('流水分页不完整或包含重复记录');
+    }
 
-    await _mutateCache(() async {
-      final cached = await _db.getTransactionsForLedger(
-        ledgerUuid,
-        includeDeleted: true,
-      );
-      for (final transaction in all) {
-        final current = cached
-            .where((record) => record.uuid == transaction.uuid)
-            .firstOrNull;
-        if (current?.pendingSync == true) continue;
-        final cancelledAlias = cached
-            .where(
-              (record) =>
-                  record.isDeleted &&
-                  record.pendingSync &&
-                  transaction.clientOperationId != null &&
-                  record.clientOperationId == transaction.clientOperationId,
-            )
-            .firstOrNull;
-        if (cancelledAlias != null) {
-          transaction
-            ..ledgerUuid = ledgerUuid
-            ..localAccountUuid =
-                cancelledAlias.localAccountUuid ?? _db.scope.accountUuid
-            ..isDeleted = true
-            ..pendingSync = true;
-          await _db.saveTransaction(transaction);
-          if (cancelledAlias.uuid != transaction.uuid) {
-            await _db.saveTransaction(
-              cancelledAlias
-                ..pendingSync = false
-                ..syncError = null,
-            );
+    await _mutateCache(
+      () => _db.exclusive(() async {
+        await CacheSession.ensureCurrent();
+        final cached = await _db.getTransactionsForLedger(
+          ledgerUuid,
+          includeDeleted: true,
+        );
+        for (final transaction in all) {
+          final current = cached
+              .where((record) => record.uuid == transaction.uuid)
+              .firstOrNull;
+          if (current?.pendingSync == true ||
+              (current != null &&
+                  (current.version > transaction.version ||
+                      !_unchangedSinceFetch(
+                        current,
+                        beforeFetch[current.uuid],
+                      ))) ||
+              await _db.hasUnresolvedConflict(
+                'transaction',
+                transaction.uuid,
+              )) {
+            continue;
           }
-          continue;
+          final cancelledAlias = cached
+              .where(
+                (record) =>
+                    record.isDeleted &&
+                    record.pendingSync &&
+                    transaction.clientOperationId != null &&
+                    record.clientOperationId == transaction.clientOperationId,
+              )
+              .firstOrNull;
+          if (cancelledAlias != null) {
+            transaction
+              ..ledgerUuid = ledgerUuid
+              ..localAccountUuid =
+                  cancelledAlias.localAccountUuid ?? _db.scope.accountUuid
+              ..isDeleted = true
+              ..pendingSync = true;
+            await _db.saveTransaction(transaction);
+            if (cancelledAlias.uuid != transaction.uuid) {
+              await _db.saveTransaction(
+                cancelledAlias
+                  ..pendingSync = false
+                  ..syncError = null,
+              );
+            }
+            continue;
+          }
+          if (current != null &&
+              current.isDeleted &&
+              current.version >= transaction.version) {
+            transaction.isDeleted = true;
+            continue;
+          }
+          transaction.ledgerUuid = ledgerUuid;
+          transaction.localAccountUuid = _db.scope.accountUuid;
+          await _db.saveTransaction(transaction);
         }
-        if (current != null &&
-            current.isDeleted &&
-            current.version >= transaction.version) {
-          transaction.isDeleted = true;
-          continue;
-        }
-        transaction.ledgerUuid = ledgerUuid;
-        transaction.localAccountUuid = _db.scope.accountUuid;
-        await _db.saveTransaction(transaction);
-      }
-    });
+        await _db.reconcileRemoteTransactions(
+          ledgerUuid,
+          all.map((t) => t.uuid).toSet(),
+          {
+            for (final t in cached)
+              if (_unchangedSinceFetch(t, beforeFetch[t.uuid])) t.uuid,
+          },
+        );
+      }),
+    );
     return all;
   }
 
@@ -548,44 +610,47 @@ class RemoteTransactionRepository implements TransactionRepository {
   Future<bool> _saveSyncedTransaction(
     TransactionRecord local,
     TransactionRecord remote,
-  ) => _mutateCache(() async {
-    final cached = (await _db.getTransactionsForLedger(
-      local.ledgerUuid,
-      includeDeleted: true,
-    )).where((record) => record.uuid == local.uuid).firstOrNull;
-    final cancelled = cached?.isDeleted == true;
-    final newerEdit =
-        !cancelled && cached != null && !_sameContent(local, cached);
-    if (newerEdit) {
-      remote
-        ..amount = cached.amount
-        ..type = cached.type
-        ..payerPersonUuid = cached.payerPersonUuid
-        ..currencyCode = cached.currencyCode
-        ..category = cached.category
-        ..note = cached.note
-        ..personUuids = List.of(cached.personUuids)
-        ..createdAt = cached.createdAt;
-    }
-    if (local.uuid != remote.uuid) {
+  ) => _mutateCache(
+    () => _db.exclusive(() async {
+      final cached = (await _db.getTransactionsForLedger(
+        local.ledgerUuid,
+        includeDeleted: true,
+      )).where((record) => record.uuid == local.uuid).firstOrNull;
+      if (cached != null && cached.version > remote.version) return false;
+      final cancelled = cached?.isDeleted == true;
+      final newerEdit =
+          !cancelled && cached != null && !_sameContent(local, cached);
+      if (newerEdit) {
+        remote
+          ..amount = cached.amount
+          ..type = cached.type
+          ..payerPersonUuid = cached.payerPersonUuid
+          ..currencyCode = cached.currencyCode
+          ..category = cached.category
+          ..note = cached.note
+          ..personUuids = List.of(cached.personUuids)
+          ..createdAt = cached.createdAt;
+      }
+      if (local.uuid != remote.uuid) {
+        await _db.saveTransaction(
+          local
+            ..isDeleted = true
+            ..pendingSync = false
+            ..syncError = null,
+        );
+      }
       await _db.saveTransaction(
-        local
-          ..isDeleted = true
-          ..pendingSync = false
+        remote
+          ..ledgerUuid = local.ledgerUuid
+          ..localAccountUuid = local.localAccountUuid ?? _db.scope.accountUuid
+          ..clientOperationId = local.clientOperationId
+          ..isDeleted = cancelled
+          ..pendingSync = cancelled || newerEdit
           ..syncError = null,
       );
-    }
-    await _db.saveTransaction(
-      remote
-        ..ledgerUuid = local.ledgerUuid
-        ..localAccountUuid = local.localAccountUuid ?? _db.scope.accountUuid
-        ..clientOperationId = local.clientOperationId
-        ..isDeleted = cancelled
-        ..pendingSync = cancelled || newerEdit
-        ..syncError = null,
-    );
-    return cancelled;
-  });
+      return cancelled;
+    }),
+  );
 
   bool _sameContent(TransactionRecord left, TransactionRecord right) =>
       left.amount == right.amount &&
@@ -600,34 +665,32 @@ class RemoteTransactionRepository implements TransactionRepository {
 
   Future<void> _saveDeletedTransaction(TransactionRecord transaction) =>
       _mutateCache(
-        () => _db.saveTransaction(
-          transaction
-            ..isDeleted = true
-            ..pendingSync = false
-            ..syncError = null,
-        ),
+        () => _db.exclusive(() async {
+          final latest = (await _db.getTransactionsForLedger(
+            transaction.ledgerUuid,
+            includeDeleted: true,
+          )).where((t) => t.uuid == transaction.uuid).firstOrNull;
+          if (latest == null) return;
+          await _db.saveTransaction(
+            latest
+              ..version = transaction.version > latest.version
+                  ? transaction.version
+                  : latest.version
+              ..pendingSync = !latest.isDeleted
+              ..syncError = null,
+          );
+        }),
       );
 
-  List<TransactionRecord> _mergeTransactions(
-    List<TransactionRecord> remoteTransactions,
-    List<TransactionRecord> pending,
-  ) {
-    final pendingOperationIds = pending
-        .map((transaction) => transaction.clientOperationId)
-        .whereType<String>()
-        .toSet();
-    final pendingUuids = pending.map((record) => record.uuid).toSet();
-    final merged = remoteTransactions
-        .where(
-          (transaction) =>
-              !pendingUuids.contains(transaction.uuid) &&
-              !pendingOperationIds.contains(transaction.clientOperationId),
-        )
-        .toList();
-    merged.addAll(pending);
-    merged.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return merged;
-  }
+  bool _unchangedSinceFetch(
+    TransactionRecord latest,
+    TransactionRecord? before,
+  ) =>
+      before != null &&
+      before.version == latest.version &&
+      before.pendingSync == latest.pendingSync &&
+      before.isDeleted == latest.isDeleted &&
+      _sameContent(before, latest);
 
   Future<_TransactionPage> _getTransactionPage(String ledgerUuid, int page) {
     return _apiClient.get<_TransactionPage>(

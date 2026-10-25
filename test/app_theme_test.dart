@@ -13,9 +13,9 @@ void main() {
     final colors = theme.extension<AppColors>()!;
 
     expect(AppPalette.primary, const Color(0xFF3F78A3));
-    expect(AppColors.light.income, const Color(0xFF3F7F63));
-    expect(AppColors.light.expense, const Color(0xFF9F6258));
-    expect(colors.success, colors.income);
+    expect(AppColors.light.income, const Color(0xFF9F6258));
+    expect(AppColors.light.expense, AppPalette.primary);
+    expect(colors.success, const Color(0xFF3F7F63));
     expect(colors.info, scheme.primary);
     expect(scheme.tertiary, const Color(0xFF936B22));
     expect(scheme.error, const Color(0xFFC44747));

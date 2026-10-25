@@ -112,6 +112,14 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     List<Person> peoplePool,
   ) async {
     final transactions = _visibleTransactions(allTransactions);
+    try {
+      for (final transaction in transactions) {
+        transactionAmountInCny(transaction, widget.ledger);
+      }
+    } on FormatException catch (error) {
+      AppNotice.info(context, error.message);
+      return;
+    }
     final includeTransactions = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -354,30 +362,28 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             _displayCurrency = 'CNY';
           }
           final filteredTransactions = _visibleTransactions(transactions);
+          String? calculationError;
+          final amounts = <String, double>{};
+          for (final transaction in filteredTransactions) {
+            try {
+              amounts[transaction.uuid] = transactionAmountForDisplay(
+                transaction,
+                widget.ledger,
+                _displayCurrency,
+              );
+            } on FormatException catch (error) {
+              calculationError ??= error.message;
+              amounts[transaction.uuid] = double.nan;
+            }
+          }
+          double amountOf(TransactionRecord transaction) =>
+              amounts[transaction.uuid]!;
           final totalExpense = filteredTransactions
               .where((t) => t.type == 0)
-              .fold(
-                0.0,
-                (sum, t) =>
-                    sum +
-                    transactionAmountForDisplay(
-                      t,
-                      widget.ledger,
-                      _displayCurrency,
-                    ),
-              );
+              .fold(0.0, (sum, t) => sum + amountOf(t));
           final totalIncome = filteredTransactions
               .where((t) => t.type == 1)
-              .fold(
-                0.0,
-                (sum, t) =>
-                    sum +
-                    transactionAmountForDisplay(
-                      t,
-                      widget.ledger,
-                      _displayCurrency,
-                    ),
-              );
+              .fold(0.0, (sum, t) => sum + amountOf(t));
           final balance = totalIncome - totalExpense;
           final (summaryLabel, summaryAmount) = switch (_typeFilter) {
             _DetailTransactionTypeFilter.all => ('结余', balance),
@@ -386,21 +392,23 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           };
           final dayGroups = groupTransactionsByDay(
             filteredTransactions,
-            amountOf: (t) =>
-                transactionAmountForDisplay(t, widget.ledger, _displayCurrency),
+            amountOf: amountOf,
           );
           final groupsByDate = {
             for (final group in dayGroups) group.date: group,
           };
 
-          final personStats = calculatePersonTransactionStats(
-            filteredTransactions,
-            amountOf: (transaction) => transactionAmountForDisplay(
-              transaction,
-              widget.ledger,
-              _displayCurrency,
-            ),
+          final canonicalPeople = peopleByUuid(
+            peopleAsyncValue.value ?? const [],
           );
+          final personStats = calculationError == null
+              ? calculatePersonTransactionStats(
+                  filteredTransactions,
+                  amountOf: amountOf,
+                  canonicalPersonUuidOf: (uuid) =>
+                      canonicalPeople[uuid]?.remoteSyncUuid ?? uuid,
+                )
+              : PersonTransactionStats(personBalances: {}, settlements: []);
           final personBalances = personStats.personBalances;
 
           final colorScheme = Theme.of(context).colorScheme;
@@ -437,6 +445,14 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (calculationError != null) ...[
+                          Text(
+                            calculationError,
+                            key: const ValueKey('ledger-conversion-warning'),
+                            style: TextStyle(color: colorScheme.tertiary),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Text(
                           '$summaryLabel ($_displayCurrency)',
                           textAlign: TextAlign.center,
@@ -555,7 +571,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                           const SizedBox(width: 10),
                       itemBuilder: (context, index) {
                         final p = peopleInLedger[index];
-                        final pBalance = personBalances[p.uuid] ?? 0.0;
+                        final pBalance = calculationError == null
+                            ? personBalances[p.uuid] ?? 0.0
+                            : double.nan;
                         return AppAnimatedEntry(
                           delay: Duration(
                             milliseconds: 90 + (index < 6 ? index : 6) * 35,

@@ -1,11 +1,11 @@
 {
-    "name": "simon_ledger_flutter",
-    "short_name": "simon_ledger_flutter",
+    "name": "Simon Ledger",
+    "short_name": "Simon Ledger",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5F5F7",
+    "theme_color": "#3F78A3",
+    "description": "本地优先的多人记账、分摊与结算工具。",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
+import 'package:simon_ledger_flutter/core/database/local_data_scope.dart';
 import 'package:simon_ledger_flutter/core/models/invite_join_result.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
@@ -40,7 +41,9 @@ void main() {
   test(
     'caches a joined ledger and linked person using remote identities',
     () async {
-      final database = DatabaseService();
+      final database = DatabaseService(
+        scope: const LocalDataScope.account('remote-user'),
+      );
       await InviteJoinCache(database).apply(
         InviteJoinResult.fromJson(_completeJoinJson),
         accountUuid: 'remote-user',
@@ -63,10 +66,13 @@ void main() {
   );
 
   test('reuses local identities and preserves pending local changes', () async {
-    final database = DatabaseService();
+    final database = DatabaseService(
+      scope: const LocalDataScope.account('remote-user'),
+    );
     await database.saveLedger(
       Ledger()
         ..uuid = 'local-ledger'
+        ..localAccountUuid = 'remote-user'
         ..name = '本地未同步名称'
         ..baseCurrencyCode = 'CNY'
         ..syncedRemoteUuid = 'remote-ledger'
@@ -76,6 +82,7 @@ void main() {
     await database.savePerson(
       Person()
         ..uuid = 'local-person'
+        ..localAccountUuid = 'remote-user'
         ..name = '本地参与人修改'
         ..linkedUserUuid = 'remote-user'
         ..syncedRemoteUuid = 'remote-person'
@@ -101,7 +108,9 @@ void main() {
   test(
     'rejects mismatched nested identities without mutating the cache',
     () async {
-      final database = DatabaseService();
+      final database = DatabaseService(
+        scope: const LocalDataScope.account('remote-user'),
+      );
       await database.saveLedger(
         Ledger()
           ..uuid = 'remote-ledger'
@@ -131,6 +140,20 @@ void main() {
       expect(ledger.pendingSync, isTrue);
     },
   );
+  test('rejects a join snapshot belonging to a different account', () async {
+    final database = DatabaseService(
+      scope: const LocalDataScope.account('other-user'),
+    );
+    await expectLater(
+      InviteJoinCache(database).apply(
+        InviteJoinResult.fromJson(_completeJoinJson),
+        accountUuid: 'other-user',
+      ),
+      throwsStateError,
+    );
+    expect(await database.getAllLedgers(), isEmpty);
+    expect(await database.getAllPeople(), isEmpty);
+  });
 }
 
 final _completeJoinJson = <String, dynamic>{
