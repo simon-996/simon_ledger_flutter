@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/models/ai_draft.dart';
 import '../../../../core/models/ledger.dart';
@@ -101,6 +102,10 @@ class _AiDraftReviewState extends State<AiDraftReview> {
       _validationActive &&
           (_unresolved.isNotEmpty || _pendingMatches.isNotEmpty)
       ? '请确认待识别人员'
+      : null;
+  String? get _noteError =>
+      _validationActive && _note.text.trim().length > 512
+      ? '备注最多 512 个字符'
       : null;
 
   Iterable<AiPersonMatch> get _pendingMatches {
@@ -557,6 +562,10 @@ class _AiDraftReviewState extends State<AiDraftReview> {
     }
     if (_dateError != null) {
       revealTransactionField(_dateAnchor);
+      return;
+    }
+    if (_noteError != null) {
+      revealTransactionField(_noteAnchor);
       return;
     }
     if (_paymentError != null || _blockingFields.contains('paymentMode')) {
@@ -1113,12 +1122,17 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                       key: _noteAnchor,
                       controller: _note,
                       enabled: !widget.busy,
+                      maxLength: 512,
+                      maxLengthEnforcement: MaxLengthEnforcement.none,
                       maxLines: 2,
                       onChanged: (_) {
                         _fieldSources['note'] = 'USER';
                         _changed();
                       },
-                      decoration: const InputDecoration(labelText: '备注（选填）'),
+                      decoration: InputDecoration(
+                        labelText: '备注（选填）',
+                        errorText: _noteError,
+                      ),
                     ),
                   ),
               ],

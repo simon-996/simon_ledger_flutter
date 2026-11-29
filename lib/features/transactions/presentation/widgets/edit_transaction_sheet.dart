@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/ledger.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/models/person_lookup.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/models/transaction_record.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/preferences/transaction_category_preference.dart';
@@ -40,8 +42,10 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
   bool _saving = false;
   bool _validationActive = false;
   late DateTime _date;
+  late String _datePrecision;
   final _amountFocus = FocusNode();
   final _amountAnchor = GlobalKey();
+  final _noteAnchor = GlobalKey();
   final _categoryAnchor = GlobalKey();
   final _peopleAnchor = GlobalKey();
   String? get _amountError {
@@ -70,6 +74,11 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
   String? get _categoryError =>
       _validationActive && _selectedCategory.trim().isEmpty ? '请选择分类' : null;
 
+  String? get _noteError =>
+      _validationActive && _noteController.text.trim().length > 512
+      ? '备注最多 512 个字符'
+      : null;
+
   List<String> _expenseCategories =
       TransactionCategoryPreference.defaultExpenseCategories;
   List<String> _incomeCategories =
@@ -83,6 +92,9 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
     );
     _noteController = TextEditingController(text: widget.transaction.note);
     _date = widget.transaction.createdAt;
+    _datePrecision = TransactionDatePrecision.normalize(
+      widget.transaction.datePrecision,
+    );
     _transactionType = widget.transaction.type == 1 ? 1 : 0;
     _selectedCurrency = widget.transaction.currencyCode.trim().toUpperCase();
     _payerPersonUuid = widget.transaction.payerPersonUuid;
@@ -184,8 +196,13 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
       revealTransactionField(_categoryAnchor);
       return;
     }
+    if (_noteError != null) {
+      revealTransactionField(_noteAnchor);
+      return;
+    }
 
     final oldDate = widget.transaction.createdAt;
+    final oldDatePrecision = widget.transaction.datePrecision;
     final oldAmount = widget.transaction.amount;
     final oldCurrencyCode = widget.transaction.currencyCode;
     final oldType = widget.transaction.type;
@@ -194,7 +211,11 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
     final oldNote = widget.transaction.note;
     final oldPersonUuids = List<String>.from(widget.transaction.personUuids);
 
-    widget.transaction.createdAt = _date;
+    widget.transaction.createdAt = TransactionDatePrecision.apply(
+      _date,
+      _datePrecision,
+    );
+    widget.transaction.datePrecision = _datePrecision;
     widget.transaction.amount = amount!;
     widget.transaction.currencyCode = _selectedCurrency;
     widget.transaction.type = _transactionType;
@@ -213,6 +234,7 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
       await _rememberCategory(_transactionType, _selectedCategory);
     } catch (e) {
       widget.transaction.createdAt = oldDate;
+      widget.transaction.datePrecision = oldDatePrecision;
       widget.transaction.amount = oldAmount;
       widget.transaction.currencyCode = oldCurrencyCode;
       widget.transaction.type = oldType;
@@ -596,15 +618,29 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                       const SizedBox(height: 14),
                       TransactionDateControl(
                         date: _date,
+                        hasTime: !TransactionDatePrecision.isDay(
+                          _datePrecision,
+                        ),
+                        onTimePrecisionChanged: (hasTime) {
+                          setState(() {
+                            _datePrecision = hasTime
+                                ? TransactionDatePrecision.time
+                                : TransactionDatePrecision.day;
+                          });
+                        },
                         onChanged: (date) => setState(() => _date = date),
                       ),
                       AppAnimatedEntry(
+                        key: _noteAnchor,
                         delay: const Duration(milliseconds: 180),
                         child: TextField(
                           controller: _noteController,
-                          decoration: const InputDecoration(
+                          maxLength: 512,
+                          maxLengthEnforcement: MaxLengthEnforcement.none,
+                          decoration: InputDecoration(
                             labelText: '备注（选填）',
-                            prefixIcon: Icon(Icons.notes_outlined),
+                            errorText: _noteError,
+                            prefixIcon: const Icon(Icons.notes_outlined),
                           ),
                           maxLines: 2,
                           minLines: 1,

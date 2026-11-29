@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../database/database_service.dart';
 import '../models/conflict_record.dart';
+import '../models/transaction_date_precision.dart';
 import '../models/transaction_record.dart';
 import '../network/api_client.dart';
 import '../network/cache_session.dart';
@@ -356,6 +357,7 @@ class RemoteTransactionRepository implements TransactionRepository {
       'currencyCode': transaction.currencyCode,
       'category': transaction.category,
       'note': transaction.note,
+      'datePrecision': transaction.datePrecision,
       'happenedAt': transaction.createdAt.toIso8601String(),
       'clientOperationId': transaction.clientOperationId ?? transaction.uuid,
       'personUuids': remotePersonUuids,
@@ -628,6 +630,7 @@ class RemoteTransactionRepository implements TransactionRepository {
           ..currencyCode = cached.currencyCode
           ..category = cached.category
           ..note = cached.note
+          ..datePrecision = cached.datePrecision
           ..personUuids = List.of(cached.personUuids)
           ..createdAt = cached.createdAt;
       }
@@ -659,6 +662,7 @@ class RemoteTransactionRepository implements TransactionRepository {
       left.currencyCode == right.currencyCode &&
       left.category == right.category &&
       left.note == right.note &&
+      left.datePrecision == right.datePrecision &&
       left.createdAt == right.createdAt &&
       left.personUuids.length == right.personUuids.length &&
       left.personUuids.every(right.personUuids.contains);
@@ -725,6 +729,9 @@ class RemoteTransactionRepository implements TransactionRepository {
       ..currencyCode = map['currencyCode'].toString()
       ..category = map['category'].toString()
       ..note = map['note']?.toString() ?? ''
+      ..datePrecision = TransactionDatePrecision.normalize(
+        map['datePrecision'],
+      )
       ..personUuids = (map['personUuids'] as List<dynamic>? ?? [])
           .map((value) => value.toString())
           .toList()

@@ -262,5 +262,73 @@ void main() {
         6,
       );
     });
+
+    test('round-trips transaction date precision', () async {
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = 'tx-day'
+          ..ledgerUuid = 'ledger-1'
+          ..amount = 12
+          ..currencyCode = 'CNY'
+          ..category = '餐饮'
+          ..note = ''
+          ..createdAt = DateTime(2026, 11, 29)
+          ..datePrecision = 'DAY',
+      );
+
+      final transaction = (await database.getTransactionsForLedger(
+        'ledger-1',
+      )).single;
+      expect(transaction.datePrecision, 'DAY');
+    });
+
+    test('recovers a corrupted transaction list from the previous backup', () async {
+      Future<void> save(String uuid, int day) => database.saveTransaction(
+        TransactionRecord()
+          ..uuid = uuid
+          ..ledgerUuid = 'ledger-1'
+          ..amount = 12
+          ..currencyCode = 'CNY'
+          ..category = '餐饮'
+          ..note = ''
+          ..createdAt = DateTime(2026, 11, day),
+      );
+      await save('tx-1', 20);
+      await save('tx-2', 21);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'local_store.guest.transactions.v2',
+        '{not-json',
+      );
+
+      final recovered = await database.getTransactionsForLedger('ledger-1');
+      expect(recovered.map((transaction) => transaction.uuid), ['tx-1']);
+    });
+
+    test('throws a diagnostic error when primary and backup are both corrupt',
+        () async {
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = 'tx-1'
+          ..ledgerUuid = 'ledger-1'
+          ..amount = 12
+          ..currencyCode = 'CNY'
+          ..category = '餐饮'
+          ..note = ''
+          ..createdAt = DateTime(2026, 11, 20),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('local_store.guest.transactions.v2', '{bad');
+      await prefs.setString(
+        'local_store.guest.transactions.v2.backup',
+        '[bad',
+      );
+
+      await expectLater(
+        database.getTransactionsForLedger('ledger-1'),
+        throwsA(isA<LocalStorageCorruptionException>()),
+      );
+    });
   });
 }

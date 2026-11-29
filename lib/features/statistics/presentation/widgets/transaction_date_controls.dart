@@ -7,11 +7,13 @@ class TransactionDateControls extends StatelessWidget {
   const TransactionDateControls({
     super.key,
     required this.month,
+    this.yearMode = false,
     this.customRange,
     required this.onMonthChanged,
     required this.onCustomChanged,
   });
   final DateTime month;
+  final bool yearMode;
   final TransactionDateRange? customRange;
   final ValueChanged<DateTime> onMonthChanged;
   final ValueChanged<TransactionDateRange> onCustomChanged;
@@ -26,24 +28,30 @@ class TransactionDateControls extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: '上个月',
+            tooltip: yearMode ? '上一年' : '上个月',
             constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
             padding: const EdgeInsets.all(4),
             icon: const Icon(Icons.chevron_left),
-            onPressed: () =>
-                onMonthChanged(DateTime(month.year, month.month - 1)),
+            onPressed: () => onMonthChanged(
+              yearMode
+                  ? DateTime(month.year - 1)
+                  : DateTime(month.year, month.month - 1),
+            ),
           ),
           Text(
-            '${month.year}年${month.month}月',
+            yearMode ? '${month.year}年' : '${month.year}年${month.month}月',
             style: Theme.of(context).textTheme.labelLarge,
           ),
           IconButton(
-            tooltip: '下个月',
+            tooltip: yearMode ? '下一年' : '下个月',
             constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
             padding: const EdgeInsets.all(4),
             icon: const Icon(Icons.chevron_right),
-            onPressed: () =>
-                onMonthChanged(DateTime(month.year, month.month + 1)),
+            onPressed: () => onMonthChanged(
+              yearMode
+                  ? DateTime(month.year + 1)
+                  : DateTime(month.year, month.month + 1),
+            ),
           ),
         ],
       ),

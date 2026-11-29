@@ -202,7 +202,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
   TransactionDateRange? get _selectedRange => switch (_timeFilter) {
     TimeFilter.week => TransactionDateRange.week(DateTime.now()),
     TimeFilter.month => TransactionDateRange.month(_calendarMonth),
-    TimeFilter.year => TransactionDateRange.year(DateTime.now()),
+    TimeFilter.year => TransactionDateRange.year(_calendarMonth),
     TimeFilter.custom => _customRange,
     TimeFilter.all => null,
   };
@@ -287,7 +287,9 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               onMonthChanged: (month) {
                 setState(() {
                   _calendarMonth = month;
-                  _timeFilter = TimeFilter.month;
+                  if (_timeFilter != TimeFilter.year) {
+                    _timeFilter = TimeFilter.month;
+                  }
                 });
                 _persistPreference();
               },
@@ -307,7 +309,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               onTimeChanged: (filter) {
                 setState(() {
                   _timeFilter = filter;
-                  if (filter == TimeFilter.month) {
+                  if (filter == TimeFilter.month || filter == TimeFilter.year) {
                     _calendarMonth = DateTime.now();
                   }
                 });
@@ -328,8 +330,24 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               message: FriendlyError.message(err, fallback: '暂时无法加载统计，请稍后重试。'),
             ),
             data: (allTransactions) {
+              final filtered = _filterTransactions(allTransactions);
+              final range = _selectedRange;
+              final previous = range?.previous;
+              final comparisonTransactions = previous == null
+                  ? <TransactionRecord>[]
+                  : allTransactions
+                      .where(
+                        (t) =>
+                            t.type == _transactionType &&
+                            previous.contains(t.createdAt),
+                      )
+                      .toList();
+              final rateScope = <TransactionRecord>[
+                ...filtered,
+                ...comparisonTransactions,
+              ];
               final missingRates = missingCurrencyRates(
-                allTransactions,
+                rateScope,
                 currentLedger,
               );
               if (missingRates.isNotEmpty) {
@@ -340,7 +358,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                 );
               }
               try {
-                for (final transaction in allTransactions) {
+                for (final transaction in rateScope) {
                   transactionAmountForDisplay(
                     transaction,
                     currentLedger,
@@ -360,7 +378,6 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               if (!displayCurrencies.contains(_displayCurrency)) {
                 _displayCurrency = 'CNY';
               }
-              final filtered = _filterTransactions(allTransactions);
               final categoryMap = _aggregateByCategory(
                 filtered,
                 currentLedger,
@@ -377,18 +394,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               final averageAmount = sortedTransactions.isEmpty
                   ? 0.0
                   : totalAmount / sortedTransactions.length;
-              final range = _selectedRange;
-              final previous = range?.previous;
-              final previousRecords = previous == null
-                  ? <TransactionRecord>[]
-                  : allTransactions
-                        .where(
-                          (t) =>
-                              t.type == _transactionType &&
-                              previous.contains(t.createdAt),
-                        )
-                        .toList();
-              final previousAmount = previousRecords.fold<double>(
+              final previousAmount = comparisonTransactions.fold<double>(
                 0,
                 (sum, t) =>
                     sum +
@@ -401,7 +407,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               final comparison = PeriodComparison(
                 current: totalAmount,
                 previous: previousAmount,
-                previousCount: previousRecords.length,
+                previousCount: comparisonTransactions.length,
               );
               final scope = _displayCurrency;
               final dailyGroups = groupTransactionsByDay(
@@ -615,7 +621,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                         ).textTheme.titleMedium,
                                       ),
                                       const SizedBox(height: 10),
-                                      ...personStats.settlements.take(5).map((
+                                      ...personStats.settlements.map((
                                         settlement,
                                       ) {
                                         final from = personOrFallback(
@@ -682,6 +688,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                           final dateStr = transactionRowDate(
                             t.createdAt,
                             DateTime.now(),
+                            datePrecision: t.datePrecision,
                           );
                           final peopleStr = avatarsForPeople(
                             personMap,
@@ -1385,6 +1392,7 @@ class _StatsFilterPanel extends StatelessWidget {
           ),
           TransactionDateControls(
             month: calendarMonth,
+            yearMode: timeFilter == TimeFilter.year,
             customRange: timeFilter == TimeFilter.custom ? customRange : null,
             onMonthChanged: onMonthChanged,
             onCustomChanged: onCustomChanged,

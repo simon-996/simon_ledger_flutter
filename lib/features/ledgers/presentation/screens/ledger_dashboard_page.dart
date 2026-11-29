@@ -111,7 +111,10 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     List<TransactionRecord> allTransactions,
     List<Person> peoplePool,
   ) async {
-    final transactions = _visibleTransactions(allTransactions);
+    final transactions = _visibleTransactions(
+      allTransactions,
+      people: peoplePool,
+    );
     try {
       for (final transaction in transactions) {
         transactionAmountInCny(transaction, widget.ledger);
@@ -360,7 +363,10 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           if (!displayCurrencies.contains(_displayCurrency)) {
             _displayCurrency = 'CNY';
           }
-          final filteredTransactions = _visibleTransactions(transactions);
+          final filteredTransactions = _visibleTransactions(
+            transactions,
+            people: peopleAsyncValue.value ?? const [],
+          );
           String? calculationError;
           final amounts = <String, double>{};
           for (final transaction in filteredTransactions) {
@@ -607,9 +613,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 10),
-                            ...personStats.settlements.take(5).map((
-                              settlement,
-                            ) {
+                            ...personStats.settlements.map((settlement) {
                               final from = personOrFallback(
                                 personMap,
                                 settlement.fromPersonUuid,
@@ -747,6 +751,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                         final dateStr = transactionRowDate(
                           t.createdAt,
                           DateTime.now(),
+                          datePrecision: t.datePrecision,
                         );
                         final peopleStr = avatarsForPeople(
                           personMap,
@@ -838,10 +843,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   }
 
   List<TransactionRecord> _visibleTransactions(
-    List<TransactionRecord> transactions,
-  ) {
+    List<TransactionRecord> transactions, {
+    List<Person> people = const [],
+  }) {
     final keyword = _searchController.text.trim().toLowerCase();
     final now = DateTime.now();
+    final personMap = peopleByUuid(people);
     return List<TransactionRecord>.from(
       transactions.where((transaction) {
         if (!_matchesPersonFilter(transaction)) return false;
@@ -849,7 +856,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
         if (!_matchesTimeFilter(transaction, now)) return false;
         if (!_matchesCategoryFilter(transaction)) return false;
         if (!_matchesSyncFilter(transaction)) return false;
-        if (!_matchesKeyword(transaction, keyword)) return false;
+        if (!_matchesKeyword(transaction, keyword, personMap)) return false;
         return true;
       }),
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -922,11 +929,23 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     };
   }
 
-  bool _matchesKeyword(TransactionRecord transaction, String keyword) {
+  bool _matchesKeyword(
+    TransactionRecord transaction,
+    String keyword,
+    Map<String, Person> personMap,
+  ) {
     if (keyword.isEmpty) return true;
+    final peopleText = [
+      ...transaction.personUuids.map((uuid) => personOrFallback(personMap, uuid).name),
+      if (transaction.payerPersonUuid != null)
+        personOrFallback(personMap, transaction.payerPersonUuid!).name,
+    ].join(' ').toLowerCase();
     return transaction.category.toLowerCase().contains(keyword) ||
         transaction.note.toLowerCase().contains(keyword) ||
-        (transaction.createdByNickname ?? '').toLowerCase().contains(keyword);
+        (transaction.createdByNickname ?? '').toLowerCase().contains(keyword) ||
+        peopleText.contains(keyword) ||
+        transaction.amount.toString().contains(keyword) ||
+        transaction.amount.toStringAsFixed(2).contains(keyword);
   }
 
   int get _activeFilterCount {

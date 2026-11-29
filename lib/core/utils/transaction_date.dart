@@ -1,4 +1,5 @@
 import '../models/money.dart';
+import '../models/transaction_date_precision.dart';
 import '../models/transaction_record.dart';
 
 DateTime transactionDay(DateTime date) {
@@ -83,11 +84,17 @@ String transactionDayLabel(DateTime date, DateTime now) {
   return '${day.year == today.year ? '' : '${day.year}年'}${day.month}月${day.day}日';
 }
 
-String transactionRowDate(DateTime date, DateTime now) {
+String transactionRowDate(
+  DateTime date,
+  DateTime now, {
+  String datePrecision = TransactionDatePrecision.time,
+}) {
   final local = date.toLocal();
   String two(int value) => value.toString().padLeft(2, '0');
   final year = local.year == now.toLocal().year ? '' : '${local.year}-';
-  return '$year${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
+  final day = '$year${two(local.month)}-${two(local.day)}';
+  if (TransactionDatePrecision.isDay(datePrecision)) return day;
+  return '$day ${two(local.hour)}:${two(local.minute)}';
 }
 
 class TransactionDayGroup {
