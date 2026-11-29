@@ -60,8 +60,7 @@ void main() {
       ),
     );
 
-    expect(find.text('正在同步数据'), findsOneWidget);
-    expect(find.text('同步中'), findsOneWidget);
+    expect(find.text('同步中'), findsNWidgets(2));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byTooltip('刷新同步状态'), findsNothing);
     expect(
@@ -88,7 +87,7 @@ void main() {
     );
 
     expect(find.byTooltip('刷新同步状态'), findsNothing);
-    await tester.tap(find.text('立即同步'));
+    await tester.tap(find.text('同步'));
 
     expect(syncCalls, 1);
   });
@@ -142,8 +141,8 @@ void main() {
     );
 
     expect(find.text('本机没有待同步数据'), findsNothing);
-    expect(find.text('暂无待同步'), findsOneWidget);
-    expect(find.text('尚无成功同步记录'), findsOneWidget);
+    expect(find.text('已同步'), findsOneWidget);
+    expect(find.text('还没有同步记录'), findsOneWidget);
   });
 
   testWidgets('sync center exposes conflicts as a separate action', (
@@ -172,11 +171,11 @@ void main() {
       ),
     );
 
-    expect(find.text('数据冲突 2'), findsOneWidget);
-    expect(find.text('逐项处理'), findsOneWidget);
-    expect(find.text('暂无待同步'), findsOneWidget);
+    expect(find.text('冲突 2'), findsOneWidget);
+    expect(find.text('处理'), findsOneWidget);
+    expect(find.text('已同步'), findsOneWidget);
 
-    await tester.tap(find.text('逐项处理'));
+    await tester.tap(find.text('处理'));
     expect(openCalls, 1);
   });
 
@@ -194,7 +193,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('查看失败详情'));
+    await tester.tap(find.text('失败详情'));
     await tester.pumpAndSettle();
 
     expect(find.text('同步失败详情'), findsOneWidget);
@@ -223,7 +222,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('立即同步'));
+      await tester.tap(find.text('同步'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
@@ -273,12 +272,9 @@ void main() {
         .widget<Text>(find.text('simon@example.com'))
         .style;
     expect(nicknameStyle?.fontSize, greaterThan(accountStyle?.fontSize ?? 0));
+    expect(nicknameStyle?.fontWeight?.value, FontWeight.w700.value);
     expect(
-      nicknameStyle?.fontWeight?.value,
-      greaterThan(FontWeight.w700.value),
-    );
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.chevron_right_rounded)).color,
+      tester.widget<Icon>(find.byIcon(Icons.chevron_right_rounded).first).color,
       Theme.of(
         tester.element(find.byType(AccountTab)),
       ).colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
@@ -413,6 +409,42 @@ void main() {
     expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
   });
 
+  testWidgets('password field can toggle visibility', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final database = DatabaseService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+          localProfileProvider.overrideWith(
+            (ref) async =>
+                const LocalProfile(nickname: 'Simon', avatarIcon: 'person'),
+          ),
+          syncOverviewProvider.overrideWith((ref) async => emptyOverview),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AccountTab())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).obscureText,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('password-visibility-toggle')));
+    await tester.pump();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).obscureText,
+      isFalse,
+    );
+    expect(find.byTooltip('隐藏密码'), findsOneWidget);
+  });
+
   testWidgets('first login shows account welcome bottom sheet', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(390, 900));
@@ -501,7 +533,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('退出登录？'), findsOneWidget);
-    expect(find.text('本机数据会保留，未同步内容会在下次登录后继续处理。'), findsOneWidget);
+    expect(find.text('本机数据会保留。'), findsOneWidget);
     expect(authRepository.logoutCalls, 0);
 
     await tester.tap(find.widgetWithText(FilledButton, '退出登录'));

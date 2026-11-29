@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simon_ledger_flutter/core/models/transaction_date_precision.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/utils/transaction_date.dart';
 
@@ -76,6 +77,28 @@ void main() {
       transactionRowDate(DateTime(2025, 1, 1, 9), DateTime(2026, 1, 2)),
       '2025-01-01 09:00',
     );
+    expect(
+      transactionRowDate(
+        DateTime(2025, 1, 1, 9),
+        DateTime(2026, 1, 2),
+        datePrecision: TransactionDatePrecision.day,
+      ),
+      '2025-01-01',
+    );
+  });
+
+  test('day precision trims the wall-clock value without touching TIME', () {
+    final original = DateTime(2026, 11, 29, 14, 35);
+    expect(TransactionDatePrecision.normalize(null), 'TIME');
+    expect(TransactionDatePrecision.normalize('day'), 'DAY');
+    expect(
+      TransactionDatePrecision.apply(original, TransactionDatePrecision.day),
+      DateTime(2026, 11, 29),
+    );
+    expect(
+      TransactionDatePrecision.apply(original, TransactionDatePrecision.time),
+      original,
+    );
   });
 
   test('comparison handles missing history and zero baseline explicitly', () {
@@ -93,6 +116,6 @@ void main() {
     );
     expect(regular.percent, -25);
     expect(regular.difference, -25);
-    expect(regular.label('CNY'), contains('减少 25.0%'));
+    expect(regular.label('CNY'), contains('25.0%'));
   });
 }

@@ -1,31 +1,37 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 
 export 'app_colors.dart';
 
 class AppTheme {
-  static const double navigationBreakpoint = 720;
+  static const double navigationBreakpoint = 760;
   static const double contentMaxWidth = 1240;
   static const FontWeight headingWeight = FontWeight.w600;
-  static const FontWeight emphasisWeight = FontWeight.w700;
+  static const FontWeight emphasisWeight = FontWeight.w600;
 
-  static const double radiusSmall = 12;
-  static const double radiusMedium = 18;
-  static const double radiusLarge = 24;
-  static const double radiusXLarge = 30;
-  static const double pagePadding = 16;
-  static const double modalBarrierOpacity = 0.38;
+  static const double radiusSmall = 14;
+  static const double radiusMedium = 20;
+  static const double radiusLarge = 28;
+  static const double radiusXLarge = 34;
+  static const double pagePadding = 18;
+  static const double modalBarrierOpacity = 0.28;
+
+  /// Height of the floating tab bar, excluding the device bottom safe area.
+  static const double floatingNavigationHeight = 80;
 
   static ThemeData get lightTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamilyFallback: const [
+        'SF Pro Text',
         'SF Pro Display',
         'PingFang SC',
-        'Microsoft YaHei',
+        'Segoe UI Variable',
+        'Segoe UI',
         'Roboto',
       ],
       colorScheme: ColorScheme.fromSeed(
@@ -59,7 +65,7 @@ class AppTheme {
       onInverseSurface: AppPalette.surface,
       inversePrimary: AppPalette.inversePrimary,
       scrim: AppPalette.content,
-      surface: AppPalette.background,
+      surface: AppPalette.surface,
       surfaceContainerLowest: AppPalette.surface,
       surfaceContainerLow: AppPalette.surfaceLow,
       surfaceContainer: AppPalette.surface,
@@ -69,44 +75,53 @@ class AppTheme {
       onSurfaceVariant: AppPalette.secondary,
       outline: AppPalette.outline,
       outlineVariant: AppPalette.divider,
+      surfaceTint: Colors.transparent,
+      shadow: const Color(0xFF1C1C1E),
     );
 
     final textTheme = base.textTheme
         .apply(bodyColor: AppPalette.content, displayColor: AppPalette.content)
         .copyWith(
+          displayLarge: base.textTheme.displayLarge?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontSize: 58,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1.2,
+            height: 1.0,
+          ),
           displayMedium: base.textTheme.displayMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 48,
-            fontWeight: headingWeight,
-            letterSpacing: 0,
-            height: 1.04,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.8,
+            height: 1.02,
           ),
           headlineMedium: base.textTheme.headlineMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 30,
-            fontWeight: headingWeight,
-            letterSpacing: 0,
-            height: 1.12,
+            fontSize: 32,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.6,
+            height: 1.08,
           ),
           headlineSmall: base.textTheme.headlineSmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 24,
-            fontWeight: headingWeight,
-            letterSpacing: 0,
-            height: 1.12,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            height: 1.1,
           ),
           titleLarge: base.textTheme.titleLarge?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 21,
+            fontSize: 22,
             fontWeight: headingWeight,
-            letterSpacing: 0,
-            height: 1.18,
+            letterSpacing: -0.2,
+            height: 1.16,
           ),
           titleMedium: base.textTheme.titleMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 17,
             fontWeight: headingWeight,
-            letterSpacing: 0,
+            letterSpacing: -0.1,
             height: 1.2,
           ),
           titleSmall: base.textTheme.titleSmall?.copyWith(
@@ -115,6 +130,12 @@ class AppTheme {
             fontWeight: headingWeight,
             letterSpacing: 0,
             height: 1.2,
+          ),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontSize: 17,
+            height: 1.4,
+            letterSpacing: -0.1,
           ),
           bodyMedium: base.textTheme.bodyMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -152,57 +173,74 @@ class AppTheme {
       colorScheme: colorScheme,
       extensions: const [AppColors.light],
       textTheme: textTheme,
-      scaffoldBackgroundColor: AppPalette.background,
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: AppPalette.background,
       visualDensity: VisualDensity.standard,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      hoverColor: AppPalette.primary.withValues(alpha: 0.05),
+      focusColor: AppPalette.primary.withValues(alpha: 0.08),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppPalette.background.withValues(alpha: 0.94),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: AppPalette.content,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        titleTextStyle: textTheme.titleMedium?.copyWith(fontSize: 18),
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
         toolbarHeight: 56,
-        iconTheme: const IconThemeData(color: AppPalette.content, size: 23),
+        iconTheme: const IconThemeData(color: AppPalette.content, size: 22),
         actionsIconTheme: const IconThemeData(
           color: AppPalette.content,
-          size: 23,
+          size: 22,
         ),
       ),
       cardTheme: CardThemeData(
-        color: colorScheme.surfaceContainerLowest,
+        color: AppPalette.surface.withValues(alpha: 0.88),
+        surfaceTintColor: Colors.transparent,
+        shadowColor: const Color(0xFF1C1C1E),
         elevation: 0,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLarge),
-          side: BorderSide(color: colorScheme.outlineVariant),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.62)),
         ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: colorScheme.onSurfaceVariant,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        minVerticalPadding: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMedium),
+        ),
         titleTextStyle: textTheme.titleMedium?.copyWith(fontSize: 16),
         subtitleTextStyle: textTheme.bodySmall?.copyWith(
           color: colorScheme.onSurfaceVariant,
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.55),
         thickness: 1,
         space: 1,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 70,
+        height: 68,
         elevation: 0,
-        backgroundColor: AppPalette.surface.withValues(alpha: 0.96),
+        backgroundColor: AppPalette.surface.withValues(alpha: 0.84),
         indicatorColor: AppPalette.primary.withValues(alpha: 0.12),
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
@@ -226,18 +264,21 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerLowest,
+        fillColor: Colors.white.withValues(alpha: 0.72),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 16,
+          vertical: 15,
         ),
-        border: _inputBorder(colorScheme.outlineVariant),
-        enabledBorder: _inputBorder(Colors.transparent),
-        focusedBorder: _inputBorder(AppPalette.primary.withValues(alpha: 0.55)),
-        errorBorder: _inputBorder(AppPalette.error.withValues(alpha: 0.75)),
+        border: _inputBorder(Colors.white.withValues(alpha: 0.5)),
+        enabledBorder: _inputBorder(Colors.white.withValues(alpha: 0.5)),
+        focusedBorder: _inputBorder(AppPalette.primary.withValues(alpha: 0.45)),
+        errorBorder: _inputBorder(AppPalette.error.withValues(alpha: 0.55)),
         focusedErrorBorder: _inputBorder(AppPalette.error),
         labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-        hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        hintStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 14.5,
+        ),
         helperStyle: TextStyle(color: colorScheme.onSurfaceVariant),
         prefixIconColor: colorScheme.onSurfaceVariant,
       ),
@@ -249,7 +290,7 @@ class AppTheme {
             if (states.contains(WidgetState.selected)) {
               return AppPalette.surface;
             }
-            return AppPalette.surfaceMuted;
+            return Colors.white.withValues(alpha: 0.42);
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
@@ -258,12 +299,14 @@ class AppTheme {
             return colorScheme.onSurfaceVariant;
           }),
           textStyle: WidgetStateProperty.all(
-            const TextStyle(fontWeight: emphasisWeight, letterSpacing: 0),
+            const TextStyle(
+              fontWeight: emphasisWeight,
+              letterSpacing: 0,
+              fontSize: 14,
+            ),
           ),
           shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radiusMedium),
-            ),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
           ),
         ),
       ),
@@ -275,11 +318,12 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white.withValues(alpha: 0.52),
           foregroundColor: AppPalette.primary,
-          side: BorderSide(color: AppPalette.primary.withValues(alpha: 0.5)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.62)),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusMedium),
+            borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
             fontSize: 16,
@@ -305,27 +349,27 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppPalette.primary,
         foregroundColor: AppPalette.onPrimary,
-        elevation: 0,
-        focusElevation: 0,
-        hoverElevation: 0,
-        highlightElevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        elevation: 8,
+        focusElevation: 8,
+        hoverElevation: 8,
+        highlightElevation: 10,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: AppPalette.surface,
+        backgroundColor: Colors.white.withValues(alpha: 0.62),
         disabledColor: colorScheme.surfaceContainerHigh,
         labelStyle: TextStyle(
           color: colorScheme.onSurface,
           fontSize: 14,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: const TextStyle(
           color: AppPalette.primary,
           fontWeight: emphasisWeight,
         ),
-        selectedColor: AppPalette.primary.withValues(alpha: 0.13),
+        selectedColor: AppPalette.primary.withValues(alpha: 0.14),
         checkmarkColor: AppPalette.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
@@ -333,18 +377,20 @@ class AppTheme {
         modalBarrierColor: colorScheme.scrim.withValues(
           alpha: modalBarrierOpacity,
         ),
-        backgroundColor: AppPalette.background,
-        modalBackgroundColor: AppPalette.background,
+        backgroundColor: AppPalette.surface,
+        modalBackgroundColor: AppPalette.surface,
+        surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
         ),
-        dragHandleColor: colorScheme.outlineVariant.withValues(alpha: 0.72),
+        dragHandleColor: colorScheme.outlineVariant.withValues(alpha: 0.58),
         showDragHandle: true,
       ),
       dialogTheme: DialogThemeData(
         barrierColor: colorScheme.scrim.withValues(alpha: modalBarrierOpacity),
-        backgroundColor: AppPalette.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        backgroundColor: AppPalette.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: colorScheme.onSurfaceVariant,
@@ -352,19 +398,17 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppPalette.content,
+        backgroundColor: AppPalette.content.withValues(alpha: 0.92),
         contentTextStyle: const TextStyle(color: AppPalette.onPrimary),
         actionTextColor: AppPalette.inversePrimary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMedium),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
     );
   }
 
   static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radiusMedium),
+      borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide(color: color, width: width),
     );
   }
@@ -373,11 +417,11 @@ class AppTheme {
     return WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return null;
       if (states.contains(WidgetState.pressed)) {
-        return AppPalette.content.withValues(alpha: 0.1);
+        return Colors.white.withValues(alpha: 0.16);
       }
       if (states.contains(WidgetState.hovered) ||
           states.contains(WidgetState.focused)) {
-        return AppPalette.onPrimary.withValues(alpha: 0.1);
+        return Colors.white.withValues(alpha: 0.1);
       }
       return null;
     });
@@ -404,10 +448,8 @@ class AppTheme {
       disabledBackgroundColor: AppPalette.divider,
       disabledForegroundColor: AppPalette.disabledContent,
       elevation: 0,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radiusMedium),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       textStyle: const TextStyle(
         fontSize: 16,
         fontWeight: emphasisWeight,

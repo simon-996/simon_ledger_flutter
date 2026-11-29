@@ -18,21 +18,20 @@ class ConflictCenterPage extends ConsumerWidget {
     final recordsAsync = ref.watch(conflictRecordsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('数据冲突')),
+      appBar: AppBar(title: const Text('冲突')),
       body: recordsAsync.when(
         loading: () => const AppLoadingState(
-          title: '正在读取冲突数据',
-          message: '整理需要逐项确认的本地和云端版本',
+          title: '冲突',
           icon: Icons.compare_arrows_rounded,
         ),
         error: (error, stackTrace) => AppEmptyState(
           icon: Icons.error_outline_rounded,
-          title: '暂时无法读取冲突数据',
+          title: '读取失败',
           message: FriendlyError.message(error, fallback: '本地数据仍然安全，请稍后重试。'),
           action: OutlinedButton.icon(
             onPressed: () => ref.invalidate(conflictRecordsProvider),
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('重新读取'),
+            label: const Text('重试'),
           ),
         ),
         data: (records) {

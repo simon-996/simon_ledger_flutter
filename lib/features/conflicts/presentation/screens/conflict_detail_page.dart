@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
 import '../../../../core/models/conflict_record.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/services/conflict_coordinator.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -644,14 +645,33 @@ _FieldComparison _comparison(
   if (descriptor.key == 'deleted') {
     localRaw = record.operation == ConflictOperation.delete;
     remoteRaw = record.remoteDeleted;
+  } else if (descriptor.key == 'datePrecision') {
+    // Missing precision means TIME for legacy snapshots; normalize before
+    // showing a difference so old conflicts do not look like a real change.
+    localRaw = TransactionDatePrecision.normalize(
+      record.localSnapshot[descriptor.key],
+    );
+    remoteRaw = TransactionDatePrecision.normalize(
+      record.remoteSnapshot[descriptor.key],
+    );
   } else {
     localRaw = record.localSnapshot[descriptor.key];
     remoteRaw = record.remoteSnapshot[descriptor.key];
   }
   return _FieldComparison(
     label: descriptor.label,
-    localValue: _displayValue(descriptor.key, localRaw, identityLabels),
-    remoteValue: _displayValue(descriptor.key, remoteRaw, identityLabels),
+    localValue: _displayValue(
+      descriptor.key,
+      localRaw,
+      identityLabels,
+      datePrecision: record.localSnapshot['datePrecision'],
+    ),
+    remoteValue: _displayValue(
+      descriptor.key,
+      remoteRaw,
+      identityLabels,
+      datePrecision: record.remoteSnapshot['datePrecision'],
+    ),
     identical: _canonical(localRaw) == _canonical(remoteRaw),
   );
 }
@@ -686,6 +706,7 @@ List<_FieldDescriptor> _descriptors(ConflictEntityType type) {
       _FieldDescriptor('amount', '金额'),
       _FieldDescriptor('currencyCode', '币种'),
       _FieldDescriptor('category', '分类'),
+      _FieldDescriptor('datePrecision', '日期精度'),
       _FieldDescriptor('happenedAt', '发生时间'),
       _FieldDescriptor('payerPersonUuid', '付款人'),
       _FieldDescriptor('personUuids', '分摊对象'),
@@ -714,9 +735,15 @@ String _canonical(Object? value) {
 String _displayValue(
   String key,
   Object? value,
-  Map<String, String> identityLabels,
-) {
+  Map<String, String> identityLabels, {
+  Object? datePrecision,
+}) {
   if (key == 'deleted') return value == true ? '已删除' : '保留';
+  if (key == 'datePrecision') {
+    final normalized = value?.toString().trim().toUpperCase();
+    if (normalized == null || normalized.isEmpty) return '默认（含时间）';
+    return normalized == 'DAY' ? '仅日期' : '含时间';
+  }
   if (value == null || value.toString().trim().isEmpty) return '未设置';
   if (key == 'currencyRatesToCny' && value is Map) {
     final entries = value.entries.toList()
@@ -767,9 +794,13 @@ String _displayValue(
       final local = parsed.toLocal();
       final month = local.month.toString().padLeft(2, '0');
       final day = local.day.toString().padLeft(2, '0');
+      final date = '${local.year}-$month-$day';
+      if (datePrecision?.toString().trim().toUpperCase() == 'DAY') {
+        return date;
+      }
       final hour = local.hour.toString().padLeft(2, '0');
       final minute = local.minute.toString().padLeft(2, '0');
-      return '${local.year}-$month-$day $hour:$minute';
+      return '$date $hour:$minute';
     }
   }
   if (value is Iterable<dynamic>) {

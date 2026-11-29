@@ -31,8 +31,7 @@ class AccountTab extends ConsumerWidget {
 
     return tokenAsync.when(
       loading: () => const AppLoadingState(
-        title: '正在读取账户状态',
-        message: '恢复登录信息和本地资料',
+        title: '账户',
         icon: Icons.account_circle_outlined,
       ),
       error: (error, stackTrace) => _AuthPanel(
@@ -63,7 +62,7 @@ class _SignedInPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
       children: [
         _UnifiedProfileCard(
           isSignedIn: true,
@@ -148,11 +147,11 @@ class _LogoutConfirmSheet extends StatelessWidget {
               '退出登录？',
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
-              '本机数据会保留，未同步内容会在下次登录后继续处理。',
+              '本机数据会保留。',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -202,7 +201,7 @@ class _SyncCenterCardState extends ConsumerState<_SyncCenterCard> {
     final overview = ref.watch(syncOverviewProvider);
     return AppSectionCard(
       child: overview.when(
-        loading: () => const _AccountInlineLoadingRow(message: '正在读取同步状态'),
+        loading: () => const _AccountInlineLoadingRow(message: '同步状态'),
         error: (error, stackTrace) =>
             Text(FriendlyError.message(error, fallback: '暂时无法读取同步状态。')),
         data: (overview) {
@@ -296,10 +295,10 @@ class AccountSyncCenterContent extends StatelessWidget {
     final hasPending = overview.pendingCount > 0;
     final hasFailures = overview.failedCount > 0;
     final statusText = hasFailures
-        ? '${overview.failedCount} 项同步失败，可点击下方按钮重试'
+        ? '${overview.failedCount} 项失败，点下方重试'
         : hasPending
-        ? '数据已保存在本机，联网后会自动同步'
-        : '暂无待同步';
+        ? '已在本机，联网后自动同步'
+        : '已同步';
     final statusStyle = hasPending || hasFailures
         ? Theme.of(
             context,
@@ -320,7 +319,7 @@ class AccountSyncCenterContent extends StatelessWidget {
         : Icons.cloud_done_outlined;
     return _AccountLoadingOverlay(
       loading: syncing,
-      message: '正在同步数据',
+      message: '同步中',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -400,13 +399,11 @@ class AccountSyncCenterContent extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (overview.conflictCount > 0) ...[
-                  const SizedBox(height: 10),
-                  _ConflictCenterAction(
-                    count: overview.conflictCount,
-                    onTap: syncing ? null : onOpenConflicts,
-                  ),
-                ],
+                const SizedBox(height: 10),
+                _ConflictCenterAction(
+                  count: overview.conflictCount,
+                  onTap: syncing ? null : onOpenConflicts,
+                ),
                 if (overview.failures.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Align(
@@ -416,7 +413,7 @@ class AccountSyncCenterContent extends StatelessWidget {
                           ? null
                           : () => _showSyncFailures(context, overview.failures),
                       icon: const Icon(Icons.error_outline_rounded),
-                      label: const Text('查看失败详情'),
+                      label: const Text('失败详情'),
                     ),
                   ),
                 ],
@@ -425,7 +422,7 @@ class AccountSyncCenterContent extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: syncing ? null : onSync,
                     icon: const Icon(Icons.sync_rounded),
-                    label: Text(syncing ? '同步中' : '立即同步'),
+                    label: Text(syncing ? '同步中' : '同步'),
                   ),
                 ],
               ],
@@ -437,7 +434,7 @@ class AccountSyncCenterContent extends StatelessWidget {
   }
 
   String _lastSyncText(DateTime? time) {
-    if (time == null) return '尚无成功同步记录';
+    if (time == null) return '还没有同步记录';
     final local = time.toLocal();
     final date =
         '${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
@@ -520,18 +517,18 @@ class _ConflictCenterAction extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '数据冲突 $count',
+                  count > 0 ? '冲突 $count' : '冲突记录',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onTertiaryContainer,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               Text(
-                '逐项处理',
+                count > 0 ? '处理' : '查看',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: colorScheme.onTertiaryContainer,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Icon(
@@ -555,21 +552,18 @@ class _SyncCountChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
+        color: Colors.white.withValues(alpha: 0.58),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.58),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
       ),
       child: Text(
         '$label $count',
         style: Theme.of(
           context,
-        ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+        ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -745,11 +739,11 @@ class _JoinInviteCardState extends ConsumerState<_JoinInviteCard> {
     return AppSectionCard(
       child: _AccountLoadingOverlay(
         loading: _previewing,
-        message: '正在读取邀请信息',
+        message: '读取中',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppSectionHeader(title: '加入共享账本'),
+            const AppSectionHeader(title: '加入账本'),
             const SizedBox(height: 12),
             TextField(
               controller: _codeController,
@@ -765,14 +759,14 @@ class _JoinInviteCardState extends ConsumerState<_JoinInviteCard> {
               child: TextButton.icon(
                 onPressed: _previewing ? null : _pasteAndPreview,
                 icon: const Icon(Icons.content_paste_rounded),
-                label: const Text('粘贴并查看'),
+                label: const Text('粘贴'),
               ),
             ),
             const SizedBox(height: 4),
             FilledButton.icon(
               onPressed: _previewing ? null : _preview,
               icon: const Icon(Icons.search_rounded),
-              label: Text(_previewing ? '读取中' : '查看邀请'),
+              label: Text(_previewing ? '读取中' : '打开'),
             ),
           ],
         ),
@@ -871,7 +865,7 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return profileAsync.when(
-      loading: () => const AppInlineLoadingCard(message: '正在加载账户资料'),
+      loading: () => const AppInlineLoadingCard(message: '账户资料'),
       error: (error, stackTrace) => AppSectionCard(
         child: Text(FriendlyError.message(error, fallback: '账户资料加载失败，请稍后重试。')),
       ),
@@ -887,7 +881,7 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
                 '${profile.normalizedNickname}-${profile.personAvatar}-${profile.pendingSync}-$syncing',
               ),
               loading: syncing,
-              message: '正在同步账户资料',
+              message: '同步中',
               child: Tooltip(
                 message: '编辑账户资料',
                 child: InkWell(
@@ -925,14 +919,14 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
                                         .textTheme
                                         .headlineSmall
                                         ?.copyWith(
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w700,
                                           height: 1.06,
                                         ),
                                   ),
                                   const SizedBox(height: 5),
                                   Text(
                                     widget.account ??
-                                        (widget.isSignedIn ? '已登录' : '未登录本地使用'),
+                                        (widget.isSignedIn ? '已登录' : '本地模式'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.bodySmall
@@ -1150,6 +1144,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     final avatarPages = _avatarPages();
 
     return AlertDialog(
+      scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('编辑资料', textAlign: TextAlign.center),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
@@ -1168,6 +1163,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(
                 labelText: '昵称',
+                hintText: '例如：我',
                 prefixIcon: Icon(Icons.badge_outlined),
               ),
               onSubmitted: (_) => _submit(),
@@ -1501,7 +1497,7 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSectionHeader(
-                title: '本地数据导入云端',
+                title: '导入到云端',
                 trailing: IconButton(
                   tooltip: '刷新',
                   onPressed: _reload,
@@ -1510,20 +1506,18 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
               ),
               const SizedBox(height: 8),
               if (snapshot.connectionState == ConnectionState.waiting)
-                const _AccountInlineLoadingRow(message: '正在扫描本地账本')
+                const _AccountInlineLoadingRow(message: '扫描中')
               else if (snapshot.hasError)
                 const Text('扫描失败，请稍后重试。')
               else ...[
-                Text(
-                  '可导入账本 $pendingCount 个，已导入 ${candidates.length - pendingCount} 个',
-                ),
+                Text('$pendingCount 本可导入'),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: pendingCount == 0
                       ? null
                       : () => _openImportDialog(candidates),
                   icon: const Icon(Icons.cloud_upload_outlined),
-                  label: const Text('选择并导入'),
+                  label: const Text('导入'),
                 ),
               ],
             ],
@@ -1550,7 +1544,7 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
     ref.invalidate(transactionProvider);
     ref.invalidate(ledgerStatsProvider);
     ref.invalidate(syncOverviewProvider);
-    AppNotice.success(context, '本地账本导入完成');
+    AppNotice.success(context, '已导入');
   }
 }
 
@@ -1706,6 +1700,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
   final _nicknameController = TextEditingController();
   bool _isRegister = false;
   bool _submitting = false;
+  bool _passwordVisible = false;
   String? _errorText;
   bool _appliedLocalProfile = false;
 
@@ -1730,7 +1725,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 16),
+      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomInset + 18),
       children: [
         const _UnifiedProfileCard(isSignedIn: false),
         const SizedBox(height: 16),
@@ -1757,7 +1752,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
         AppSectionCard(
           child: _AccountLoadingOverlay(
             loading: _submitting,
-            message: _isRegister ? '正在注册账户' : '正在登录账户',
+            message: _isRegister ? '注册中' : '登录中',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1803,12 +1798,25 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passwordController,
-                  obscureText: true,
+                  obscureText: !_passwordVisible,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: '密码',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
+                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    suffixIcon: IconButton(
+                      key: const ValueKey('password-visibility-toggle'),
+                      tooltip: _passwordVisible ? '隐藏密码' : '显示密码',
+                      onPressed: () =>
+                          setState(() => _passwordVisible = !_passwordVisible),
+                      icon: Icon(
+                        _passwordVisible
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
+                    ),
                   ),
                 ),
                 if (_errorText != null) ...[
@@ -1831,7 +1839,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
           label: Text(
             _submitting
                 ? (_isRegister ? '注册中' : '登录中')
-                : (_isRegister ? '注册并登录' : '登录'),
+                : (_isRegister ? '注册' : '登录'),
           ),
         ),
       ],
@@ -1972,16 +1980,13 @@ class _AuthWelcomeSheet extends StatelessWidget {
                           Text(
                             isRegister ? '账户创建完成' : '登录成功',
                             style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w900),
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '本地数据会继续保留，需要同步时从这里开始。',
+                            '本地数据会保留。',
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),

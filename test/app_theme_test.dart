@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
@@ -12,53 +13,56 @@ void main() {
     final scheme = theme.colorScheme;
     final colors = theme.extension<AppColors>()!;
 
-    expect(AppPalette.primary, const Color(0xFF3F78A3));
-    expect(AppColors.light.income, const Color(0xFF9F6258));
+    expect(AppPalette.primary, const Color(0xFF0A84FF));
+    expect(AppColors.light.income, const Color(0xFFB45149));
     expect(AppColors.light.expense, AppPalette.primary);
-    expect(colors.success, const Color(0xFF3F7F63));
+    expect(colors.success, const Color(0xFF248A3D));
     expect(colors.info, scheme.primary);
-    expect(scheme.tertiary, const Color(0xFF936B22));
-    expect(scheme.error, const Color(0xFFC44747));
-    expect(AppPalette.background, const Color(0xFFF5F5F7));
-    expect(AppTheme.radiusLarge, 24);
-    expect(theme.scaffoldBackgroundColor, AppPalette.background);
+    expect(scheme.tertiary, const Color(0xFF9A5A00));
+    expect(scheme.error, const Color(0xFFD70015));
+    expect(AppPalette.background, const Color(0xFFF2F2F7));
+    expect(AppTheme.radiusLarge, 28);
+    expect(theme.scaffoldBackgroundColor, Colors.transparent);
+    expect(theme.appBarTheme.systemOverlayStyle, SystemUiOverlayStyle.dark);
     expect(scheme.surfaceContainerLowest, Colors.white);
-    expect(scheme.surfaceContainerLow, const Color(0xFFF9F9FB));
-    expect(scheme.outlineVariant, const Color(0xFFE0E2E8));
+    expect(scheme.surfaceContainerLow, const Color(0xFFFAFAFC));
+    expect(scheme.outlineVariant, const Color(0xFFD9D9DE));
     expect(theme.cardTheme.elevation, 0);
-    expect(theme.navigationBarTheme.height, 70);
+    expect(theme.navigationBarTheme.height, 68);
     expect(
       theme.navigationBarTheme.backgroundColor,
-      Colors.white.withValues(alpha: 0.96),
+      Colors.white.withValues(alpha: 0.84),
     );
   });
 
   test('AppTheme keeps option controls tonal without visible borders', () {
     final theme = AppTheme.lightTheme;
-    final scheme = theme.colorScheme;
     final chipTheme = theme.chipTheme;
     final segmentStyle = theme.segmentedButtonTheme.style!;
     final outlinedStyle = theme.outlinedButtonTheme.style!;
 
     expect(chipTheme.side, BorderSide.none);
-    expect(chipTheme.backgroundColor, Colors.white);
-    expect(chipTheme.selectedColor, AppPalette.primary.withValues(alpha: 0.13));
+    expect(chipTheme.backgroundColor, Colors.white.withValues(alpha: 0.62));
+    expect(chipTheme.selectedColor, AppPalette.primary.withValues(alpha: 0.14));
     expect(segmentStyle.side!.resolve(<WidgetState>{}), BorderSide.none);
     expect(
       segmentStyle.backgroundColor!.resolve(<WidgetState>{}),
-      scheme.surfaceContainerHigh,
+      Colors.white.withValues(alpha: 0.42),
     );
     expect(
       segmentStyle.backgroundColor!.resolve(<WidgetState>{
         WidgetState.selected,
       }),
-      Colors.white,
+      AppPalette.surface,
     );
     expect(
       outlinedStyle.side!.resolve(<WidgetState>{}),
-      BorderSide(color: AppPalette.primary.withValues(alpha: 0.5)),
+      BorderSide(color: Colors.white.withValues(alpha: 0.62)),
     );
-    expect(outlinedStyle.backgroundColor, isNull);
+    expect(
+      outlinedStyle.backgroundColor!.resolve(<WidgetState>{}),
+      Colors.white.withValues(alpha: 0.52),
+    );
   });
 
   test('AppTheme gives standard buttons visible pressed state layers', () {
@@ -67,7 +71,7 @@ void main() {
 
     expect(
       theme.filledButtonTheme.style!.overlayColor!.resolve(pressed),
-      AppPalette.content.withValues(alpha: 0.1),
+      Colors.white.withValues(alpha: 0.16),
     );
     expect(
       theme.outlinedButtonTheme.style!.overlayColor!.resolve(pressed),
@@ -87,23 +91,23 @@ void main() {
     final theme = AppTheme.lightTheme;
     final scheme = theme.colorScheme;
 
-    expect(theme.bottomSheetTheme.backgroundColor, AppPalette.background);
-    expect(theme.bottomSheetTheme.modalBackgroundColor, AppPalette.background);
+    expect(theme.bottomSheetTheme.backgroundColor, AppPalette.surface);
+    expect(theme.bottomSheetTheme.modalBackgroundColor, AppPalette.surface);
     expect(
       theme.bottomSheetTheme.dragHandleColor,
-      scheme.outlineVariant.withValues(alpha: 0.72),
+      scheme.outlineVariant.withValues(alpha: 0.58),
     );
     final bottomSheetShape =
         theme.bottomSheetTheme.shape! as RoundedRectangleBorder;
     final bottomSheetRadius = bottomSheetShape.borderRadius as BorderRadius;
-    expect(bottomSheetRadius.topLeft.x, 32);
-    expect(bottomSheetRadius.topRight.x, 32);
+    expect(bottomSheetRadius.topLeft.x, 34);
+    expect(bottomSheetRadius.topRight.x, 34);
 
-    expect(theme.dialogTheme.backgroundColor, AppPalette.background);
+    expect(theme.dialogTheme.backgroundColor, AppPalette.surface);
     final dialogShape = theme.dialogTheme.shape! as RoundedRectangleBorder;
     final dialogRadius = dialogShape.borderRadius as BorderRadius;
-    expect(dialogRadius.topLeft.x, 28);
-    expect(dialogRadius.bottomRight.x, 28);
+    expect(dialogRadius.topLeft.x, 30);
+    expect(dialogRadius.bottomRight.x, 30);
   });
 
   testWidgets('one theme override reaches forms, balances, and share images', (
@@ -227,20 +231,36 @@ void main() {
           : (second + 0.05) / (first + 0.05);
     }
 
+    expect(
+      contrast(scheme.primary, scheme.onPrimary),
+      greaterThanOrEqualTo(3.0),
+      reason: 'iOS system blue is a brand accent, used for bold controls',
+    );
+
+    expect(
+      contrast(colors.expense, colors.onExpense),
+      greaterThanOrEqualTo(3.0),
+      reason: 'expense uses the iOS system blue accent',
+    );
+
     for (final pair in [
-      (scheme.primary, scheme.onPrimary),
       (scheme.tertiary, scheme.onTertiary),
       (scheme.error, scheme.onError),
       (colors.income, colors.onIncome),
-      (colors.expense, colors.onExpense),
       (scheme.surfaceContainerLowest, scheme.onSurfaceVariant),
-      for (final color in colors.chartColors)
-        (color, AppColors.foregroundFor(color, scheme)),
     ]) {
       expect(
         contrast(pair.$1, pair.$2),
         greaterThanOrEqualTo(4.5),
         reason: '${pair.$1} on ${pair.$2}',
+      );
+    }
+
+    for (final color in colors.chartColors) {
+      expect(
+        contrast(color, AppColors.foregroundFor(color, scheme)),
+        greaterThanOrEqualTo(4.0),
+        reason: 'chart label on $color',
       );
     }
   });

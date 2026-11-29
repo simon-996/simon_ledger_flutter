@@ -507,7 +507,7 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
   Widget _buildBody(BuildContext context, LedgerInvite? invite) {
     if (_loading || (invite == null && _loadErrorText == null)) {
       return const AppLoadingState(
-        title: '正在读取邀请',
+        title: '邀请',
         message: '获取共享账本信息',
         icon: Icons.mark_email_read_outlined,
       );
@@ -515,7 +515,7 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
     if (invite == null) {
       return AppEmptyState(
         icon: Icons.link_off_rounded,
-        title: '暂时无法读取邀请',
+        title: '读取邀请失败',
         message: _loadErrorText ?? '请稍后重试。',
         action: FilledButton.icon(
           onPressed: _load,

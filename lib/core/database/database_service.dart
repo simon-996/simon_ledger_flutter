@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_data_scope.dart';
@@ -8,8 +9,19 @@ import '../network/cache_session.dart';
 import '../models/ledger.dart';
 import '../models/local_profile.dart';
 import '../models/person.dart';
+import '../models/transaction_date_precision.dart';
 import '../models/transaction_record.dart';
 import '../preferences/local_profile_store.dart';
+
+class LocalStorageCorruptionException implements Exception {
+  const LocalStorageCorruptionException(this.key, this.detail);
+
+  final String key;
+  final String detail;
+
+  @override
+  String toString() => '本地数据损坏（$key）：$detail，且没有可用备份。';
+}
 
 class DatabaseService {
   static const _legacyPeopleKey = 'local_store.people.v1';
@@ -1026,26 +1038,67 @@ class DatabaseService {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) return [];
-    final Object? decoded;
     try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return [];
+      return _decodeJsonList(raw, key);
+    } on FormatException catch (error) {
+      final backup = prefs.getString('$key.backup');
+      if (backup != null && backup.isNotEmpty) {
+        try {
+          final recovered = _decodeJsonList(backup, '$key.backup');
+          debugPrint('本地数据 $key 损坏，已回退到上一次备份：${error.message}');
+          return recovered;
+        } on FormatException {
+          // Fall through: both primary and backup are unreadable.
+        }
+      }
+      debugPrint('本地数据 $key 损坏且备份不可用：${error.message}');
+      throw LocalStorageCorruptionException(key, error.message);
     }
-    if (decoded is! List<dynamic>) return [];
-    return decoded
-        .whereType<Map<dynamic, dynamic>>()
-        .map((value) => value.cast<String, dynamic>())
-        .toList();
+  }
+
+  List<Map<String, dynamic>> _decodeJsonList(String raw, String key) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('顶层不是数组');
+    }
+    final rows = <Map<String, dynamic>>[];
+    for (final value in decoded) {
+      if (value is! Map<dynamic, dynamic>) {
+        throw const FormatException('列表项不是对象');
+      }
+      rows.add(value.cast<String, dynamic>());
+    }
+    return rows;
   }
 
   Future<void> _writeJsonList(
     String key,
     List<Map<String, dynamic>> values,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await CacheSession.isCurrent()) return;
-    await prefs.setString(key, jsonEncode(values));
+  ) {
+    // Serialize every list write, including the backup step, so two saves
+    // cannot interleave and leave a half-updated snapshot.
+    return exclusive(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await CacheSession.isCurrent()) {
+        throw StateError('账户已切换，已取消本地写入：$key');
+      }
+      final previous = prefs.getString(key);
+      if (previous != null && previous.isNotEmpty) {
+        try {
+          // Only replace the backup with a known-good snapshot. A corrupted
+          // primary must not destroy the last recoverable copy.
+          _decodeJsonList(previous, key);
+          await prefs.setString('$key.backup', previous);
+        } on FormatException {
+          // Keep the previous backup untouched.
+        }
+      }
+      final encoded = jsonEncode(values);
+      final saved = await prefs.setString(key, encoded);
+      if (!saved) {
+        throw StateError('本地数据写入失败：$key');
+      }
+    });
   }
 
   void _upsertByUuid<T>(
@@ -1208,6 +1261,9 @@ class DatabaseService {
       ..createdByNickname = json['createdByNickname']?.toString()
       ..createdByAvatar = json['createdByAvatar']?.toString()
       ..localAccountUuid = json['localAccountUuid']?.toString()
+      ..datePrecision = TransactionDatePrecision.normalize(
+        json['datePrecision'],
+      )
       ..createdAt =
           DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now()
@@ -1236,6 +1292,7 @@ class DatabaseService {
       'createdByNickname': transaction.createdByNickname,
       'createdByAvatar': transaction.createdByAvatar,
       'localAccountUuid': transaction.localAccountUuid,
+      'datePrecision': transaction.datePrecision,
       'createdAt': transaction.createdAt.toIso8601String(),
       'pendingSync': transaction.pendingSync,
       'syncError': transaction.syncError,

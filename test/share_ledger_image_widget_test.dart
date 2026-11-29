@@ -44,16 +44,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 400,
-              child: ShareLedgerImageWidget(
-                ledger: ledger,
-                transactions: transactions,
-                summaryTransactions: transactions,
-                peoplePool: people,
-                pageIndex: 2,
-                totalPages: 3,
+          body: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 400,
+                child: ShareLedgerImageWidget(
+                  ledger: ledger,
+                  transactions: transactions,
+                  summaryTransactions: transactions,
+                  peoplePool: people,
+                  pageIndex: 2,
+                  totalPages: 3,
+                ),
               ),
             ),
           ),

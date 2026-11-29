@@ -1,6 +1,7 @@
+import 'transaction_date_precision.dart';
+
 class TransactionRecord {
   int id = 0;
-
   late String uuid;
 
   late String ledgerUuid;
@@ -35,6 +36,9 @@ class TransactionRecord {
   String? localAccountUuid;
 
   late DateTime createdAt;
+
+  /// [TransactionDatePrecision.time] or [TransactionDatePrecision.day].
+  String datePrecision = TransactionDatePrecision.time;
 
   bool pendingSync = false;
 

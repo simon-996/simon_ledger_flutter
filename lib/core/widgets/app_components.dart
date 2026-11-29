@@ -9,14 +9,22 @@ import '../network/friendly_error.dart';
 import '../theme/app_theme.dart';
 
 class AppMotion {
-  static const Duration micro = Duration(milliseconds: 110);
+  static const Duration micro = Duration(milliseconds: 100);
   static const Duration fast = Duration(milliseconds: 180);
-  static const Duration normal = Duration(milliseconds: 280);
-  static const Duration slow = Duration(milliseconds: 460);
+  static const Duration normal = Duration(milliseconds: 260);
+  static const Duration slow = Duration(milliseconds: 420);
 
-  static const Curve standard = Curves.easeOutCubic;
-  static const Curve emphasized = Curves.easeOutQuart;
-  static const Curve spring = Curves.easeOutBack;
+  /// Apple-like ease-out, calm rather than bouncy.
+  static const Curve standard = Cubic(0.32, 0.72, 0, 1);
+
+  /// For entrances and state changes that should settle quickly.
+  static const Curve emphasized = Cubic(0.22, 1, 0.36, 1);
+
+  /// A small, controlled overshoot for the liquid tab selection.
+  static const Curve spring = Cubic(0.34, 1.32, 0.64, 1);
+
+  /// The softer blob feel used by the floating navigation.
+  static const Curve liquid = Cubic(0.18, 1, 0.28, 1);
 }
 
 class AppPressable extends StatefulWidget {
@@ -519,7 +527,7 @@ class AppAnimatedIndexedStack extends StatefulWidget {
     super.key,
     required this.index,
     required this.children,
-    this.duration = AppMotion.normal,
+    this.duration = AppMotion.slow,
   });
 
   final int index;
@@ -555,6 +563,9 @@ class _AppAnimatedIndexedStackState extends State<AppAnimatedIndexedStack> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // A Stack containing only positioned children sizes itself to zero
+        // when its parent gives loose height constraints (e.g. Scaffold body).
+        const SizedBox.expand(),
         for (var i = 0; i < widget.children.length; i++)
           Positioned.fill(
             child: IgnorePointer(
@@ -568,11 +579,11 @@ class _AppAnimatedIndexedStackState extends State<AppAnimatedIndexedStack> {
                   child: AnimatedSlide(
                     offset: i == widget.index
                         ? Offset.zero
-                        : Offset(i < widget.index ? -0.018 : 0.018, 0),
+                        : Offset(i < widget.index ? -0.035 : 0.035, 0),
                     duration: motionDuration,
-                    curve: AppMotion.emphasized,
+                    curve: AppMotion.liquid,
                     child: AnimatedScale(
-                      scale: i == widget.index ? 1 : 0.992,
+                      scale: i == widget.index ? 1 : 0.986,
                       duration: motionDuration,
                       curve: AppMotion.emphasized,
                       child: TickerMode(
@@ -852,19 +863,36 @@ class AppSectionCard extends StatelessWidget {
         margin: margin,
         padding: padding,
         decoration: BoxDecoration(
-          color: color ?? colorScheme.surfaceContainerLowest,
+          color: color,
+          gradient: color == null
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.84),
+                    Colors.white.withValues(alpha: 0.66),
+                  ],
+                )
+              : null,
           borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
           border: Border.all(
             color:
                 borderColor ??
-                colorScheme.outlineVariant.withValues(alpha: 0.58),
+                Colors.white.withValues(alpha: 0.64),
+            width: 0.8,
           ),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.035),
-              blurRadius: 16,
-              spreadRadius: -6,
-              offset: const Offset(0, 4),
+              color: colorScheme.shadow.withValues(alpha: 0.08),
+              blurRadius: 28,
+              spreadRadius: -10,
+              offset: const Offset(0, 12),
+            ),
+            BoxShadow(
+              color: colorScheme.primary.withValues(alpha: 0.04),
+              blurRadius: 32,
+              spreadRadius: -18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -894,6 +922,39 @@ class AppSectionHeader extends StatelessWidget {
   }
 }
 
+/// A quiet iOS-style large title that anchors each main tab.
+class AppPageTitle extends StatelessWidget {
+  const AppPageTitle({super.key, required this.title, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.pagePadding,
+        4,
+        AppTheme.pagePadding,
+        2,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ),
+          // ignore: use_null_aware_elements, build_runner's analyzer cannot parse ?element yet.
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
 class AppMetricTile extends StatelessWidget {
   const AppMetricTile({
     super.key,
@@ -914,8 +975,6 @@ class AppMetricTile extends StatelessWidget {
 
     return AppSectionCard(
       padding: const EdgeInsets.all(14),
-      color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.82),
-      borderColor: colorScheme.outlineVariant.withValues(alpha: 0.68),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -980,12 +1039,14 @@ class AppPersonBalanceCard extends StatelessWidget {
 
     return _AnimatedTapSurface(
       color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.76)
-          : colorScheme.surfaceContainerLowest,
+          ? colorScheme.primary.withValues(alpha: 0.12)
+          : Colors.white.withValues(alpha: 0.62),
       borderRadius: 18,
       borderSide: BorderSide(
-        width: isSelected ? 1.5 : 1,
-        color: isSelected ? colorScheme.primary : colorScheme.outlineVariant,
+        width: isSelected ? 1.2 : 0.8,
+        color: isSelected
+            ? colorScheme.primary.withValues(alpha: 0.55)
+            : Colors.white.withValues(alpha: 0.7),
       ),
       onTap: onTap,
       child: SizedBox(

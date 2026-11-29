@@ -5,6 +5,7 @@ import '../../../../core/models/money.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/models/person_lookup.dart';
 import '../../../../core/models/person_transaction_stats.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/models/transaction_record.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -62,18 +63,7 @@ class ShareLedgerImageWidget extends StatelessWidget {
       peopleInImage: peopleInImage,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (!constraints.hasBoundedHeight) {
-          return content;
-        }
-
-        return SingleChildScrollView(
-          clipBehavior: Clip.hardEdge,
-          child: content,
-        );
-      },
-    );
+    return content;
   }
 }
 
@@ -258,8 +248,12 @@ class _ShareLedgerImageContent extends StatelessWidget {
                     )
                   : Column(
                       children: transactions.map((t) {
+                        final displayDate = TransactionDatePrecision.apply(
+                          t.createdAt.toLocal(),
+                          t.datePrecision,
+                        );
                         final dateStr =
-                            '${t.createdAt.year}-${t.createdAt.month.toString().padLeft(2, '0')}-${t.createdAt.day.toString().padLeft(2, '0')} ${t.createdAt.hour.toString().padLeft(2, '0')}:${t.createdAt.minute.toString().padLeft(2, '0')}';
+                            '${displayDate.year}-${displayDate.month.toString().padLeft(2, '0')}-${displayDate.day.toString().padLeft(2, '0')}${TransactionDatePrecision.isDay(t.datePrecision) ? '' : ' ${displayDate.hour.toString().padLeft(2, '0')}:${displayDate.minute.toString().padLeft(2, '0')}'}';
                         final peopleAvatars = avatarsForPeople(
                           personMap,
                           t.personUuids,

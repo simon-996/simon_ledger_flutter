@@ -341,7 +341,8 @@ void main() {
     );
     await tester.enterText(personNameField, '新成员');
     await tester.pump();
-    await tester.tap(find.text('保存'));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '保存'));
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
 
     expect(find.text('新成员'), findsOneWidget);

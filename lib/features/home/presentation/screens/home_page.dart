@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/models/ledger.dart';
@@ -8,6 +10,7 @@ import '../../../../core/preferences/last_selected_ledger_preference.dart';
 import '../../../../core/preferences/onboarding_preference.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_floating_tab_bar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/account_tab.dart';
 import '../../../conflicts/presentation/screens/conflict_center_page.dart';
@@ -35,21 +38,134 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   late int _currentIndex;
+  late final PageController _pageController;
+  late final ValueNotifier<double> _pageProgress;
   int _bookkeepingRevision = 0;
+  int _pageMotionToken = 0;
+  bool _pageMotionLocked = false;
   bool _checkingOnboarding = false;
   bool _onboardingShown = false;
+  bool _navigationVisible = true;
+
+  static const _destinations = [
+    AppTabDestination(icon: CupertinoIcons.square_list, label: '记账'),
+    AppTabDestination(icon: CupertinoIcons.book, label: '账本'),
+    AppTabDestination(icon: CupertinoIcons.chart_bar, label: '统计'),
+    AppTabDestination(icon: CupertinoIcons.person_crop_circle, label: '我的'),
+  ];
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: _currentIndex);
+    _pageProgress = ValueNotifier<double>(_currentIndex.toDouble());
+    _pageController.addListener(_syncPageProgress);
+  }
+
+  @override
+  void dispose() {
+    _pageController
+      ..removeListener(_syncPageProgress)
+      ..dispose();
+    _pageProgress.dispose();
+    super.dispose();
+  }
+
+  void _syncPageProgress() {
+    if (!_pageController.hasClients) return;
+    final page = _pageController.page;
+    if (page == null) return;
+    final next = page.clamp(0.0, _destinations.length - 1).toDouble();
+    if ((_pageProgress.value - next).abs() < 0.001) return;
+    _pageProgress.value = next;
+  }
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 2 && notification.metrics.pixels > 60) {
+        _setNavigationVisible(false);
+      } else if (delta < -2 || notification.metrics.pixels <= 0) {
+        _setNavigationVisible(true);
+      }
+    } else if (notification is ScrollEndNotification &&
+        notification.metrics.pixels <= 0) {
+      _setNavigationVisible(true);
+    }
+    return false;
+  }
+
+  void _setNavigationVisible(bool visible) {
+    if (!mounted || _navigationVisible == visible) return;
+    setState(() => _navigationVisible = visible);
+  }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    if (index != 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    setState(() {
+      _currentIndex = index;
+      _navigationVisible = true;
+    });
+    _moveToPage(index);
+  }
+
+  void _handlePageChanged(int index) {
+    if (_pageMotionLocked || index == _currentIndex) return;
+    HapticFeedback.selectionClick();
+    if (index != 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    setState(() {
+      _currentIndex = index;
+      _navigationVisible = true;
+    });
+  }
+
+  void _moveToPage(int index, {bool animate = true}) {
+    if (!_pageController.hasClients) return;
+
+    final wide =
+        MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!animate || wide || reduceMotion) {
+      _pageMotionToken++;
+      _pageMotionLocked = false;
+      _pageProgress.value = index.toDouble();
+      _pageController.jumpToPage(index);
+      return;
+    }
+
+    final token = ++_pageMotionToken;
+    _pageMotionLocked = true;
+    _pageController
+        .animateToPage(
+          index,
+          duration: AppMotion.slow,
+          curve: AppMotion.emphasized,
+        )
+        .whenComplete(() {
+          if (!mounted || token != _pageMotionToken) return;
+          _pageMotionLocked = false;
+        });
+  }
+
+  void _unlockPageMotion() {
+    _pageMotionToken++;
+    _pageMotionLocked = false;
   }
 
   @override
   Widget build(BuildContext context) {
     // 监听 Provider
     final ledgersAsyncValue = ref.watch(ledgerProvider);
-    final isAccountTab = _currentIndex == 3;
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final hideNavigationForKeyboard = keyboardVisible && _currentIndex != 0;
     final conflictCount = ref.watch(conflictCountProvider);
@@ -61,59 +177,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppTheme.navigationBreakpoint;
-        final pageContent = isAccountTab
-            ? const AccountTab()
-            : ledgersAsyncValue.when(
-                loading: () => const AppLoadingState(
-                  title: '正在加载账本',
-                  message: '同步账本、人员和本地缓存状态',
-                  icon: Icons.book_outlined,
-                ),
-                error: (err, stack) => AppEmptyState(
-                  icon: Icons.error_outline_rounded,
-                  title: '加载账本失败',
-                  message: FriendlyError.message(
-                    err,
-                    fallback: '暂时无法加载账本，请检查网络后重试。',
-                  ),
-                ),
-                data: (ledgers) {
-                  _maybeShowOnboarding(ledgers);
-                  return AppAnimatedIndexedStack(
-                    index: _currentIndex,
-                    children: [
-                      BookkeepingTab(
-                        key: ValueKey(_bookkeepingRevision),
-                        ledgers: ledgers,
-                        isActive: _currentIndex == 0,
-                        onCreateLedger: () =>
-                            _openCreateLedger(returnToBookkeeping: true),
-                        onOpenLedger: _openLedger,
-                        bottomNavigationReserve: wide ? 0 : 70,
-                      ),
-                      Consumer(
-                        builder: (context, ledgerRef, child) => LedgerListTab(
-                          ledgers: ledgers,
-                          ledgerStats: ledgerRef
-                              .watch(ledgerStatsProvider)
-                              .maybeWhen(
-                                data: (stats) => stats,
-                                orElse: () => const {},
-                              ),
-                          onTap: _openLedger,
-                          onEdit: _editLedger,
-                          onShare: _shareLedger,
-                          onDelete: _deleteLedger,
-                          onCreate: _openCreateLedger,
-                          onSync: _syncLedger,
-                          autoSyncEnabled: _currentIndex == 1,
-                        ),
-                      ),
-                      StatisticsTab(ledgers: ledgers),
-                    ],
-                  );
-                },
-              );
 
         return Scaffold(
           resizeToAvoidBottomInset: false,
@@ -121,65 +184,69 @@ class _HomePageState extends ConsumerState<HomePage> {
             top: true,
             child: Row(
               children: [
-                if (wide) ...[
-                  NavigationRail(
+                if (wide)
+                  AppGlassSidebar(
                     key: const ValueKey('home-navigation-rail'),
                     selectedIndex: _currentIndex,
-                    labelType: NavigationRailLabelType.all,
-                    groupAlignment: -1,
-                    onDestinationSelected: (index) =>
-                        setState(() => _currentIndex = index),
-                    destinations: const [
-                      NavigationRailDestination(
-                        icon: Icon(Icons.edit_note_outlined),
-                        selectedIcon: Icon(Icons.edit_note),
-                        label: Text('记账'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.book_outlined),
-                        selectedIcon: Icon(Icons.book),
-                        label: Text('账本'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.bar_chart_outlined),
-                        selectedIcon: Icon(Icons.bar_chart),
-                        label: Text('统计'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.account_circle_outlined),
-                        selectedIcon: Icon(Icons.account_circle),
-                        label: Text('我的'),
-                      ),
-                    ],
+                    destinations: _destinations,
+                    onSelected: _selectTab,
                   ),
-                  const VerticalDivider(width: 1),
-                ],
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: _currentIndex == 0 || _currentIndex == 3
-                            ? 680
-                            : AppTheme.contentMaxWidth,
-                      ),
-                      child: Column(
-                        children: [
-                          if (conflictCount > 0)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppTheme.pagePadding,
-                                10,
-                                AppTheme.pagePadding,
-                                2,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _handleScrollNotification,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppTheme.contentMaxWidth,
+                        ),
+                        child: Column(
+                          children: [
+                            if (conflictCount > 0)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppTheme.pagePadding,
+                                  10,
+                                  AppTheme.pagePadding,
+                                  2,
+                                ),
+                                child: ConflictNoticeBanner(
+                                  count: conflictCount,
+                                  onTap: _openConflictCenter,
+                                ),
                               ),
-                              child: ConflictNoticeBanner(
-                                count: conflictCount,
-                                onTap: _openConflictCenter,
+                            Expanded(
+                              child: Listener(
+                                onPointerDown: (_) => _unlockPageMotion(),
+                                child: PageView.builder(
+                                  key: const ValueKey('home-tab-pager'),
+                                  controller: _pageController,
+                                  physics: wide
+                                      ? const NeverScrollableScrollPhysics()
+                                      : const PageScrollPhysics(
+                                          parent: BouncingScrollPhysics(),
+                                        ),
+                                  onPageChanged: _handlePageChanged,
+                                  itemCount: _destinations.length,
+                                  itemBuilder: (context, index) {
+                                    return _TabPageMotion(
+                                      controller: _pageController,
+                                      index: index,
+                                      child: _KeepAliveTabPage(
+                                        key: ValueKey('home-tab-page-$index'),
+                                        child: _buildTabPage(
+                                          index,
+                                          ledgersAsyncValue,
+                                          wide: wide,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          Expanded(child: pageContent),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -202,50 +269,104 @@ class _HomePageState extends ConsumerState<HomePage> {
                     key: const ValueKey('ledger-fab'),
                     onPressed: _openCreateLedger,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('添加账本'),
+                    label: const Text('新建账本'),
                   )
                 : const SizedBox.shrink(key: ValueKey('empty-fab')),
           ),
-          bottomNavigationBar: AnimatedSwitcher(
-            duration: AppMotion.fast,
-            switchInCurve: AppMotion.standard,
-            switchOutCurve: AppMotion.standard,
-            child: hideNavigationForKeyboard || wide
-                ? const SizedBox.shrink(key: ValueKey('keyboard-hidden-nav'))
-                : NavigationBar(
-                    key: const ValueKey('home-navigation-bar'),
-                    selectedIndex: _currentIndex,
-                    onDestinationSelected: (index) {
-                      setState(() {
-                        _currentIndex = index;
-                      });
-                    },
-                    destinations: const [
-                      NavigationDestination(
-                        icon: Icon(Icons.edit_note_outlined),
-                        selectedIcon: Icon(Icons.edit_note),
-                        label: '记账',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.book_outlined),
-                        selectedIcon: Icon(Icons.book),
-                        label: '账本',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.bar_chart_outlined),
-                        selectedIcon: Icon(Icons.bar_chart),
-                        label: '统计',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(Icons.account_circle_outlined),
-                        selectedIcon: Icon(Icons.account_circle),
-                        label: '我的',
-                      ),
-                    ],
-                  ),
-          ),
+          bottomNavigationBar: hideNavigationForKeyboard || wide
+              ? const SizedBox.shrink()
+              : AppFloatingTabBar(
+                  key: const ValueKey('home-navigation-bar'),
+                  selectedIndex: _currentIndex,
+                  selectionProgress: _pageProgress,
+                  destinations: _destinations,
+                  onSelected: _selectTab,
+                  visible: _navigationVisible,
+                ),
         );
       },
+    );
+  }
+
+  Widget _buildTabPage(
+    int index,
+    AsyncValue<List<Ledger>> ledgersAsyncValue, {
+    required bool wide,
+  }) {
+    if (index == 3) {
+      return _frameTabPage(index, const AccountTab());
+    }
+
+    return ledgersAsyncValue.when(
+      loading: () => _frameTabPage(
+        index,
+        AppLoadingState(
+          title: const ['记账', '账本', '统计'][index],
+          icon: const [
+            Icons.edit_note_rounded,
+            Icons.book_outlined,
+            Icons.bar_chart_rounded,
+          ][index],
+        ),
+      ),
+      error: (err, stack) => _frameTabPage(
+        index,
+        AppEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: '加载账本失败',
+          message: FriendlyError.message(err, fallback: '暂时无法加载账本，请检查网络后重试。'),
+        ),
+      ),
+      data: (ledgers) {
+        if (index == 0) {
+          _maybeShowOnboarding(ledgers);
+        }
+
+        final page = switch (index) {
+          0 => BookkeepingTab(
+            key: ValueKey(_bookkeepingRevision),
+            ledgers: ledgers,
+            isActive: _currentIndex == 0,
+            onCreateLedger: () => _openCreateLedger(returnToBookkeeping: true),
+            onOpenLedger: _openLedger,
+            bottomNavigationReserve: wide
+                ? 0
+                : AppFloatingTabBar.occupiedHeight(context),
+          ),
+          1 => Consumer(
+            builder: (context, ledgerRef, child) => LedgerListTab(
+              ledgers: ledgers,
+              ledgerStats: ledgerRef
+                  .watch(ledgerStatsProvider)
+                  .maybeWhen(data: (stats) => stats, orElse: () => const {}),
+              onTap: _openLedger,
+              onEdit: _editLedger,
+              onShare: _shareLedger,
+              onDelete: _deleteLedger,
+              onCreate: _openCreateLedger,
+              onSync: _syncLedger,
+              autoSyncEnabled: _currentIndex == 1,
+              enableSwipeActions: wide,
+            ),
+          ),
+          _ => StatisticsTab(ledgers: ledgers),
+        };
+
+        return _frameTabPage(index, page);
+      },
+    );
+  }
+
+  Widget _frameTabPage(int index, Widget child) {
+    final maxWidth = index == 0 || index == 3
+        ? 680.0
+        : AppTheme.contentMaxWidth;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
     );
   }
 
@@ -271,10 +392,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
         switch (action) {
           case OnboardingAction.createLedger:
-            setState(() => _currentIndex = 1);
+            _selectTab(1);
             _openCreateLedger(returnToBookkeeping: true);
           case OnboardingAction.account:
-            setState(() => _currentIndex = 3);
+            _selectTab(3);
           case OnboardingAction.done:
           case null:
             break;
@@ -328,8 +449,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         if (mounted) {
           setState(() {
             _currentIndex = 0;
+            _navigationVisible = true;
             _bookkeepingRevision += 1;
           });
+          _moveToPage(0);
         }
       }
     } catch (e) {
@@ -604,6 +727,69 @@ class _HomePageState extends ConsumerState<HomePage> {
     AppNotice.error(
       context,
       FriendlyError.message(error, fallback: '操作失败，请稍后重试。'),
+    );
+  }
+}
+
+class _KeepAliveTabPage extends StatefulWidget {
+  const _KeepAliveTabPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTabPage> createState() => _KeepAliveTabPageState();
+}
+
+class _KeepAliveTabPageState extends State<_KeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Adds the quiet depth cue iOS paging uses: the incoming page settles a
+/// little later and a little smaller, while the outgoing page drifts away.
+/// It is deliberately subtle so a fast tab swipe still reads as one surface.
+class _TabPageMotion extends StatelessWidget {
+  const _TabPageMotion({
+    required this.controller,
+    required this.index,
+    required this.child,
+  });
+
+  final PageController controller;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+
+    return AnimatedBuilder(
+      animation: controller,
+      child: child,
+      builder: (context, child) {
+        final current = controller.hasClients
+            ? controller.page ?? controller.initialPage.toDouble()
+            : controller.initialPage.toDouble();
+        final delta = (current - index).clamp(-1.0, 1.0);
+        final distance = delta.abs();
+        final opacity = 1 - distance * 0.06;
+        final scale = 1 - distance * 0.012;
+
+        return Transform.translate(
+          offset: Offset(delta * 20, 0),
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
     );
   }
 }

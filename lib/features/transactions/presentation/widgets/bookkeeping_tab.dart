@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/ledger.dart';
@@ -6,6 +7,7 @@ import '../../../../core/models/ai_draft.dart';
 import '../../../../core/models/money.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/models/person_lookup.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/models/transaction_record.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/network/friendly_error.dart';
@@ -22,8 +24,14 @@ import '../providers/transaction_provider.dart';
 import 'transaction_form_components.dart';
 import 'ai_bookkeeping_flow.dart';
 
-String _recentTransactionDateTime(DateTime dateTime) {
+String _recentTransactionDateTime(
+  DateTime dateTime,
+  String datePrecision,
+) {
   final local = dateTime.toLocal();
+  if (TransactionDatePrecision.isDay(datePrecision)) {
+    return '${local.month}月${local.day}日';
+  }
   final hour = local.hour.toString().padLeft(2, '0');
   final minute = local.minute.toString().padLeft(2, '0');
   return '${local.month}月${local.day}日 $hour:$minute';
@@ -59,8 +67,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   int _transactionType = 0;
   bool _savingTransaction = false;
   DateTime? _date;
+  String _datePrecision = TransactionDatePrecision.time;
   bool _validationActive = false;
   final _amountAnchor = GlobalKey();
+  final _noteAnchor = GlobalKey();
   final _categoryAnchor = GlobalKey();
   final _peopleAnchor = GlobalKey();
 
@@ -75,6 +85,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       _validationActive &&
           (_selectedCategory == null || _selectedCategory!.trim().isEmpty)
       ? '请选择分类'
+      : null;
+  String? get _noteError =>
+      _validationActive && _noteController.text.trim().length > 512
+      ? '备注最多 512 个字符'
       : null;
   bool _highlightLedgerSelector = false;
   bool _amountFocusRequestedForEntry = false;
@@ -122,6 +136,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
         _selectedCurrency = null;
         _payerPersonUuid = null;
         _selectedPersonIds.clear();
+        _clearEntry();
       });
       return;
     }
@@ -217,6 +232,49 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     if (persist) {
       _persistDraft();
     }
+  }
+
+  bool get _hasUnsavedEntry =>
+      _amountController.text.trim().isNotEmpty ||
+      _noteController.text.trim().isNotEmpty ||
+      _date != null;
+
+  void _clearEntry() {
+    _amountController.clear();
+    _noteController.clear();
+    _date = null;
+    _datePrecision = TransactionDatePrecision.time;
+    _validationActive = false;
+  }
+
+  Future<void> _switchSelectedLedger(String ledgerUuid) async {
+    if (ledgerUuid == _selectedLedgerUuid) return;
+    if (_hasUnsavedEntry) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('切换账本？'),
+          content: const Text('当前输入的金额、备注和日期会被清空，避免带到另一个账本。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('切换'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    setState(() {
+      _highlightLedgerSelector = false;
+      _clearEntry();
+      _updateSelectedLedger(ledgerUuid);
+    });
+    _focusAmountOnEntry();
   }
 
   List<String> get _currentCategories {
@@ -388,6 +446,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       revealTransactionField(_categoryAnchor);
       return;
     }
+    if (_noteError != null) {
+      revealTransactionField(_noteAnchor);
+      return;
+    }
 
     final category = _selectedCategory ?? '默认';
     final currency = _selectedCurrency ?? 'CNY';
@@ -412,16 +474,21 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       ..category = category
       ..personUuids = _selectedPersonIds.toList()
       ..note = _noteController.text.trim()
-      ..createdAt = _date ?? DateTime.now();
+      ..datePrecision = _datePrecision
+      ..createdAt = TransactionDatePrecision.apply(
+        _date ?? DateTime.now(),
+        _datePrecision,
+      );
     setState(() => _savingTransaction = true);
     FocusScope.of(context).unfocus();
     try {
       final profile = await ref.read(localProfileProvider.future);
+      final accountUuid = ref.read(authAccountUuidProvider).value;
       if (!mounted || ref.read(activeLocalDataScopeProvider) != savedScope) {
         return;
       }
       savedRecord
-        ..createdByUserUuid = currentUser?.uuid
+        ..createdByUserUuid = currentUser?.uuid ?? accountUuid
         ..createdByNickname =
             currentUser?.nickname ?? profile.normalizedNickname
         ..createdByAvatar = currentUser?.avatar ?? profile.personAvatar;
@@ -458,6 +525,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     _noteController.clear();
     setState(() {
       _date = null;
+      _datePrecision = TransactionDatePrecision.time;
       _validationActive = false;
     });
     FocusScope.of(context).unfocus();
@@ -564,6 +632,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     }
     final profile = await ref.read(localProfileProvider.future);
     final user = ref.read(currentUserProvider).value;
+    final accountUuid = ref.read(authAccountUuidProvider).value;
     final record = TransactionRecord()
       ..uuid = item.uuid
       ..clientOperationId = item.operationId
@@ -575,10 +644,14 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       ..category = draft.categorySuggestion!.trim()
       ..personUuids = draft.personUuids
       ..note = draft.note ?? ''
-      ..createdByUserUuid = user?.uuid
+      ..datePrecision = TransactionDatePrecision.normalize(draft.datePrecision)
+      ..createdByUserUuid = user?.uuid ?? accountUuid
       ..createdByNickname = user?.nickname ?? profile.normalizedNickname
       ..createdByAvatar = user?.avatar ?? profile.personAvatar
-      ..createdAt = draft.happenedAt ?? DateTime.now();
+      ..createdAt = TransactionDatePrecision.apply(
+        draft.happenedAt ?? DateTime.now(),
+        draft.datePrecision,
+      );
     try {
       await ref
           .read(transactionProvider(ledger.uuid).notifier)
@@ -611,7 +684,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     if (recordableLedgers.isEmpty) {
       return AppEmptyState(
         icon: Icons.edit_note_rounded,
-        title: widget.ledgers.isEmpty ? '还没有可记账的账本' : '当前没有可记账的账本',
+        title: widget.ledgers.isEmpty ? '先创建一本账本' : '当前没有可记账的账本',
         message: widget.ledgers.isEmpty
             ? '创建账本后，即可记录第一笔收支。'
             : '你对现有共享账本只有查看权限，可以联系管理员调整权限，或创建自己的账本。',
@@ -702,10 +775,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                             currencyCode: _selectedCurrency,
                             highlight: _highlightLedgerSelector,
                             onLedgerChanged: (ledgerUuid) {
-                              setState(() {
-                                _highlightLedgerSelector = false;
-                                _updateSelectedLedger(ledgerUuid);
-                              });
+                              _switchSelectedLedger(ledgerUuid);
                             },
                           ),
                         ),
@@ -830,7 +900,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   return Column(
                                     key: _peopleAnchor,
                                     children: [
-                                      const Text('请先为账本添加人员'),
+                                      const Text('先添加人员'),
                                       TransactionFieldError(
                                         message: _peopleError,
                                       ),
@@ -847,7 +917,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   return Column(
                                     key: _peopleAnchor,
                                     children: [
-                                      const Text('请先为账本添加有效人员'),
+                                      const Text('人员信息无效'),
                                       TransactionFieldError(
                                         message: _peopleError,
                                       ),
@@ -1027,16 +1097,30 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                         if (selectedLedger != null) const SizedBox(height: 14),
                         TransactionDateControl(
                           date: _date,
+                          hasTime: !TransactionDatePrecision.isDay(
+                            _datePrecision,
+                          ),
+                          onTimePrecisionChanged: (hasTime) {
+                            setState(() {
+                              _datePrecision = hasTime
+                                  ? TransactionDatePrecision.time
+                                  : TransactionDatePrecision.day;
+                            });
+                          },
                           onChanged: (date) => setState(() => _date = date),
                         ),
                         AppAnimatedEntry(
+                          key: _noteAnchor,
                           delay: const Duration(milliseconds: 220),
                           child: TextField(
                             enabled: !_savingTransaction,
                             controller: _noteController,
-                            decoration: const InputDecoration(
+                            maxLength: 512,
+                            maxLengthEnforcement: MaxLengthEnforcement.none,
+                            decoration: InputDecoration(
                               labelText: '备注（选填）',
-                              prefixIcon: Icon(Icons.notes_outlined),
+                              errorText: _noteError,
+                              prefixIcon: const Icon(Icons.notes_outlined),
                             ),
                             maxLines: 2,
                             minLines: 1,
@@ -1061,7 +1145,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                               contentPadding: EdgeInsets.zero,
                               title: Text(record.category),
                               subtitle: Text(
-                                '${_recentTransactionDateTime(record.createdAt)}${record.note.isEmpty ? '' : ' · ${record.note}'}',
+                                '${_recentTransactionDateTime(record.createdAt, record.datePrecision)}${record.note.isEmpty ? '' : ' · ${record.note}'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1083,55 +1167,37 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                 duration: AppMotion.fast,
                 curve: AppMotion.standard,
                 padding: EdgeInsets.only(bottom: keyboardLift),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface.withValues(alpha: 0.96),
-                    border: Border(
-                      top: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    minimum: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 12,
-                      bottom: 12,
-                    ),
-                    child: AppAnimatedSwitcher(
-                      child: selectedLedger == null
-                          ? TransactionSaveButton(
-                              key: const ValueKey('save-needs-ledger'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                  child: AppAnimatedSwitcher(
+                    child: selectedLedger == null
+                        ? TransactionSaveButton(
+                            key: const ValueKey('save-needs-ledger'),
+                            onPressed: _savingTransaction
+                                ? null
+                                : _requestLedgerSelectionAttention,
+                            loading: _savingTransaction,
+                            readyLabel: '保存记账',
+                            loadingLabel: '保存中',
+                          )
+                        : peopleAsyncValue.maybeWhen(
+                            data: (peoplePool) => TransactionSaveButton(
+                              key: const ValueKey('save-enabled'),
                               onPressed: _savingTransaction
                                   ? null
-                                  : _requestLedgerSelectionAttention,
+                                  : () => _saveTransaction(peoplePool),
                               loading: _savingTransaction,
                               readyLabel: '保存记账',
                               loadingLabel: '保存中',
-                            )
-                          : peopleAsyncValue.maybeWhen(
-                              data: (peoplePool) => TransactionSaveButton(
-                                key: const ValueKey('save-enabled'),
-                                onPressed: _savingTransaction
-                                    ? null
-                                    : () => _saveTransaction(peoplePool),
-                                loading: _savingTransaction,
-                                readyLabel: '保存记账',
-                                loadingLabel: '保存中',
-                              ),
-                              orElse: () => const TransactionSaveButton(
-                                key: ValueKey('save-loading'),
-                                onPressed: null,
-                                loading: true,
-                                readyLabel: '保存记账',
-                                loadingLabel: '准备中',
-                              ),
                             ),
-                    ),
+                            orElse: () => const TransactionSaveButton(
+                              key: ValueKey('save-loading'),
+                              onPressed: null,
+                              loading: true,
+                              readyLabel: '保存记账',
+                              loadingLabel: '准备中',
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -1555,7 +1621,7 @@ class _LedgerPickerSheetState extends State<_LedgerPickerSheet> {
                 child: visibleLedgers.isEmpty
                     ? const AppEmptyState(
                         icon: Icons.search_off_rounded,
-                        title: '没有找到匹配账本',
+                        title: '没有匹配的账本',
                         message: '换个账本名称试试。',
                       )
                     : ListView.separated(

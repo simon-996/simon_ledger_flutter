@@ -11,6 +11,7 @@ import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/network/token_store.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_glass.dart';
 import 'package:simon_ledger_flutter/features/ledgers/presentation/widgets/ledger_list_tab.dart';
 
 void main() {
@@ -60,7 +61,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final syncButtonFinder = find.byTooltip('同步待处理数据');
+    final syncButtonFinder = find.byTooltip('同步');
     expect(
       tester.getTopLeft(syncButtonFinder).dx,
       lessThan(tester.getTopLeft(find.byTooltip('账本操作')).dx),
@@ -69,12 +70,11 @@ void main() {
     await tester.tap(syncButtonFinder);
     await tester.pump();
 
-    expect(find.text('正在同步账本'), findsOneWidget);
-    expect(find.text('同步中'), findsNothing);
-    expect(find.byTooltip('正在同步'), findsOneWidget);
+    expect(find.text('同步中'), findsOneWidget);
+    expect(find.byTooltip('同步中'), findsOneWidget);
     final syncingButton = tester.widget<IconButton>(
       find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.tooltip == '正在同步',
+        (widget) => widget is IconButton && widget.tooltip == '同步中',
       ),
     );
     expect(syncingButton.onPressed, isNull);
@@ -84,8 +84,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('正在同步账本'), findsNothing);
-    expect(find.byTooltip('同步待处理数据'), findsOneWidget);
+    expect(find.text('同步中'), findsNothing);
+    expect(find.byTooltip('同步'), findsOneWidget);
   });
 
   testWidgets('logged-in guest ledger offers explicit account sync', (
@@ -331,7 +331,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('正在生成邀请'), findsOneWidget);
+    expect(find.text('生成邀请'), findsOneWidget);
     expect(shareCalls, 1);
     final actions = tester.widget<PopupMenuButton>(
       find.byWidgetPredicate((w) => w is PopupMenuButton).first,
@@ -342,7 +342,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('正在生成邀请'), findsNothing);
+    expect(find.text('生成邀请'), findsNothing);
   });
 
   testWidgets('ledger list filters cached ledgers locally by name', (
@@ -384,7 +384,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('搜索账本'), findsOneWidget);
+    expect(find.text('搜索账本 · 2 本'), findsOneWidget);
     expect(find.text('旅行账本'), findsOneWidget);
     expect(find.text('家庭账本'), findsOneWidget);
 
@@ -399,7 +399,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '不存在');
     await tester.pump();
 
-    expect(find.text('没有找到匹配账本'), findsOneWidget);
+    expect(find.text('没有匹配的账本'), findsOneWidget);
     expect(find.text('清除搜索'), findsOneWidget);
 
     await tester.tap(find.byTooltip('清除搜索'));
@@ -444,22 +444,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final context = tester.element(find.byType(LedgerListTab));
-    final colorScheme = Theme.of(context).colorScheme;
-    final searchBox = tester.widget<DecoratedBox>(
+    final searchBox = tester.widget<AppGlassSurface>(
       find.byKey(const ValueKey('ledger-search-surface')),
     );
-    final decoration = searchBox.decoration as BoxDecoration;
-    final borderRadius = decoration.borderRadius! as BorderRadius;
-    final border = decoration.border! as Border;
 
-    expect(decoration.color, colorScheme.surfaceContainerLow);
-    expect(borderRadius.topLeft.x, 22);
-    expect(
-      border.top.color,
-      colorScheme.outlineVariant.withValues(alpha: 0.62),
-    );
-    expect(decoration.boxShadow, isNotEmpty);
+    expect(searchBox.borderRadius, 22);
+    expect(searchBox.blurSigma, 18);
+    expect(searchBox.shadow, isFalse);
   });
 
   testWidgets('ledger card uses an Apple floating surface', (tester) async {
@@ -494,8 +485,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final context = tester.element(find.byType(LedgerListTab));
-    final colorScheme = Theme.of(context).colorScheme;
     final card = tester.widget<AnimatedContainer>(
       find.byKey(const ValueKey('ledger-card-surface-apple-ledger')),
     );
@@ -503,11 +492,12 @@ void main() {
     final borderRadius = decoration.borderRadius! as BorderRadius;
     final border = decoration.border! as Border;
 
-    expect(decoration.color, colorScheme.surfaceContainerLowest);
+    expect(decoration.color, isNull);
+    expect(decoration.gradient, isNotNull);
     expect(borderRadius.topLeft.x, 28);
     expect(
       border.top.color,
-      colorScheme.outlineVariant.withValues(alpha: 0.68),
+      Colors.white.withValues(alpha: 0.64),
     );
     expect(decoration.boxShadow, isNotEmpty);
   });
@@ -774,7 +764,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('正在退出'), findsOneWidget);
-    expect(find.text('正在退出账本'), findsOneWidget);
+    expect(find.text('退出中'), findsOneWidget);
 
     releaseDelete.complete();
     await tester.pump();

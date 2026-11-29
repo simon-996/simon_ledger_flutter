@@ -4,6 +4,7 @@ import '../models/conflict_record.dart';
 import '../models/ledger.dart';
 import '../models/local_profile.dart';
 import '../models/person.dart';
+import '../models/transaction_date_precision.dart';
 import '../models/transaction_record.dart';
 import '../preferences/local_profile_store.dart';
 import 'sync_identity_resolver.dart';
@@ -83,6 +84,7 @@ class ConflictSnapshotCodec {
       'currencyCode': value.currencyCode,
       'category': value.category,
       'note': value.note,
+      'datePrecision': value.datePrecision,
       'happenedAt': value.createdAt.toIso8601String(),
       'personUuids': List<String>.from(value.personUuids),
       'clientOperationId': value.clientOperationId,
@@ -130,6 +132,8 @@ class ConflictSnapshotCodec {
         'currencyCode': snapshot['currencyCode'],
         'category': snapshot['category'],
         'note': snapshot['note'],
+        if (snapshot.containsKey('datePrecision'))
+          'datePrecision': snapshot['datePrecision'],
         'happenedAt': snapshot['happenedAt'],
         'personUuids': snapshot['personUuids'],
         'version': version,
@@ -393,6 +397,9 @@ class ConflictSnapshotCodec {
       ..currencyCode = _text(snapshot['currencyCode'], transaction.currencyCode)
       ..category = _text(snapshot['category'], transaction.category)
       ..note = _text(snapshot['note'], transaction.note)
+      ..datePrecision = TransactionDatePrecision.normalize(
+        snapshot['datePrecision'],
+      )
       ..personUuids = remotePersonUuids.isEmpty
           ? transaction.personUuids
           : localPersonUuids
@@ -436,6 +443,7 @@ class ConflictSnapshotCodec {
       ..category = source.category
       ..personUuids = List<String>.from(source.personUuids)
       ..note = source.note
+      ..datePrecision = source.datePrecision
       ..createdByUserUuid = source.createdByUserUuid
       ..createdByNickname = source.createdByNickname
       ..createdByAvatar = source.createdByAvatar

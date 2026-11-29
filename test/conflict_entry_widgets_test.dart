@@ -25,10 +25,10 @@ void main() {
       ),
     );
 
-    expect(find.text('有 2 项数据需要确认'), findsOneWidget);
-    expect(find.text('逐项处理'), findsOneWidget);
+    expect(find.text('2 项待确认'), findsOneWidget);
+    expect(find.text('处理'), findsOneWidget);
 
-    await tester.tap(find.text('逐项处理'));
+    await tester.tap(find.text('处理'));
     expect(tapCount, 1);
   });
 

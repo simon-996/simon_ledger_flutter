@@ -13,6 +13,7 @@ import 'core/network/friendly_error.dart';
 import 'core/services/invite_link_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_components.dart';
+import 'core/widgets/app_glass.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/home/presentation/screens/home_page.dart';
 import 'features/ledgers/presentation/providers/ledger_provider.dart';
@@ -206,6 +207,8 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.lightTheme,
+      builder: (context, child) =>
+          AppBackdrop(child: child ?? const SizedBox.shrink()),
       routes: {
         '/': (context) => const HomePage(),
         '/account': (context) => const HomePage(initialIndex: 3),

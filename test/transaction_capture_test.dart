@@ -237,7 +237,7 @@ void main() {
         expect(find.byType(BookkeepingTab), findsOneWidget);
         expect(find.text('¥ CNY · 人民币'), findsOneWidget);
         expect(
-          find.byType(NavigationRail),
+          find.byKey(const ValueKey('home-navigation-rail')),
           width > 720 ? findsOneWidget : findsNothing,
         );
         await tester.enterText(

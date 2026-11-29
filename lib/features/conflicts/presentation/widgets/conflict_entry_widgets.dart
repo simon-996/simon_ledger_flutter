@@ -44,19 +44,19 @@ class ConflictNoticeBanner extends StatelessWidget {
                 const SizedBox(width: 11),
                 Expanded(
                   child: Text(
-                    '有 $count 项数据需要确认',
+                    '$count 项待确认',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onTertiaryContainer,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '逐项处理',
+                  '处理',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: colorScheme.onTertiaryContainer,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Icon(

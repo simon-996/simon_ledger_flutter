@@ -342,4 +342,28 @@ void main() {
 
     expect(tapped, isTrue);
   });
+
+  testWidgets('custom category action stays reachable with many categories', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: CategorySelector(
+            categories: const ['交通', '餐饮', '默认', '购物', '娱乐', '居住'],
+            selectedCategory: '交通',
+            isIncome: false,
+            onChanged: (_) {},
+            onAddCategory: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.byKey(const ValueKey('category-option-add')).hitTestable(),
+      findsOneWidget,
+    );
+  });
 }

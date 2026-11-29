@@ -13,8 +13,6 @@ void main() {
       ),
     );
 
-    final context = tester.element(find.byType(AppSectionCard));
-    final colorScheme = Theme.of(context).colorScheme;
     final container = tester.widget<AnimatedContainer>(
       find.descendant(
         of: find.byType(AppSectionCard),
@@ -25,11 +23,12 @@ void main() {
     final borderRadius = decoration.borderRadius! as BorderRadius;
     final border = decoration.border! as Border;
 
-    expect(decoration.color, colorScheme.surfaceContainerLowest);
+    expect(decoration.color, isNull);
+    expect(decoration.gradient, isNotNull);
     expect(borderRadius.topLeft.x, AppTheme.radiusLarge);
     expect(
       border.top.color,
-      colorScheme.outlineVariant.withValues(alpha: 0.58),
+      Colors.white.withValues(alpha: 0.64),
     );
     expect(decoration.boxShadow, isNotEmpty);
   });

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/di/providers.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/models/person_lookup.dart';
 import '../../../../core/models/ledger.dart';
 import '../../../../core/models/money.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/models/transaction_record.dart';
 import '../../../../core/models/person_transaction_stats.dart';
 import '../../../../core/network/friendly_error.dart';
@@ -26,8 +28,11 @@ class TransactionDetailSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dateStr =
-        '${transaction.createdAt.year}-${transaction.createdAt.month.toString().padLeft(2, '0')}-${transaction.createdAt.day.toString().padLeft(2, '0')} ${transaction.createdAt.hour.toString().padLeft(2, '0')}:${transaction.createdAt.minute.toString().padLeft(2, '0')}';
+    final local = transaction.createdAt.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final dateStr = TransactionDatePrecision.isDay(transaction.datePrecision)
+        ? '${local.year}-${two(local.month)}-${two(local.day)}'
+        : '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
     final colorScheme = Theme.of(context).colorScheme;
     final accent = transaction.type == 0
         ? AppColors.of(context).expense
@@ -37,7 +42,26 @@ class TransactionDetailSheet extends ConsumerWidget {
       transaction,
       ledger,
     );
-    final canEditTransaction = ledger.canRecordTransactions;
+    final currentAccountUuid = ref.watch(authAccountUuidProvider).value;
+    final canEditAnyTransaction =
+        !ledger.isCloudManaged ||
+        ledger.normalizedRole == 'owner' ||
+        ledger.normalizedRole == 'admin';
+    final ownsTransaction =
+        currentAccountUuid != null &&
+        transaction.createdByUserUuid == currentAccountUuid;
+    // Older pending rows were saved while `me()` was offline, so their creator
+    // UUID is null. A pending row in the current local account scope is still
+    // owned by this account and remains editable until the first sync fills it.
+    final pendingOwnTransaction =
+        transaction.pendingSync &&
+        transaction.createdByUserUuid == null &&
+        currentAccountUuid != null &&
+        transaction.localAccountUuid == currentAccountUuid;
+    final canEditTransaction =
+        canEditAnyTransaction ||
+        (ledger.canRecordTransactions &&
+            (ownsTransaction || pendingOwnTransaction));
 
     final personMap = peopleByUuid(peoplePool);
     var shares = <String, int>{};
