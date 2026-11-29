@@ -4,41 +4,42 @@ import 'package:flutter/material.dart';
 
 /// Raw color values live here; widgets consume ColorScheme or AppColors.
 abstract final class AppPalette {
-  static const primary = Color(0xFF3F78A3);
+  // iOS system blue, used sparingly for selection and primary actions.
+  static const primary = Color(0xFF0A84FF);
   static const onPrimary = Color(0xFFFFFFFF);
-  static const primaryContainer = Color(0xFFE8F1F7);
-  static const onPrimaryContainer = Color(0xFF173A52);
-  static const secondary = Color(0xFF6E7380);
-  static const warning = Color(0xFF936B22);
-  static const warningContainer = Color(0xFFF4EAD6);
-  static const onWarningContainer = Color(0xFF584214);
-  static const error = Color(0xFFC44747);
-  static const errorContainer = Color(0xFFFBE9E7);
-  static const onErrorContainer = Color(0xFF6B292A);
-  static const income = Color(0xFF9F6258);
+  static const primaryContainer = Color(0xFFE8F3FF);
+  static const onPrimaryContainer = Color(0xFF0A3A66);
+  static const secondary = Color(0xFF6E6E73);
+  static const warning = Color(0xFF9A5A00);
+  static const warningContainer = Color(0xFFFFF2D9);
+  static const onWarningContainer = Color(0xFF5A3800);
+  static const error = Color(0xFFD70015);
+  static const errorContainer = Color(0xFFFFE8E8);
+  static const onErrorContainer = Color(0xFF69000B);
+  static const income = Color(0xFFB45149);
   static const expense = primary;
-  static const success = Color(0xFF3F7F63);
-  static const background = Color(0xFFF5F5F7);
+  static const success = Color(0xFF248A3D);
+  static const background = Color(0xFFF2F2F7);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceLow = Color(0xFFF9F9FB);
-  static const surfaceMuted = Color(0xFFEDEEF2);
-  static const surfaceStrong = Color(0xFFE3E5EA);
-  static const content = Color(0xFF1D1D1F);
-  static const disabledContent = Color(0xFF8A8F99);
-  static const outline = Color(0xFFB8BCC6);
-  static const divider = Color(0xFFE0E2E8);
-  static const inversePrimary = Color(0xFFB4D5EB);
+  static const surfaceLow = Color(0xFFFAFAFC);
+  static const surfaceMuted = Color(0xFFECECF1);
+  static const surfaceStrong = Color(0xFFE1E1E7);
+  static const content = Color(0xFF1C1C1E);
+  static const disabledContent = Color(0xFF8E8E93);
+  static const outline = Color(0xFFC7C7CC);
+  static const divider = Color(0xFFD9D9DE);
+  static const inversePrimary = Color(0xFF82C7FF);
 
   static const chartColors = [
     primary,
     income,
-    Color(0xFF927139),
-    Color(0xFF7E6D94),
-    Color(0xFF9B647C),
-    Color(0xFF4C7F80),
-    Color(0xFF667889),
-    Color(0xFF956A4D),
-    Color(0xFF707944),
+    Color(0xFFC7952F),
+    Color(0xFF7D6CB0),
+    Color(0xFFB76490),
+    Color(0xFF3E8F91),
+    Color(0xFF627083),
+    Color(0xFF9A6F4A),
+    Color(0xFF71823F),
   ];
 }
 

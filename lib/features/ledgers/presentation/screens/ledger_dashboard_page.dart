@@ -347,8 +347,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       ),
       body: transactionsAsyncValue.when(
         loading: () => const AppLoadingState(
-          title: '正在加载流水',
-          message: '同步本地缓存和云端明细',
+          title: '流水',
           icon: Icons.receipt_long_outlined,
         ),
         error: (err, stack) => AppEmptyState(
@@ -415,8 +414,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
 
           return peopleAsyncValue.when(
             loading: () => const AppLoadingState(
-              title: '正在加载人员',
-              message: '准备账本人员和结余数据',
+              title: '人员',
               icon: Icons.group_outlined,
             ),
             error: (e, st) => AppEmptyState(

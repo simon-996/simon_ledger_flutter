@@ -249,10 +249,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
   @override
   Widget build(BuildContext context) {
     if (widget.ledgers.isEmpty) {
-      return const AppEmptyState(
-        icon: Icons.bar_chart_rounded,
-        title: '暂无统计数据',
-        message: '先创建账本并添加流水后，再查看分类占比和人员结余。',
+      return const SizedBox.expand(
+        child: AppEmptyState(
+          icon: Icons.bar_chart_rounded,
+          title: '还没有数据',
+          message: '先记几笔，再来看统计。',
+        ),
       );
     }
 
@@ -266,11 +268,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
     );
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.pagePadding,
-            8,
+            18,
             AppTheme.pagePadding,
             12,
           ),
@@ -316,8 +319,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
         Expanded(
           child: transactionsAsyncValue.when(
             loading: () => const AppLoadingState(
-              title: '正在加载统计',
-              message: '计算分类占比和人员结余',
+              title: '统计',
               icon: Icons.pie_chart_outline_rounded,
             ),
             error: (err, stack) => AppEmptyState(
@@ -334,7 +336,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                 return AppEmptyState(
                   icon: Icons.currency_exchange_rounded,
                   title: '需要补充汇率',
-                  message: '请在账本设置中填写 ${missingRates.join('、')} 对人民币的手动汇率。',
+                  message: '在账本设置里补充 ${missingRates.join('、')} 汇率。',
                 );
               }
               try {
@@ -401,8 +403,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                 previous: previousAmount,
                 previousCount: previousRecords.length,
               );
-              final scope =
-                  '本账本 · ${_transactionType == 0 ? "支出" : "收入"} · $_displayCurrency · ${range?.label ?? "全部时间"}';
+              final scope = _displayCurrency;
               final dailyGroups = groupTransactionsByDay(
                 sortedTransactions,
                 amountOf: (t) => transactionAmountForDisplay(
@@ -441,9 +442,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                           comparison: previous == null
                               ? '全部时间不做上期比较'
                               : comparison.label(_displayCurrency),
-                          previousScope: previous == null
-                              ? null
-                              : '上期：${previous.label}',
+                          previousScope: null,
                           trend: _DailyTrend(
                             groups: dailyGroups,
                             range: range,
@@ -473,11 +472,11 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                     SliverToBoxAdapter(
                       child: AppEmptyState(
                         icon: Icons.pie_chart_outline_rounded,
-                        title: '该时间段内没有记录',
-                        message: '切换月份、日期范围或收支类型后再查看。',
+                        title: '这个时间段没有记录',
+                        message: '换个时间范围试试。',
                         action: TextButton(
                           onPressed: _resetFilters,
-                          child: const Text('重置筛选'),
+                          child: const Text('重置'),
                         ),
                       ),
                     ),
@@ -524,7 +523,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                     loading: () => const SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: AppInlineLoadingCard(message: '正在加载人员结余'),
+                        child: AppInlineLoadingCard(message: '人员结余'),
                       ),
                     ),
                     error: (e, st) => SliverToBoxAdapter(
@@ -790,8 +789,6 @@ class _SummaryChartCard extends StatelessWidget {
     return AppSectionCard(
       key: const ValueKey('statistics-summary-card'),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-      color: colorScheme.surfaceContainerLowest,
-      borderColor: colorScheme.outlineVariant.withValues(alpha: 0.68),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1401,16 +1398,16 @@ class _StatsFilterPanel extends StatelessWidget {
                       : timeFilter == TimeFilter.all
                       ? '全部时间'
                       : timeFilter == TimeFilter.week
-                      ? '近7天（含今天）'
+                      ? '近 7 天'
                       : timeFilter == TimeFilter.year
-                      ? '本年（全年）'
-                      : '所选月份（整月）',
+                      ? '全年'
+                      : '整月',
                   style: Theme.of(context).textTheme.bodySmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              TextButton(onPressed: onReset, child: const Text('重置筛选')),
+              TextButton(onPressed: onReset, child: const Text('重置')),
             ],
           ),
         ],

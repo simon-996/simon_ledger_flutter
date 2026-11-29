@@ -93,6 +93,6 @@ void main() {
     );
     expect(regular.percent, -25);
     expect(regular.difference, -25);
-    expect(regular.label('CNY'), contains('减少 25.0%'));
+    expect(regular.label('CNY'), contains('25.0%'));
   });
 }

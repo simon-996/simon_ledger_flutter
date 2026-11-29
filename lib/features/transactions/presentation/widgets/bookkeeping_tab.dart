@@ -611,7 +611,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     if (recordableLedgers.isEmpty) {
       return AppEmptyState(
         icon: Icons.edit_note_rounded,
-        title: widget.ledgers.isEmpty ? '还没有可记账的账本' : '当前没有可记账的账本',
+        title: widget.ledgers.isEmpty ? '先创建一本账本' : '当前没有可记账的账本',
         message: widget.ledgers.isEmpty
             ? '创建账本后，即可记录第一笔收支。'
             : '你对现有共享账本只有查看权限，可以联系管理员调整权限，或创建自己的账本。',
@@ -830,7 +830,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   return Column(
                                     key: _peopleAnchor,
                                     children: [
-                                      const Text('请先为账本添加人员'),
+                                      const Text('先添加人员'),
                                       TransactionFieldError(
                                         message: _peopleError,
                                       ),
@@ -847,7 +847,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   return Column(
                                     key: _peopleAnchor,
                                     children: [
-                                      const Text('请先为账本添加有效人员'),
+                                      const Text('人员信息无效'),
                                       TransactionFieldError(
                                         message: _peopleError,
                                       ),
@@ -1083,55 +1083,37 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                 duration: AppMotion.fast,
                 curve: AppMotion.standard,
                 padding: EdgeInsets.only(bottom: keyboardLift),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface.withValues(alpha: 0.96),
-                    border: Border(
-                      top: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    minimum: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 12,
-                      bottom: 12,
-                    ),
-                    child: AppAnimatedSwitcher(
-                      child: selectedLedger == null
-                          ? TransactionSaveButton(
-                              key: const ValueKey('save-needs-ledger'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                  child: AppAnimatedSwitcher(
+                    child: selectedLedger == null
+                        ? TransactionSaveButton(
+                            key: const ValueKey('save-needs-ledger'),
+                            onPressed: _savingTransaction
+                                ? null
+                                : _requestLedgerSelectionAttention,
+                            loading: _savingTransaction,
+                            readyLabel: '保存记账',
+                            loadingLabel: '保存中',
+                          )
+                        : peopleAsyncValue.maybeWhen(
+                            data: (peoplePool) => TransactionSaveButton(
+                              key: const ValueKey('save-enabled'),
                               onPressed: _savingTransaction
                                   ? null
-                                  : _requestLedgerSelectionAttention,
+                                  : () => _saveTransaction(peoplePool),
                               loading: _savingTransaction,
                               readyLabel: '保存记账',
                               loadingLabel: '保存中',
-                            )
-                          : peopleAsyncValue.maybeWhen(
-                              data: (peoplePool) => TransactionSaveButton(
-                                key: const ValueKey('save-enabled'),
-                                onPressed: _savingTransaction
-                                    ? null
-                                    : () => _saveTransaction(peoplePool),
-                                loading: _savingTransaction,
-                                readyLabel: '保存记账',
-                                loadingLabel: '保存中',
-                              ),
-                              orElse: () => const TransactionSaveButton(
-                                key: ValueKey('save-loading'),
-                                onPressed: null,
-                                loading: true,
-                                readyLabel: '保存记账',
-                                loadingLabel: '准备中',
-                              ),
                             ),
-                    ),
+                            orElse: () => const TransactionSaveButton(
+                              key: ValueKey('save-loading'),
+                              onPressed: null,
+                              loading: true,
+                              readyLabel: '保存记账',
+                              loadingLabel: '准备中',
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -1555,7 +1537,7 @@ class _LedgerPickerSheetState extends State<_LedgerPickerSheet> {
                 child: visibleLedgers.isEmpty
                     ? const AppEmptyState(
                         icon: Icons.search_off_rounded,
-                        title: '没有找到匹配账本',
+                        title: '没有匹配的账本',
                         message: '换个账本名称试试。',
                       )
                     : ListView.separated(

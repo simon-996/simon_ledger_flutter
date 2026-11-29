@@ -137,9 +137,9 @@ class PeriodComparison {
   String label(String currency) {
     if (previousCount == 0) return '无上期记录';
     final delta = formatMoney(currency, difference.abs());
-    final direction = difference >= 0 ? '增加' : '减少';
-    if (previous == 0) return '上期为零 · $direction $delta';
-    if (difference == 0) return '与上期持平 · ${formatMoney(currency, 0)}';
-    return '较上期$direction ${percent!.abs().toStringAsFixed(1)}% · $direction $delta';
+    final sign = difference >= 0 ? '+' : '-';
+    if (previous == 0) return '上期为零';
+    if (difference == 0) return '与上期持平';
+    return '较上期 $sign$delta (${percent!.abs().toStringAsFixed(1)}%)';
   }
 }

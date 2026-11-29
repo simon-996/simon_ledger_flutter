@@ -254,17 +254,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    final context = tester.element(find.byType(StatisticsTab));
-    final colorScheme = Theme.of(context).colorScheme;
     final summaryCard = tester.widget<AppSectionCard>(
       find.byKey(const ValueKey('statistics-summary-card')),
     );
 
-    expect(summaryCard.color, colorScheme.surfaceContainerLowest);
-    expect(
-      summaryCard.borderColor,
-      colorScheme.outlineVariant.withValues(alpha: 0.68),
-    );
+    expect(summaryCard.color, isNull);
+    expect(summaryCard.borderColor, isNull);
   });
 
   testWidgets('statistics summary follows bookkeeping transaction colors', (

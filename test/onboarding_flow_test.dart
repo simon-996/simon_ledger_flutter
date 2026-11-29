@@ -30,15 +30,22 @@ void main() {
     await tester.tap(find.text('打开引导'));
     await tester.pumpAndSettle();
 
-    expect(find.text('建立你的第一本账'), findsOneWidget);
+    expect(find.text('建立第一本账'), findsOneWidget);
+    final flowScaffold = tester.widget<Scaffold>(
+      find.descendant(
+        of: find.byType(SimonOnboardingFlow),
+        matching: find.byType(Scaffold),
+      ),
+    );
+    expect(flowScaffold.backgroundColor, AppPalette.background);
 
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
-    expect(find.text('把每笔流水记清楚'), findsOneWidget);
+    expect(find.text('每笔都清楚'), findsOneWidget);
 
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
-    expect(find.text('需要共享时再同步'), findsOneWidget);
+    expect(find.text('需要时再共享'), findsOneWidget);
 
     await tester.tap(find.text('创建账本'));
     await tester.pumpAndSettle();

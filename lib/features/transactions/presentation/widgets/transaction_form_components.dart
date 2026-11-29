@@ -828,19 +828,32 @@ class TransactionSaveButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppMotion.fast,
         curve: AppMotion.standard,
-        height: 54,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
+        height: 56,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: colorScheme.primary.withValues(alpha: 0.26),
+                    blurRadius: 22,
+                    spreadRadius: -8,
+                    offset: const Offset(0, 10),
+                  ),
+                ]
+              : null,
+        ),
         child: FilledButton(
           onPressed: onPressed,
           style: FilledButton.styleFrom(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(999),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 18),
             disabledBackgroundColor: colorScheme.surfaceContainerHighest,
             disabledForegroundColor: colorScheme.onSurfaceVariant,
             textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: AppTheme.headingWeight,
+              fontSize: 16,
             ),
           ),
           child: AnimatedSwitcher(

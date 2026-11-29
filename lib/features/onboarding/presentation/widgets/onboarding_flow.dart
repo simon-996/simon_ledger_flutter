@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 
 enum OnboardingAction { done, createLedger, account }
 
@@ -10,7 +11,7 @@ Future<OnboardingAction?> showOnboardingFlow(BuildContext context) {
     context: context,
     barrierDismissible: false,
     barrierLabel: '新用户引导',
-    barrierColor: Theme.of(context).colorScheme.surface,
+    barrierColor: Colors.black.withValues(alpha: 0.12),
     transitionDuration: AppMotion.normal,
     pageBuilder: (context, animation, secondaryAnimation) {
       return const SimonOnboardingFlow();
@@ -49,18 +50,18 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
   static const _steps = [
     _OnboardingStep(
       icon: Icons.account_balance_wallet_outlined,
-      title: '建立你的第一本账',
-      message: '先选一个基础币种，再把常一起消费的人加入进来。',
+      title: '建立第一本账',
+      message: '选好币种，开始记录。',
     ),
     _OnboardingStep(
       icon: Icons.receipt_long_outlined,
-      title: '把每笔流水记清楚',
-      message: '金额、分类、参与人会留在本地，离线时也能继续记录。',
+      title: '每笔都清楚',
+      message: '金额、分类、参与人，随时可改。',
     ),
     _OnboardingStep(
       icon: Icons.cloud_done_outlined,
-      title: '需要共享时再同步',
-      message: '登录后可以导入本地账本、生成邀请，并在网络恢复后自动同步。',
+      title: '需要时再共享',
+      message: '登录后邀请成员，自动同步。',
     ),
   ];
 
@@ -72,14 +73,13 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isLast = _index == _steps.length - 1;
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: AppPalette.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -90,8 +90,8 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
                       'Simon Ledger',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),
@@ -177,33 +177,38 @@ class _OnboardingStepView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedContainer(
-                duration: AppMotion.normal,
+              AnimatedScale(
+                scale: selected ? 1 : 0.96,
+                duration: AppMotion.slow,
                 curve: AppMotion.emphasized,
-                width: 128,
-                height: 128,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusXLarge),
+                child: AppGlassSurface(
+                  borderRadius: 34,
+                  padding: EdgeInsets.zero,
+                  blurSigma: 26,
+                  child: SizedBox(
+                    width: 128,
+                    height: 128,
+                    child: Icon(
+                      step.icon,
+                      size: 56,
+                      color: colorScheme.primary,
+                    ),
+                  ),
                 ),
-                child: Icon(step.icon, size: 58, color: colorScheme.primary),
               ),
               const SizedBox(height: 30),
               Text(
                 step.title,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 step.message,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                  height: 1.55,
-                  fontWeight: FontWeight.w600,
+                  height: 1.5,
                 ),
               ),
             ],

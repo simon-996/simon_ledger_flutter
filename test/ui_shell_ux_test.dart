@@ -6,6 +6,7 @@ import 'package:simon_ledger_flutter/core/database/database_service.dart';
 import 'package:simon_ledger_flutter/core/di/providers.dart';
 import 'package:simon_ledger_flutter/core/preferences/onboarding_preference.dart';
 import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_floating_tab_bar.dart';
 import 'package:simon_ledger_flutter/features/home/presentation/screens/home_page.dart';
 
 void main() {
@@ -31,12 +32,12 @@ void main() {
     'wide shell uses a rail and narrow shell keeps bottom navigation',
     (tester) async {
       await pumpHome(tester, const Size(1100, 844));
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey('home-navigation-rail')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-navigation-bar')), findsNothing);
       await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byKey(const ValueKey('home-navigation-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-navigation-rail')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -68,7 +69,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('日常生活'), findsWidgets);
-    final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final nav = tester.widget<AppFloatingTabBar>(
+      find.byKey(const ValueKey('home-navigation-bar')),
+    );
     expect(nav.selectedIndex, 0);
     expect(tester.takeException(), isNull);
   });

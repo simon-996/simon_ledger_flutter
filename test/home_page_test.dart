@@ -6,10 +6,158 @@ import 'package:simon_ledger_flutter/core/database/database_service.dart';
 import 'package:simon_ledger_flutter/core/di/providers.dart';
 import 'package:simon_ledger_flutter/core/models/conflict_record.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
+import 'package:simon_ledger_flutter/core/preferences/onboarding_preference.dart';
+import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_floating_tab_bar.dart';
 import 'package:simon_ledger_flutter/app.dart';
 import 'package:simon_ledger_flutter/features/home/presentation/screens/home_page.dart';
 
 void main() {
+  Future<void> pumpSwipeHome(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    int initialIndex = 0,
+  }) async {
+    SharedPreferences.setMockInitialValues({
+      OnboardingPreference.completedKey: true,
+    });
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final database = DatabaseService();
+    await database.saveLedger(
+      Ledger()
+        ..uuid = 'ledger-swipe'
+        ..name = '滑动账本'
+        ..baseCurrencyCode = 'CNY',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: HomePage(initialIndex: initialIndex),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('horizontal page swipe advances the tab bar and can go back', (
+    tester,
+  ) async {
+    await pumpSwipeHome(tester);
+
+    final pagerFinder = find.byKey(const ValueKey('home-tab-pager'));
+    final pager = tester.widget<PageView>(pagerFinder);
+    expect(pager.controller?.page, 0);
+
+    await tester.fling(pagerFinder, const Offset(-320, 0), 900);
+    await tester.pumpAndSettle();
+
+    expect(pager.controller?.page, 1);
+    expect(
+      tester
+          .widget<AppFloatingTabBar>(
+            find.byKey(const ValueKey('home-navigation-bar')),
+          )
+          .selectedIndex,
+      1,
+    );
+
+    await tester.fling(pagerFinder, const Offset(320, 0), 900);
+    await tester.pumpAndSettle();
+
+    expect(pager.controller?.page, 0);
+    expect(
+      tester
+          .widget<AppFloatingTabBar>(
+            find.byKey(const ValueKey('home-navigation-bar')),
+          )
+          .selectedIndex,
+      0,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tab capsule follows a partial page drag', (tester) async {
+    await pumpSwipeHome(tester);
+
+    final capsule = find.byKey(const ValueKey('floating-tab-selection'));
+    final startLeft = tester.getTopLeft(capsule).dx;
+    final pager = find.byKey(const ValueKey('home-tab-pager'));
+    final gesture = await tester.startGesture(tester.getCenter(pager));
+    await gesture.moveBy(const Offset(-120, 0));
+    await tester.pump();
+
+    expect(tester.getTopLeft(capsule).dx, greaterThan(startLeft + 12));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('page swipe keeps bookkeeping draft state alive', (tester) async {
+    await pumpSwipeHome(tester);
+
+    final amountField = find.byKey(const ValueKey('bookkeeping-amount-input'));
+    await tester.enterText(amountField, '12.34');
+    await tester.pump();
+
+    final pagerFinder = find.byKey(const ValueKey('home-tab-pager'));
+    await tester.fling(pagerFinder, const Offset(-320, 0), 900);
+    await tester.pumpAndSettle();
+    await tester.fling(pagerFinder, const Offset(320, 0), 900);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(amountField).controller?.text,
+      '12.34',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone tab swipe wins over ledger card swipe action', (
+    tester,
+  ) async {
+    await pumpSwipeHome(tester, initialIndex: 1);
+
+    await tester.drag(find.text('滑动账本'), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+
+    final pager = tester.widget<PageView>(
+      find.byKey(const ValueKey('home-tab-pager')),
+    );
+    expect(pager.controller?.page, 2);
+    expect(find.text('删除账本'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide sidebar jumps the pager to the chosen tab', (tester) async {
+    await pumpSwipeHome(tester, size: const Size(1100, 844));
+
+    await tester.tap(find.text('统计'));
+    await tester.pumpAndSettle();
+
+    final pager = tester.widget<PageView>(
+      find.byKey(const ValueKey('home-tab-pager')),
+    );
+    expect(pager.controller?.page, 2);
+    expect(
+      tester
+          .widget<AppGlassSidebar>(
+            find.byKey(const ValueKey('home-navigation-rail')),
+          )
+          .selectedIndex,
+      2,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ledger statistics and account tabs do not show top titles', (
     tester,
   ) async {
@@ -129,11 +277,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('有 1 项数据需要确认'), findsOneWidget);
-    await tester.tap(find.text('有 1 项数据需要确认'));
+    expect(find.text('1 项待确认'), findsOneWidget);
+    await tester.tap(find.text('1 项待确认'));
     await tester.pumpAndSettle();
 
-    expect(find.text('数据冲突'), findsOneWidget);
+    expect(find.text('冲突'), findsOneWidget);
     expect(find.text('账户资料'), findsWidgets);
   });
 
