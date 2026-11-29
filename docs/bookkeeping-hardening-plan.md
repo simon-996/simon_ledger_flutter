@@ -142,7 +142,7 @@
 - Flutter：手记/编辑/AI 复核统一 512 字备注校验（不自动截断旧备注）；DAY 精度贯通本地 JSON、API、冲突快照与列表/详情/分享展示；切换账本前确认并清空未保存金额/备注/日期；统计先筛选再检查缺失汇率、年模式支持跨年导航；结算展示全部；搜索扩展到参与人/付款人/金额；详情页按 editor 仅本人流水显示编辑/删除。
 - 本地存储：所有列表写入串行化，写入前仅用可解析的旧值更新 `<key>.backup`；主 key 损坏时回退备份，双副本损坏抛 `LocalStorageCorruptionException`，不再静默返回空列表。
 - 运维：新增 `simon-ledger-api/sql/audit_bookkeeping_legacy_rows.sql` 只读审计；SQL 009 默认 `TIME`，不批量改写历史时间。
-- 验证：后端 `mvn test` 608 项通过；Flutter `flutter analyze --no-fatal-infos` 0 issue；Flutter 全量 512 项测试通过（新增日期精度/本地备份恢复/双副本损坏用例）。
+- 验证：后端 `mvn test` 608 项通过；Flutter `flutter analyze --no-fatal-infos` 0 issue；Flutter 全量 512 项测试通过（新增日期精度/本地备份恢复/双副本损坏用例）；`flutter build apk --debug` 冒烟构建通过。
 
 ## 验收清单
 
