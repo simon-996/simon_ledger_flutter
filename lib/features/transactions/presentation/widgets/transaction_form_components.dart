@@ -527,33 +527,27 @@ class CategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showAddAction = onAddCategory != null;
-    return SizedBox(
-      height: 46,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.hardEdge,
-        itemCount: categories.length + (showAddAction ? 1 : 0),
-        separatorBuilder: (context, index) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          if (showAddAction && index == categories.length) {
-            return _AddCategoryQuickItem(
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final category in categories)
+            _CategoryQuickItem(
+              category: category,
+              icon: _iconFor(category),
+              selected: category == selectedCategory,
               isIncome: isIncome,
-              onTap: onAddCategory!,
-            );
-          }
-          final category = categories[index];
-          return _CategoryQuickItem(
-            category: category,
-            icon: _iconFor(category),
-            selected: category == selectedCategory,
-            isIncome: isIncome,
-            onTap: () {
-              if (category != selectedCategory) {
-                onChanged(category);
-              }
-            },
-          );
-        },
+              onTap: () {
+                if (category != selectedCategory) {
+                  onChanged(category);
+                }
+              },
+            ),
+          if (showAddAction)
+            _AddCategoryQuickItem(isIncome: isIncome, onTap: onAddCategory!),
+        ],
       ),
     );
   }
@@ -655,10 +649,20 @@ class _CategoryCreateSheet extends StatefulWidget {
 
 class _CategoryCreateSheetState extends State<_CategoryCreateSheet> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   String _value = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -704,6 +708,7 @@ class _CategoryCreateSheetState extends State<_CategoryCreateSheet> {
               TextField(
                 key: const ValueKey('category-create-input'),
                 controller: _controller,
+                focusNode: _focusNode,
                 autofocus: true,
                 maxLength: 8,
                 textInputAction: TextInputAction.done,

@@ -399,13 +399,11 @@ class AccountSyncCenterContent extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (overview.conflictCount > 0) ...[
-                  const SizedBox(height: 10),
-                  _ConflictCenterAction(
-                    count: overview.conflictCount,
-                    onTap: syncing ? null : onOpenConflicts,
-                  ),
-                ],
+                const SizedBox(height: 10),
+                _ConflictCenterAction(
+                  count: overview.conflictCount,
+                  onTap: syncing ? null : onOpenConflicts,
+                ),
                 if (overview.failures.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Align(
@@ -519,7 +517,7 @@ class _ConflictCenterAction extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '冲突 $count',
+                  count > 0 ? '冲突 $count' : '冲突记录',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onTertiaryContainer,
                     fontWeight: FontWeight.w600,
@@ -527,7 +525,7 @@ class _ConflictCenterAction extends StatelessWidget {
                 ),
               ),
               Text(
-                '处理',
+                count > 0 ? '处理' : '查看',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: colorScheme.onTertiaryContainer,
                   fontWeight: FontWeight.w600,
@@ -559,9 +557,7 @@ class _SyncCountChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.58),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.62),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
       ),
       child: Text(
         '$label $count',
@@ -1148,6 +1144,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     final avatarPages = _avatarPages();
 
     return AlertDialog(
+      scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('编辑资料', textAlign: TextAlign.center),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
@@ -1166,6 +1163,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(
                 labelText: '昵称',
+                hintText: '例如：我',
                 prefixIcon: Icon(Icons.badge_outlined),
               ),
               onSubmitted: (_) => _submit(),
@@ -1512,9 +1510,7 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
               else if (snapshot.hasError)
                 const Text('扫描失败，请稍后重试。')
               else ...[
-                Text(
-                  '$pendingCount 本可导入',
-                ),
+                Text('$pendingCount 本可导入'),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: pendingCount == 0
@@ -1704,6 +1700,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
   final _nicknameController = TextEditingController();
   bool _isRegister = false;
   bool _submitting = false;
+  bool _passwordVisible = false;
   String? _errorText;
   bool _appliedLocalProfile = false;
 
@@ -1801,12 +1798,25 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passwordController,
-                  obscureText: true,
+                  obscureText: !_passwordVisible,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: '密码',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
+                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    suffixIcon: IconButton(
+                      key: const ValueKey('password-visibility-toggle'),
+                      tooltip: _passwordVisible ? '隐藏密码' : '显示密码',
+                      onPressed: () =>
+                          setState(() => _passwordVisible = !_passwordVisible),
+                      icon: Icon(
+                        _passwordVisible
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
+                    ),
                   ),
                 ),
                 if (_errorText != null) ...[
@@ -1976,9 +1986,7 @@ class _AuthWelcomeSheet extends StatelessWidget {
                           Text(
                             '本地数据会保留。',
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),

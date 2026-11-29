@@ -272,12 +272,9 @@ void main() {
         .widget<Text>(find.text('simon@example.com'))
         .style;
     expect(nicknameStyle?.fontSize, greaterThan(accountStyle?.fontSize ?? 0));
+    expect(nicknameStyle?.fontWeight?.value, FontWeight.w700.value);
     expect(
-      nicknameStyle?.fontWeight?.value,
-      FontWeight.w700.value,
-    );
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.chevron_right_rounded)).color,
+      tester.widget<Icon>(find.byIcon(Icons.chevron_right_rounded).first).color,
       Theme.of(
         tester.element(find.byType(AccountTab)),
       ).colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
@@ -410,6 +407,42 @@ void main() {
       findsOneWidget,
     );
     expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
+  });
+
+  testWidgets('password field can toggle visibility', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final database = DatabaseService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+          localProfileProvider.overrideWith(
+            (ref) async =>
+                const LocalProfile(nickname: 'Simon', avatarIcon: 'person'),
+          ),
+          syncOverviewProvider.overrideWith((ref) async => emptyOverview),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AccountTab())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).obscureText,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('password-visibility-toggle')));
+    await tester.pump();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).obscureText,
+      isFalse,
+    );
+    expect(find.byTooltip('隐藏密码'), findsOneWidget);
   });
 
   testWidgets('first login shows account welcome bottom sheet', (tester) async {

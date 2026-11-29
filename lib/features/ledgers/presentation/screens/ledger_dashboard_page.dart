@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:screenshot/screenshot.dart';
 import '../../../../core/common/gallery_launcher.dart';
 import '../../../../core/common/image_saver.dart';
 import '../../../../core/di/providers.dart';
@@ -20,6 +19,7 @@ import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../providers/ledger_stats_provider.dart';
+import '../widgets/long_image_capture.dart';
 import '../widgets/share_ledger_image_widget.dart';
 
 enum _DetailTransactionTypeFilter { all, expense, income }
@@ -52,7 +52,6 @@ class LedgerDashboardPage extends ConsumerStatefulWidget {
 class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   final Set<String> _selectedFilterPersonUuids = {};
   final TextEditingController _searchController = TextEditingController();
-  final ScreenshotController _screenshotController = ScreenshotController();
   _DetailTransactionTypeFilter _typeFilter = _DetailTransactionTypeFilter.all;
   _DetailTimeFilter _timeFilter = _DetailTimeFilter.all;
   _DetailSyncFilter _syncFilter = _DetailSyncFilter.all;
@@ -230,7 +229,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       String? firstImageName;
       for (var i = 0; i < pages.length; i++) {
         if (!mounted) return;
-        final imageBytes = await _screenshotController.captureFromLongWidget(
+        final imageBytes = await LongImageCapture.capture(
+          context,
           ShareLedgerImageWidget(
             ledger: widget.ledger,
             transactions: pages[i],
@@ -240,10 +240,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             pageIndex: includeTransactions ? i + 1 : null,
             totalPages: includeTransactions ? pages.length : null,
           ),
-          context: context,
+          width: exportImageWidth,
           pixelRatio: pixelRatio,
-          constraints: const BoxConstraints.tightFor(width: exportImageWidth),
-          delay: const Duration(milliseconds: 100),
         );
 
         final imageName = 'SimonLedger_${nowMs}_p${i + 1}of${pages.length}';
@@ -277,7 +275,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
               : null,
         );
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('share image capture failed: $e\n$stackTrace');
       if (mounted) {
         AppNotice.error(
           context,
@@ -419,10 +418,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           final colorScheme = Theme.of(context).colorScheme;
 
           return peopleAsyncValue.when(
-            loading: () => const AppLoadingState(
-              title: '人员',
-              icon: Icons.group_outlined,
-            ),
+            loading: () =>
+                const AppLoadingState(title: '人员', icon: Icons.group_outlined),
             error: (e, st) => AppEmptyState(
               icon: Icons.error_outline_rounded,
               title: '加载人员失败',
@@ -936,7 +933,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   ) {
     if (keyword.isEmpty) return true;
     final peopleText = [
-      ...transaction.personUuids.map((uuid) => personOrFallback(personMap, uuid).name),
+      ...transaction.personUuids.map(
+        (uuid) => personOrFallback(personMap, uuid).name,
+      ),
       if (transaction.payerPersonUuid != null)
         personOrFallback(personMap, transaction.payerPersonUuid!).name,
     ].join(' ').toLowerCase();
@@ -1320,12 +1319,21 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
               ),
               TransactionDateControls(
                 month: _dateRange?.start ?? DateTime.now(),
+                yearMode: _timeFilter == _DetailTimeFilter.year,
                 customRange: _timeFilter == _DetailTimeFilter.custom
                     ? _dateRange
                     : null,
+                showPeriodNavigation:
+                    _timeFilter == _DetailTimeFilter.month ||
+                    _timeFilter == _DetailTimeFilter.year ||
+                    _timeFilter == _DetailTimeFilter.custom,
                 onMonthChanged: (month) => setState(() {
-                  _timeFilter = _DetailTimeFilter.month;
-                  _dateRange = TransactionDateRange.month(month);
+                  if (_timeFilter == _DetailTimeFilter.year) {
+                    _dateRange = TransactionDateRange.year(month);
+                  } else {
+                    _timeFilter = _DetailTimeFilter.month;
+                    _dateRange = TransactionDateRange.month(month);
+                  }
                 }),
                 onCustomChanged: (range) => setState(() {
                   _timeFilter = _DetailTimeFilter.custom;

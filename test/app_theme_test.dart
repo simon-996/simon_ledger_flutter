@@ -91,14 +91,8 @@ void main() {
     final theme = AppTheme.lightTheme;
     final scheme = theme.colorScheme;
 
-    expect(
-      theme.bottomSheetTheme.backgroundColor,
-      AppPalette.surface.withValues(alpha: 0.98),
-    );
-    expect(
-      theme.bottomSheetTheme.modalBackgroundColor,
-      AppPalette.surface.withValues(alpha: 0.98),
-    );
+    expect(theme.bottomSheetTheme.backgroundColor, AppPalette.surface);
+    expect(theme.bottomSheetTheme.modalBackgroundColor, AppPalette.surface);
     expect(
       theme.bottomSheetTheme.dragHandleColor,
       scheme.outlineVariant.withValues(alpha: 0.58),
@@ -109,10 +103,7 @@ void main() {
     expect(bottomSheetRadius.topLeft.x, 34);
     expect(bottomSheetRadius.topRight.x, 34);
 
-    expect(
-      theme.dialogTheme.backgroundColor,
-      AppPalette.surface.withValues(alpha: 0.96),
-    );
+    expect(theme.dialogTheme.backgroundColor, AppPalette.surface);
     final dialogShape = theme.dialogTheme.shape! as RoundedRectangleBorder;
     final dialogRadius = dialogShape.borderRadius as BorderRadius;
     expect(dialogRadius.topLeft.x, 30);

@@ -210,7 +210,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
             onEdit: () => widget.onEdit(ledger),
             onShare: () => _shareLedger(ledger),
             onSync: () => _syncLedger(ledger),
-            canReorder: !searching,
+            canReorder: !searching && visibleLedgers.length > 1,
             canEdit: ledger.canManageSettings,
             canShare: isCloudMode && ledger.canInviteMembers,
             canSync:
@@ -220,9 +220,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
         );
 
         final canSwipe =
-            widget.enableSwipeActions &&
-            !isBusy &&
-            ledger.canRemoveFromList;
+            widget.enableSwipeActions && !isBusy && ledger.canRemoveFromList;
         if (!canSwipe) {
           return KeyedSubtree(key: ValueKey(ledger.uuid), child: card);
         }
@@ -750,9 +748,7 @@ class _LedgerCard extends StatelessWidget {
           border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(
-                alpha: isBusy ? 0.09 : 0.07,
-              ),
+              color: colorScheme.shadow.withValues(alpha: isBusy ? 0.09 : 0.07),
               blurRadius: isBusy ? 32 : 26,
               spreadRadius: -8,
               offset: Offset(0, isBusy ? 16 : 12),
@@ -865,41 +861,30 @@ class _LedgerCard extends StatelessWidget {
                                 tooltip: '账本操作',
                                 enabled: !isBusy,
                                 icon: const Icon(Icons.more_horiz_rounded),
+                                position: PopupMenuPosition.under,
+                                offset: const Offset(0, 8),
+                                color: AppPalette.surface,
+                                surfaceTintColor: Colors.transparent,
+                                elevation: 8,
+                                clipBehavior: Clip.antiAlias,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  side: BorderSide(
+                                    color: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 214,
+                                  maxWidth: 260,
+                                ),
                                 onSelected: (action) {
                                   switch (action) {
                                     case _LedgerAction.details:
                                       showDialog<void>(
                                         context: context,
-                                        builder: (context) => AlertDialog(
-                                          title: Text(ledger.name),
-                                          content: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text('账本编号'),
-                                              SelectableText(
-                                                ledger.displayCode,
-                                              ),
-                                              const SizedBox(height: 16),
-                                              Text(
-                                                '默认币种：${ledger.baseCurrencyCode}',
-                                              ),
-                                              Text(
-                                                ledger.isLocalOnly
-                                                    ? '存储方式：本机'
-                                                    : '存储方式：云端同步',
-                                              ),
-                                            ],
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(context),
-                                              child: const Text('关闭'),
-                                            ),
-                                          ],
-                                        ),
+                                        builder: (context) =>
+                                            _LedgerInfoDialog(ledger: ledger),
                                       );
                                     case _LedgerAction.edit:
                                       onEdit();
@@ -910,17 +895,38 @@ class _LedgerCard extends StatelessWidget {
                                 itemBuilder: (context) => [
                                   const PopupMenuItem(
                                     value: _LedgerAction.details,
-                                    child: Text('账本信息'),
+                                    height: 52,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    child: _LedgerMenuItem(
+                                      icon: Icons.info_outline_rounded,
+                                      label: '账本信息',
+                                    ),
                                   ),
                                   if (canEdit)
                                     const PopupMenuItem(
                                       value: _LedgerAction.edit,
-                                      child: Text('编辑账本'),
+                                      height: 52,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: _LedgerMenuItem(
+                                        icon: Icons.edit_outlined,
+                                        label: '编辑账本',
+                                      ),
                                     ),
                                   if (canShare)
                                     const PopupMenuItem(
                                       value: _LedgerAction.share,
-                                      child: Text('分享邀请'),
+                                      height: 52,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: _LedgerMenuItem(
+                                        icon: Icons.ios_share_rounded,
+                                        label: '分享邀请',
+                                      ),
                                     ),
                                 ],
                               ),
@@ -1186,6 +1192,200 @@ class _SyncMetaChip extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LedgerMenuItem extends StatelessWidget {
+  const _LedgerMenuItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: colorScheme.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: AppTheme.headingWeight),
+        ),
+      ],
+    );
+  }
+}
+
+class _LedgerInfoDialog extends StatelessWidget {
+  const _LedgerInfoDialog({required this.ledger});
+
+  final Ledger ledger;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      backgroundColor: AppPalette.surface,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.menu_book_rounded,
+                      color: colorScheme.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '账本信息',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: AppTheme.emphasisWeight,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          ledger.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: AppTheme.emphasisWeight),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Divider(
+                height: 1,
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 6),
+              _LedgerInfoRow(
+                label: '账本编号',
+                child: SelectableText(
+                  ledger.displayCode,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: AppTheme.headingWeight,
+                  ),
+                ),
+              ),
+              _LedgerInfoRow(
+                label: '默认币种',
+                child: Text(
+                  ledger.baseCurrencyCode,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: AppTheme.headingWeight,
+                  ),
+                ),
+              ),
+              _LedgerInfoRow(
+                label: '存储方式',
+                child: Text(
+                  ledger.isLocalOnly ? '本机存储' : '云端同步',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: AppTheme.headingWeight,
+                  ),
+                ),
+              ),
+              if (ledger.members.isNotEmpty)
+                _LedgerInfoRow(
+                  label: '共享成员',
+                  child: Text(
+                    '${ledger.memberCount} 人',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: AppTheme.headingWeight,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('关闭'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LedgerInfoRow extends StatelessWidget {
+  const _LedgerInfoRow({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: colorScheme.onSurface),
+              child: child,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -29,4 +29,32 @@ void main() {
       expect(chip.showCheckmark, isFalse);
     }
   });
+
+  testWidgets('person dialog keeps actions on screen above the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 960);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(body: PersonEditDialog()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final actions = find.byKey(const ValueKey('person-dialog-actions'));
+    expect(actions, findsOneWidget);
+    expect(tester.getBottomRight(actions).dy, lessThanOrEqualTo(480));
+    expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('person-dialog-avatar-preview')),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

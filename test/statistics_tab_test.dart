@@ -35,6 +35,17 @@ void main() {
           ..currencyCode = 'CNY'
           ..createdAt = now,
       );
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = 'yesterday-record'
+          ..ledgerUuid = ledger.uuid
+          ..category = '餐饮'
+          ..note = '昨天'
+          ..type = 0
+          ..amount = 10
+          ..currencyCode = 'CNY'
+          ..createdAt = now.subtract(const Duration(days: 1)),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -341,5 +352,75 @@ void main() {
           .color,
       AppColors.light.income,
     );
+  });
+
+  testWidgets('single-day statistics avoids a one-point trend canvas', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'single-day-stats-ledger'
+      ..name = '单日账本'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+    await database.saveTransaction(
+      TransactionRecord()
+        ..uuid = 'single-day-record'
+        ..ledgerUuid = ledger.uuid
+        ..category = '餐饮'
+        ..note = ''
+        ..type = 0
+        ..amount = 12.34
+        ..currencyCode = 'CNY'
+        ..createdAt = DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text('再记一天，就能看到每日趋势。'), findsOneWidget);
+  });
+
+  testWidgets('empty statistics hides the empty trend canvas', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'empty-stats-ledger'
+      ..name = '空账本'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text('统计币种 · CNY'), findsOneWidget);
+    expect(find.text('这个时间段没有记录'), findsOneWidget);
   });
 }

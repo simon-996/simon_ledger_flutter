@@ -90,7 +90,12 @@ void main() {
     final capsule = find.byKey(const ValueKey('floating-tab-selection'));
     final startLeft = tester.getTopLeft(capsule).dx;
     final pager = find.byKey(const ValueKey('home-tab-pager'));
-    final gesture = await tester.startGesture(tester.getCenter(pager));
+    // Start at the page gutter so the drag reaches the pager itself instead
+    // of an editable field that owns horizontal drag inside the form.
+    final start =
+        tester.getTopLeft(pager) +
+        Offset(12, tester.getSize(pager).height * 0.45);
+    final gesture = await tester.startGesture(start);
     await gesture.moveBy(const Offset(-120, 0));
     await tester.pump();
 
@@ -114,10 +119,7 @@ void main() {
     await tester.fling(pagerFinder, const Offset(320, 0), 900);
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<TextField>(amountField).controller?.text,
-      '12.34',
-    );
+    expect(tester.widget<TextField>(amountField).controller?.text, '12.34');
     expect(tester.takeException(), isNull);
   });
 

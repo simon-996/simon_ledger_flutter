@@ -336,12 +336,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
               final comparisonTransactions = previous == null
                   ? <TransactionRecord>[]
                   : allTransactions
-                      .where(
-                        (t) =>
-                            t.type == _transactionType &&
-                            previous.contains(t.createdAt),
-                      )
-                      .toList();
+                        .where(
+                          (t) =>
+                              t.type == _transactionType &&
+                              previous.contains(t.createdAt),
+                        )
+                        .toList();
               final rateScope = <TransactionRecord>[
                 ...filtered,
                 ...comparisonTransactions,
@@ -449,12 +449,14 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                               ? '全部时间不做上期比较'
                               : comparison.label(_displayCurrency),
                           previousScope: null,
-                          trend: _DailyTrend(
-                            groups: dailyGroups,
-                            range: range,
-                            isExpense: _transactionType == 0,
-                            currency: _displayCurrency,
-                          ),
+                          trend: dailyGroups.length > 1
+                              ? _DailyTrend(
+                                  groups: dailyGroups,
+                                  range: range,
+                                  isExpense: _transactionType == 0,
+                                  currency: _displayCurrency,
+                                )
+                              : null,
                           amount: formatMoney(_displayCurrency, totalAmount),
                           transactionCount: sortedTransactions.length,
                           averageAmount: formatMoney(
@@ -785,13 +787,14 @@ class _SummaryChartCard extends StatelessWidget {
   final String scope;
   final String comparison;
   final String? previousScope;
-  final Widget trend;
+  final Widget? trend;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final accent = transactionAccentColor(context, isExpense ? 0 : 1);
     final colors = AppColors.of(context);
+    final hasPie = categories.length > 1 && totalAmount > 0;
 
     return AppSectionCard(
       key: const ValueKey('statistics-summary-card'),
@@ -849,7 +852,7 @@ class _SummaryChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            scope,
+            '统计币种 · $scope',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -901,85 +904,97 @@ class _SummaryChartCard extends StatelessWidget {
               },
             ),
           ],
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final pie = SizedBox(
-                height: 210,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 3,
-                        centerSpaceRadius: 52,
-                        sections: List.generate(categories.length, (index) {
-                          final entry = categories[index];
-                          final color = colors.chartColorFor(entry.key);
-                          final percentage = entry.value / totalAmount * 100;
-                          return PieChartSectionData(
-                            color: color,
-                            value: entry.value,
-                            title: percentage >= 6
-                                ? '${percentage.toStringAsFixed(0)}%'
-                                : '',
-                            radius: 58,
-                            titleStyle: TextStyle(
-                              fontSize: 12,
-                              fontWeight: AppTheme.headingWeight,
-                              color: AppColors.foregroundFor(
-                                color,
-                                colorScheme,
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isExpense
-                              ? Icons.trending_down_rounded
-                              : Icons.trending_up_rounded,
-                          color: accent,
-                          size: 22,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '分类',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
+          if (transactionCount > 0 && !hasPie && trend == null) ...[
+            const SizedBox(height: 14),
+            Text(
+              '再记一天，就能看到每日趋势。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (hasPie || trend != null) ...[
+            const SizedBox(height: 20),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final pie = SizedBox(
+                  height: 210,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      PieChart(
+                        PieChartData(
+                          sectionsSpace: 3,
+                          centerSpaceRadius: 52,
+                          sections: List.generate(categories.length, (index) {
+                            final entry = categories[index];
+                            final color = colors.chartColorFor(entry.key);
+                            final percentage = entry.value / totalAmount * 100;
+                            return PieChartSectionData(
+                              color: color,
+                              value: entry.value,
+                              title: percentage >= 6
+                                  ? '${percentage.toStringAsFixed(0)}%'
+                                  : '',
+                              radius: 58,
+                              titleStyle: TextStyle(
+                                fontSize: 12,
                                 fontWeight: AppTheme.headingWeight,
+                                color: AppColors.foregroundFor(
+                                  color,
+                                  colorScheme,
+                                ),
                               ),
+                            );
+                          }),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-              if (constraints.maxWidth >= 680) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (categories.length > 1 && totalAmount > 0)
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isExpense
+                                ? Icons.trending_down_rounded
+                                : Icons.trending_up_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '分类',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: AppTheme.headingWeight,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+                if (constraints.maxWidth >= 680 && hasPie && trend != null) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
                       Expanded(child: pie),
-                    const SizedBox(width: 24),
-                    Expanded(child: trend),
+                      const SizedBox(width: 24),
+                      Expanded(child: trend!),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    if (hasPie) pie,
+                    if (trend != null) ...[
+                      if (hasPie) const SizedBox(height: 12),
+                      trend!,
+                    ],
                   ],
                 );
-              }
-              return Column(
-                children: [
-                  if (categories.length > 1 && totalAmount > 0) pie,
-                  const SizedBox(height: 12),
-                  trend,
-                ],
-              );
-            },
-          ),
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -1315,6 +1330,13 @@ class _StatsFilterPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final rangeLabel = switch (timeFilter) {
+      TimeFilter.custom => customRange?.label ?? '自定义日期',
+      TimeFilter.all => '全部时间',
+      TimeFilter.week => '近 7 天',
+      TimeFilter.year => '${calendarMonth.year}年',
+      TimeFilter.month => '${calendarMonth.year}年${calendarMonth.month}月 · 整月',
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -1394,6 +1416,10 @@ class _StatsFilterPanel extends StatelessWidget {
             month: calendarMonth,
             yearMode: timeFilter == TimeFilter.year,
             customRange: timeFilter == TimeFilter.custom ? customRange : null,
+            showPeriodNavigation:
+                timeFilter == TimeFilter.month ||
+                timeFilter == TimeFilter.year ||
+                timeFilter == TimeFilter.custom,
             onMonthChanged: onMonthChanged,
             onCustomChanged: onCustomChanged,
           ),
@@ -1401,16 +1427,10 @@ class _StatsFilterPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  timeFilter == TimeFilter.custom
-                      ? (customRange?.label ?? '本月')
-                      : timeFilter == TimeFilter.all
-                      ? '全部时间'
-                      : timeFilter == TimeFilter.week
-                      ? '近 7 天'
-                      : timeFilter == TimeFilter.year
-                      ? '全年'
-                      : '整月',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  '统计范围 · $rangeLabel',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

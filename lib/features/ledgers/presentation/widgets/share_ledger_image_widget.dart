@@ -63,18 +63,7 @@ class ShareLedgerImageWidget extends StatelessWidget {
       peopleInImage: peopleInImage,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (!constraints.hasBoundedHeight) {
-          return content;
-        }
-
-        return SingleChildScrollView(
-          clipBehavior: Clip.hardEdge,
-          child: content,
-        );
-      },
-    );
+    return content;
   }
 }
 

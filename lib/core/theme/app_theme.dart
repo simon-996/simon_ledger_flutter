@@ -377,8 +377,8 @@ class AppTheme {
         modalBarrierColor: colorScheme.scrim.withValues(
           alpha: modalBarrierOpacity,
         ),
-        backgroundColor: AppPalette.surface.withValues(alpha: 0.98),
-        modalBackgroundColor: AppPalette.surface.withValues(alpha: 0.98),
+        backgroundColor: AppPalette.surface,
+        modalBackgroundColor: AppPalette.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
@@ -388,7 +388,7 @@ class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         barrierColor: colorScheme.scrim.withValues(alpha: modalBarrierOpacity),
-        backgroundColor: AppPalette.surface.withValues(alpha: 0.96),
+        backgroundColor: AppPalette.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         titleTextStyle: textTheme.titleLarge,

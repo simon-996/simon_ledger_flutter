@@ -457,9 +457,10 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: sheetHeight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: sheetHeight),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _SheetHeader(isEditing: widget.existingLedger != null),
@@ -491,6 +492,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                               textInputAction: TextInputAction.next,
                               decoration: const InputDecoration(
                                 labelText: '账本名称',
+                                hintText: '例如：家庭日常、旅行基金',
                                 prefixIcon: Icon(
                                   Icons.drive_file_rename_outline,
                                 ),
