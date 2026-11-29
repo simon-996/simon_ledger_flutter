@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
 import '../../../../core/models/conflict_record.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/services/conflict_coordinator.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -644,6 +645,15 @@ _FieldComparison _comparison(
   if (descriptor.key == 'deleted') {
     localRaw = record.operation == ConflictOperation.delete;
     remoteRaw = record.remoteDeleted;
+  } else if (descriptor.key == 'datePrecision') {
+    // Missing precision means TIME for legacy snapshots; normalize before
+    // showing a difference so old conflicts do not look like a real change.
+    localRaw = TransactionDatePrecision.normalize(
+      record.localSnapshot[descriptor.key],
+    );
+    remoteRaw = TransactionDatePrecision.normalize(
+      record.remoteSnapshot[descriptor.key],
+    );
   } else {
     localRaw = record.localSnapshot[descriptor.key];
     remoteRaw = record.remoteSnapshot[descriptor.key];

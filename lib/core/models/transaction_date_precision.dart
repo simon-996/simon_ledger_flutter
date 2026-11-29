@@ -15,6 +15,7 @@ abstract final class TransactionDatePrecision {
 
   static DateTime apply(DateTime value, Object? precision) {
     if (!isDay(precision)) return value;
-    return DateTime(value.year, value.month, value.day);
+    final local = value.isUtc ? value.toLocal() : value;
+    return DateTime(local.year, local.month, local.day);
   }
 }

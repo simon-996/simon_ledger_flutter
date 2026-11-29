@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/di/providers.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/models/person_lookup.dart';
 import '../../../../core/models/ledger.dart';
@@ -10,7 +11,6 @@ import '../../../../core/models/person_transaction_stats.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'edit_transaction_sheet.dart';
 
@@ -42,7 +42,7 @@ class TransactionDetailSheet extends ConsumerWidget {
       transaction,
       ledger,
     );
-    final currentUser = ref.watch(currentUserProvider).value;
+    final currentAccountUuid = ref.watch(authAccountUuidProvider).value;
     final canEditAnyTransaction =
         !ledger.isCloudManaged ||
         ledger.normalizedRole == 'owner' ||
@@ -50,8 +50,8 @@ class TransactionDetailSheet extends ConsumerWidget {
     final canEditTransaction =
         canEditAnyTransaction ||
         (ledger.canRecordTransactions &&
-            currentUser?.uuid != null &&
-            transaction.createdByUserUuid == currentUser!.uuid);
+            currentAccountUuid != null &&
+            transaction.createdByUserUuid == currentAccountUuid);
 
     final personMap = peopleByUuid(peoplePool);
     var shares = <String, int>{};
