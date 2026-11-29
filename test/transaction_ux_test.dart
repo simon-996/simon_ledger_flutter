@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
@@ -36,8 +37,9 @@ Future<Ledger> fixture(DatabaseService database) async {
 Future<void> mount(
   WidgetTester tester,
   DatabaseService database,
-  Widget child,
-) async {
+  Widget child, {
+  List<Override> overrides = const [],
+}) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -45,6 +47,7 @@ Future<void> mount(
       overrides: [
         databaseProvider.overrideWithValue(database),
         authTokenProvider.overrideWith((ref) async => null),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,
@@ -254,6 +257,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(chosen, DateTime(2026, 6, 16, 9, 7, 45, 67));
   });
+  testWidgets(
+    'offline cloud editor save records local account creator',
+    (tester) async {
+      final database = DatabaseService();
+      final ledger = Ledger()
+        ..uuid = '11111111-1111-1111-1111-111111111111'
+        ..name = '共享账本'
+        ..baseCurrencyCode = 'CNY'
+        ..personUuids = ['p1']
+        ..role = 'editor'
+        ..memberCount = 2
+        ..cloudPolicy = LedgerCloudPolicy.cloudManaged
+        ..syncedRemoteUuid = '11111111-1111-1111-1111-111111111111';
+      await database.saveLedger(ledger);
+      await database.savePerson(
+        Person()
+          ..uuid = 'p1'
+          ..name = '小王'
+          ..avatar = '王',
+      );
+      await mount(
+        tester,
+        database,
+        BookkeepingTab(ledgers: [ledger]),
+        overrides: [
+          authAccountUuidProvider.overrideWith(
+            (ref) async => 'editor-account',
+          ),
+        ],
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('bookkeeping-amount-input')),
+        '12',
+      );
+      await tester.tap(find.text('保存记账'));
+      await tester.pumpAndSettle();
+      final records = await database.getTransactionsForLedger(ledger.uuid);
+      expect(records.single.createdByUserUuid, 'editor-account');
+    },
+  );
   testWidgets(
     'manual past date is saved and date returns to today after success',
     (tester) async {

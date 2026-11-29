@@ -47,11 +47,21 @@ class TransactionDetailSheet extends ConsumerWidget {
         !ledger.isCloudManaged ||
         ledger.normalizedRole == 'owner' ||
         ledger.normalizedRole == 'admin';
+    final ownsTransaction =
+        currentAccountUuid != null &&
+        transaction.createdByUserUuid == currentAccountUuid;
+    // Older pending rows were saved while `me()` was offline, so their creator
+    // UUID is null. A pending row in the current local account scope is still
+    // owned by this account and remains editable until the first sync fills it.
+    final pendingOwnTransaction =
+        transaction.pendingSync &&
+        transaction.createdByUserUuid == null &&
+        currentAccountUuid != null &&
+        transaction.localAccountUuid == currentAccountUuid;
     final canEditTransaction =
         canEditAnyTransaction ||
         (ledger.canRecordTransactions &&
-            currentAccountUuid != null &&
-            transaction.createdByUserUuid == currentAccountUuid);
+            (ownsTransaction || pendingOwnTransaction));
 
     final personMap = peopleByUuid(peoplePool);
     var shares = <String, int>{};

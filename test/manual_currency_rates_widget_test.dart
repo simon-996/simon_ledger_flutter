@@ -117,6 +117,58 @@ void main() {
     },
   );
 
+  testWidgets(
+    'legacy pending cloud editor can edit own null-creator transaction',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auth_token_name': 'Bearer',
+        'auth_token_value': 'offline-token',
+        'auth_account_uuid': 'editor-account',
+      });
+      await tester.binding.setSurfaceSize(const Size(900, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final ledger = Ledger()
+        ..uuid = '11111111-1111-1111-1111-111111111111'
+        ..name = '共享账本'
+        ..baseCurrencyCode = 'CNY'
+        ..role = 'editor'
+        ..memberCount = 2
+        ..cloudPolicy = LedgerCloudPolicy.cloudManaged
+        ..syncedRemoteUuid = '11111111-1111-1111-1111-111111111111';
+      final person = Person()
+        ..uuid = 'person-a'
+        ..name = '小王'
+        ..avatar = '王';
+      final transaction = TransactionRecord()
+        ..uuid = 'legacy-pending-record'
+        ..ledgerUuid = ledger.uuid
+        ..amount = 10
+        ..currencyCode = 'CNY'
+        ..category = '餐饮'
+        ..note = ''
+        ..personUuids = ['person-a']
+        ..pendingSync = true
+        ..localAccountUuid = 'editor-account'
+        ..createdAt = DateTime(2026);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: TransactionDetailSheet(
+                transaction: transaction,
+                peoplePool: [person],
+                ledger: ledger,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('编辑'), findsOneWidget);
+      expect(find.byTooltip('删除'), findsOneWidget);
+    },
+  );
+
   for (final (currency, amount) in [('USD', 100.0), ('CNY', 1e14)]) {
     testWidgets(
       'unavailable conversion preserves raw $currency records and editing',

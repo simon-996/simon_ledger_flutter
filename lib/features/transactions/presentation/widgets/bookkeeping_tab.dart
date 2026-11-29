@@ -483,11 +483,12 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     FocusScope.of(context).unfocus();
     try {
       final profile = await ref.read(localProfileProvider.future);
+      final accountUuid = ref.read(authAccountUuidProvider).value;
       if (!mounted || ref.read(activeLocalDataScopeProvider) != savedScope) {
         return;
       }
       savedRecord
-        ..createdByUserUuid = currentUser?.uuid
+        ..createdByUserUuid = currentUser?.uuid ?? accountUuid
         ..createdByNickname =
             currentUser?.nickname ?? profile.normalizedNickname
         ..createdByAvatar = currentUser?.avatar ?? profile.personAvatar;
@@ -631,6 +632,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     }
     final profile = await ref.read(localProfileProvider.future);
     final user = ref.read(currentUserProvider).value;
+    final accountUuid = ref.read(authAccountUuidProvider).value;
     final record = TransactionRecord()
       ..uuid = item.uuid
       ..clientOperationId = item.operationId
@@ -643,7 +645,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       ..personUuids = draft.personUuids
       ..note = draft.note ?? ''
       ..datePrecision = TransactionDatePrecision.normalize(draft.datePrecision)
-      ..createdByUserUuid = user?.uuid
+      ..createdByUserUuid = user?.uuid ?? accountUuid
       ..createdByNickname = user?.nickname ?? profile.normalizedNickname
       ..createdByAvatar = user?.avatar ?? profile.personAvatar
       ..createdAt = TransactionDatePrecision.apply(

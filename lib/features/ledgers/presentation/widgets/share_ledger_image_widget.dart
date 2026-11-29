@@ -259,8 +259,12 @@ class _ShareLedgerImageContent extends StatelessWidget {
                     )
                   : Column(
                       children: transactions.map((t) {
+                        final displayDate = TransactionDatePrecision.apply(
+                          t.createdAt.toLocal(),
+                          t.datePrecision,
+                        );
                         final dateStr =
-                            '${t.createdAt.year}-${t.createdAt.month.toString().padLeft(2, '0')}-${t.createdAt.day.toString().padLeft(2, '0')}${TransactionDatePrecision.isDay(t.datePrecision) ? '' : ' ${t.createdAt.hour.toString().padLeft(2, '0')}:${t.createdAt.minute.toString().padLeft(2, '0')}'}';
+                            '${displayDate.year}-${displayDate.month.toString().padLeft(2, '0')}-${displayDate.day.toString().padLeft(2, '0')}${TransactionDatePrecision.isDay(t.datePrecision) ? '' : ' ${displayDate.hour.toString().padLeft(2, '0')}:${displayDate.minute.toString().padLeft(2, '0')}'}';
                         final peopleAvatars = avatarsForPeople(
                           personMap,
                           t.personUuids,

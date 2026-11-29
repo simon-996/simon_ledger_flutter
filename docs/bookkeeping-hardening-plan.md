@@ -142,22 +142,25 @@
 - Flutter：手记/编辑/AI 复核统一 512 字备注校验（不自动截断旧备注）；DAY 精度贯通本地 JSON、API、冲突快照与列表/详情/分享展示；切换账本前确认并清空未保存金额/备注/日期；统计先筛选再检查缺失汇率、年模式支持跨年导航；结算展示全部；搜索扩展到参与人/付款人/金额；详情页按 editor 仅本人流水显示编辑/删除，权限判断使用本地账号 UUID，离线时仍可识别自己的流水。
 - 本地存储：所有列表写入串行化，写入前仅用可解析的旧值更新 `<key>.backup`；主 key 损坏时回退备份，双副本损坏抛 `LocalStorageCorruptionException`，不再静默返回空列表。
 - 运维：新增 `simon-ledger-api/sql/audit_bookkeeping_legacy_rows.sql` 只读审计；SQL 009 默认 `TIME`，不批量改写历史时间。
-- 验证：后端 `mvn test` 608 项通过；Flutter `flutter analyze --no-fatal-infos` 0 issue；Flutter 全量 513 项测试通过（新增日期精度/本地备份恢复/双副本损坏/离线 editor 权限用例）；`flutter build apk --debug` 冒烟构建通过。
+- 验证：后端 `mvn test` 608 项通过；Flutter `flutter analyze --no-fatal-infos` 0 issue；Flutter 全量 515 项测试通过（新增日期精度/本地备份恢复/双副本损坏/离线 editor 权限/离线创建人用例）；`flutter build apk --debug` 冒烟构建通过。
 - 复验补丁（第二轮）：详情页权限由联网 `currentUserProvider` 改为本地 `authAccountUuidProvider`，断网时 editor 仍能编辑自己的流水；冲突详情页对旧快照缺失的 `datePrecision` 按 `TIME` 归一化，避免 null 与 `TIME` 被误判为差异；`DAY` 精度统一按设备本地时区归零，避免 UTC 跨日偏差。
+- 复验补丁（第三轮）：手记与 AI 复核在 `me()` 离线时用本地账号 UUID 补齐 `createdByUserUuid`，避免离线新流水同步前无法编辑；对升级前 `pendingSync` 且创建人为空的本地流水，按当前本地账号作用域识别归属；分享图日期改为本地时区并按 `DAY` 隐藏时分；审计脚本补充非法流水币种代码检查。
 
 ## 验收清单
 
 - [x] 删除参与人后，旧流水可编辑备注
 - [x] editor 看不到他人流水的编辑/删除入口；断网时仍能编辑/删除自己的流水
+- [x] 离线新建流水带本地账号创建人；升级前的空创建人 pending 流水仍可编辑
 - [x] 旧冲突快照缺失 `datePrecision` 时不会误报差异
 - [x] 513 字备注在保存前被拦截
 - [x] DAY 流水列表/详情不显示时间，旧流水仍为 TIME
+- [x] 分享图日期使用本地时区，DAY 不显示时分
 - [x] 切账本有未保存内容时确认清空
 - [x] 历史缺汇率不再阻塞当前筛选统计
 - [x] 年筛选可查看上一年
 - [x] 结算超过 5 条可全部查看/展开
 - [x] API 按人员筛选包含仅付款人
 - [x] 本地存储损坏可回退备份，不静默返回空
-- [x] 新写入拒绝未来日期/未配置币种，历史异常值可保留
+- [x] 新写入拒绝未来日期/未配置币种，历史异常值可保留；审计包含非法流水币种代码
 - [x] 搜索支持参与人/付款人/金额
 - [x] `flutter analyze` 0 issue，全量测试通过
