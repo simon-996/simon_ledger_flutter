@@ -34,13 +34,13 @@ class AccountTab extends ConsumerWidget {
         title: '账户',
         icon: Icons.account_circle_outlined,
       ),
-      error: (error, stackTrace) => _AuthPanel(
+      error: (error, stackTrace) => AuthPanel(
         errorText: FriendlyError.message(error, fallback: '暂时无法读取登录状态，请稍后重试。'),
       ),
       data: (token) {
         final isSignedIn = token != null && token.isValid;
         if (!isSignedIn) {
-          return const _AuthPanel();
+          return const AuthPanel();
         }
 
         final user = userAsync.value;
@@ -1234,7 +1234,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
     Navigator.of(
       context,
-    ).pop(LocalProfile(nickname: nickname, avatarIcon: _avatarIcon));
+    ).pop(widget.profile.copyWith(nickname: nickname, avatarIcon: _avatarIcon));
   }
 
   void _selectAvatar(String key) {
@@ -1683,16 +1683,17 @@ class _CloudImportDialogState extends ConsumerState<_CloudImportDialog> {
   }
 }
 
-class _AuthPanel extends ConsumerStatefulWidget {
-  const _AuthPanel({this.errorText});
+class AuthPanel extends ConsumerStatefulWidget {
+  const AuthPanel({super.key, this.errorText, this.onSignedIn});
 
   final String? errorText;
+  final VoidCallback? onSignedIn;
 
   @override
-  ConsumerState<_AuthPanel> createState() => _AuthPanelState();
+  ConsumerState<AuthPanel> createState() => _AuthPanelState();
 }
 
-class _AuthPanelState extends ConsumerState<_AuthPanel> {
+class _AuthPanelState extends ConsumerState<AuthPanel> {
   final _accountController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -1897,7 +1898,9 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
 
       if (!mounted) return;
       setState(() => _submitting = false);
-      await _showFirstAuthWelcomePrompt(isRegister: _isRegister);
+      if (widget.onSignedIn == null) {
+        await _showFirstAuthWelcomePrompt(isRegister: _isRegister);
+      }
 
       ref.invalidate(authTokenProvider);
       ref.invalidate(authAccountUuidProvider);
@@ -1905,6 +1908,7 @@ class _AuthPanelState extends ConsumerState<_AuthPanel> {
       ref.invalidate(currentUserProvider);
       ref.invalidate(ledgerProvider);
       ref.invalidate(ledgerStatsProvider);
+      widget.onSignedIn?.call();
     } catch (error) {
       if (!mounted) return;
       setState(() {

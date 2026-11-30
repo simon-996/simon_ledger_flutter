@@ -17,6 +17,9 @@ class ShareLedgerImageWidget extends StatelessWidget {
     this.summaryTransactions,
     required this.peoplePool,
     this.includeTransactions = true,
+    this.displayCurrency = 'CNY',
+    this.filterSummary,
+    this.rateSummary,
     this.pageIndex,
     this.totalPages,
   });
@@ -26,6 +29,9 @@ class ShareLedgerImageWidget extends StatelessWidget {
   final List<TransactionRecord>? summaryTransactions;
   final List<Person> peoplePool;
   final bool includeTransactions;
+  final String displayCurrency;
+  final String? filterSummary;
+  final String? rateSummary;
   final int? pageIndex;
   final int? totalPages;
 
@@ -33,26 +39,34 @@ class ShareLedgerImageWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final summary = summaryTransactions ?? transactions;
     final personMap = peopleByUuid(peoplePool);
+    double amountOf(TransactionRecord transaction) =>
+        transactionAmountForDisplay(transaction, ledger, displayCurrency);
+
     final totalExpense = summary
         .where((t) => t.type == 0)
-        .fold(0.0, (sum, t) => sum + transactionAmountInCny(t, ledger));
+        .fold(0.0, (sum, t) => sum + amountOf(t));
     final totalIncome = summary
         .where((t) => t.type == 1)
-        .fold(0.0, (sum, t) => sum + transactionAmountInCny(t, ledger));
+        .fold(0.0, (sum, t) => sum + amountOf(t));
     final balance = totalIncome - totalExpense;
-    final personBalances = calculatePersonTransactionStats(
+    final stats = calculatePersonTransactionStats(
       summary,
-      canonicalPersonUuidOf: (uuid) => personMap[uuid]?.remoteSyncUuid ?? uuid,
-      amountOf: (transaction) => transactionAmountInCny(transaction, ledger),
-    ).personBalances;
+      canonicalPersonUuidOf: (uuid) =>
+          canonicalPersonUuidFor(personMap[uuid], uuid),
+      amountOf: amountOf,
+    );
+    final personBalances = stats.personBalances;
     final peopleInImage = personBalances.keys.map((pid) {
       return personOrFallback(personMap, pid);
     }).toList();
 
-    final content = _ShareLedgerImageContent(
+    return _ShareLedgerImageContent(
       ledger: ledger,
       transactions: transactions,
       includeTransactions: includeTransactions,
+      displayCurrency: displayCurrency,
+      filterSummary: filterSummary,
+      rateSummary: rateSummary,
       pageIndex: pageIndex,
       totalPages: totalPages,
       personMap: personMap,
@@ -60,10 +74,9 @@ class ShareLedgerImageWidget extends StatelessWidget {
       totalIncome: totalIncome,
       balance: balance,
       personBalances: personBalances,
+      settlements: stats.settlements,
       peopleInImage: peopleInImage,
     );
-
-    return content;
   }
 }
 
@@ -72,6 +85,9 @@ class _ShareLedgerImageContent extends StatelessWidget {
     required this.ledger,
     required this.transactions,
     required this.includeTransactions,
+    required this.displayCurrency,
+    required this.filterSummary,
+    required this.rateSummary,
     required this.pageIndex,
     required this.totalPages,
     required this.personMap,
@@ -79,12 +95,16 @@ class _ShareLedgerImageContent extends StatelessWidget {
     required this.totalIncome,
     required this.balance,
     required this.personBalances,
+    required this.settlements,
     required this.peopleInImage,
   });
 
   final Ledger ledger;
   final List<TransactionRecord> transactions;
   final bool includeTransactions;
+  final String displayCurrency;
+  final String? filterSummary;
+  final String? rateSummary;
   final int? pageIndex;
   final int? totalPages;
   final Map<String, Person> personMap;
@@ -92,7 +112,10 @@ class _ShareLedgerImageContent extends StatelessWidget {
   final double totalIncome;
   final double balance;
   final Map<String, double> personBalances;
+  final List<PersonSettlement> settlements;
   final List<Person> peopleInImage;
+
+  bool get _isContinuation => pageIndex != null && pageIndex! > 1;
 
   @override
   Widget build(BuildContext context) {
@@ -108,256 +131,189 @@ class _ShareLedgerImageContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ShareCard(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-            child: Column(
-              children: [
-                Text(
-                  ledger.name,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: colorScheme.onSurface,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  ledger.displayCode,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.onSurfaceVariant,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '结余 (CNY)',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  balance.toStringAsFixed(2),
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w900,
-                    color: balanceColor,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ShareSummaryItem(
-                        label: '总收入',
-                        amount: totalIncome,
-                        color: colors.income,
-                      ),
+          if (_isContinuation)
+            _ShareContinuationHeader(
+              ledgerName: ledger.name,
+              pageIndex: pageIndex,
+              totalPages: totalPages,
+            )
+          else ...[
+            _ShareCard(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+              child: Column(
+                children: [
+                  Text(
+                    ledger.name,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSurface,
+                      letterSpacing: 0,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _ShareSummaryItem(
-                        label: '总支出',
-                        amount: totalExpense,
-                        color: colors.expense,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    ledger.displayCode,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onSurfaceVariant,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                  if (filterSummary != null &&
+                      filterSummary!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        filterSummary!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (peopleInImage.isNotEmpty)
-            _ShareCard(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: peopleInImage.map((p) {
-                  final pBalance = personBalances[p.uuid] ?? 0.0;
-                  final isPositive = pBalance >= 0;
-                  final amountColor = colors.amount(isPositive);
-                  return Container(
-                    width: 104,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 9,
-                      horizontal: 7,
+                  const SizedBox(height: 12),
+                  Text(
+                    '结余 ($displayCurrency)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
                     ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    balance.toStringAsFixed(2),
+                    style: TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w900,
+                      color: balanceColor,
+                      letterSpacing: 0,
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(p.avatar, style: const TextStyle(fontSize: 21)),
-                        const SizedBox(height: 5),
-                        Text(
-                          p.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          formatMoney('CNY', pBalance, signed: true),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: amountColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          if (includeTransactions) ...[
-            const SizedBox(height: 14),
-            _ShareCard(
-              padding: EdgeInsets.zero,
-              child: transactions.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.all(18),
-                      child: Center(
-                        child: Text(
-                          '暂无流水明细',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ShareSummaryItem(
+                          label: '总收入',
+                          amount: totalIncome,
+                          currency: displayCurrency,
+                          color: colors.income,
                         ),
                       ),
-                    )
-                  : Column(
-                      children: transactions.map((t) {
-                        final displayDate = TransactionDatePrecision.apply(
-                          t.createdAt.toLocal(),
-                          t.datePrecision,
-                        );
-                        final dateStr =
-                            '${displayDate.year}-${displayDate.month.toString().padLeft(2, '0')}-${displayDate.day.toString().padLeft(2, '0')}${TransactionDatePrecision.isDay(t.datePrecision) ? '' : ' ${displayDate.hour.toString().padLeft(2, '0')}:${displayDate.minute.toString().padLeft(2, '0')}'}';
-                        final peopleAvatars = avatarsForPeople(
-                          personMap,
-                          t.personUuids,
-                          fallbackAvatar: '?',
-                        );
-                        final amountColor = colors.transaction(t.type);
-
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: colorScheme.outlineVariant,
-                                width: 1,
-                              ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _ShareSummaryItem(
+                          label: '总支出',
+                          amount: totalExpense,
+                          currency: displayCurrency,
+                          color: colors.expense,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (rateSummary != null &&
+                      rateSummary!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      rateSummary!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (peopleInImage.isNotEmpty)
+              _ShareCard(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: peopleInImage.map((p) {
+                    final pBalance = personBalanceAmount(personBalances, p);
+                    final amountColor = colors.amount(pBalance >= 0);
+                    return Container(
+                      width: 104,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 9,
+                        horizontal: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(p.avatar, style: const TextStyle(fontSize: 21)),
+                          const SizedBox(height: 5),
+                          Text(
+                            p.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            t.category,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 15,
-                                              color: colorScheme.onSurface,
-                                            ),
-                                          ),
-                                        ),
-                                        if (peopleAvatars.isNotEmpty) ...[
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              peopleAvatars,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      dateStr,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    if (t.note.isNotEmpty) ...[
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        t.note,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 112,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerRight,
-                                  child: Text(
-                                    formatTransactionPrimaryAmount(t),
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                      color: amountColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 3),
+                          Text(
+                            formatMoney(
+                              displayCurrency,
+                              pBalance,
+                              signed: true,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: amountColor,
+                            ),
                           ),
-                        );
-                      }).toList(),
-                    ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            if (settlements.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _ShareSettlementCard(
+                settlements: settlements,
+                personMap: personMap,
+                currency: displayCurrency,
+              ),
+            ],
+          ],
+          if (includeTransactions) ...[
+            const SizedBox(height: 14),
+            _ShareTransactionsCard(
+              transactions: transactions,
+              personMap: personMap,
             ),
           ],
           const SizedBox(height: 22),
@@ -369,15 +325,288 @@ class _ShareLedgerImageContent extends StatelessWidget {
   }
 }
 
+class _ShareContinuationHeader extends StatelessWidget {
+  const _ShareContinuationHeader({
+    required this.ledgerName,
+    required this.pageIndex,
+    required this.totalPages,
+  });
+
+  final String ledgerName;
+  final int? pageIndex;
+  final int? totalPages;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final pageText = totalPages == null
+        ? ''
+        : ' · 第 ${pageIndex ?? 1}/${totalPages!} 页';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              ledgerName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+          Text(
+            '流水明细$pageText',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareSettlementCard extends StatelessWidget {
+  const _ShareSettlementCard({
+    required this.settlements,
+    required this.personMap,
+    required this.currency,
+  });
+
+  final List<PersonSettlement> settlements;
+  final Map<String, Person> personMap;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
+    return _ShareCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.swap_horiz_rounded, size: 18, color: colors.info),
+              const SizedBox(width: 6),
+              Text(
+                '代付结算',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                  color: colors.info,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '谁付给谁',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...settlements.map((settlement) {
+            final from = personOrFallback(personMap, settlement.fromPersonUuid);
+            final to = personOrFallback(personMap, settlement.toPersonUuid);
+            return Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${from.avatar} ${from.name} → ${to.avatar} ${to.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatMoney(currency, settlement.amount),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: colors.info,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareTransactionsCard extends StatelessWidget {
+  const _ShareTransactionsCard({
+    required this.transactions,
+    required this.personMap,
+  });
+
+  final List<TransactionRecord> transactions;
+  final Map<String, Person> personMap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
+    return _ShareCard(
+      padding: EdgeInsets.zero,
+      child: transactions.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(18),
+              child: Center(
+                child: Text(
+                  '暂无流水明细',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            )
+          : Column(
+              children: transactions.map((t) {
+                final displayDate = TransactionDatePrecision.apply(
+                  t.createdAt.toLocal(),
+                  t.datePrecision,
+                );
+                final dateStr =
+                    '${displayDate.year}-${displayDate.month.toString().padLeft(2, '0')}-${displayDate.day.toString().padLeft(2, '0')}${TransactionDatePrecision.isDay(t.datePrecision) ? '' : ' ${displayDate.hour.toString().padLeft(2, '0')}:${displayDate.minute.toString().padLeft(2, '0')}'}';
+                final peopleAvatars = avatarsForPeople(
+                  personMap,
+                  t.personUuids,
+                  fallbackAvatar: '?',
+                );
+                final amountColor = colors.transaction(t.type);
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: colorScheme.outlineVariant,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    t.category,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (peopleAvatars.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      peopleAvatars,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              dateStr,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (t.note.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                t.note,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            formatTransactionPrimaryAmount(t),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              color: amountColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+}
+
 class _ShareSummaryItem extends StatelessWidget {
   const _ShareSummaryItem({
     required this.label,
     required this.amount,
+    required this.currency,
     required this.color,
   });
 
   final String label;
   final double amount;
+  final String currency;
   final Color color;
 
   @override
@@ -391,9 +620,9 @@ class _ShareSummaryItem extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            label,
+            '$label · $currency',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               color: color,
               fontWeight: FontWeight.w800,
             ),

@@ -67,6 +67,20 @@ void main() {
     expect(apiClient.requestedIdempotencyKey, startsWith('regenerate-invite-'));
   });
 
+  test('regenerate invite forwards a caller-owned operation id', () async {
+    final apiClient = _InviteApiClient();
+    final repository = InviteRepository(apiClient);
+
+    await repository.regenerateInvite(
+      'ledger-uuid',
+      days: 3,
+      maxUses: 5,
+      operationId: 'retry-safe-operation',
+    );
+
+    expect(apiClient.requestedIdempotencyKey, 'retry-safe-operation');
+  });
+
   test('exhausted invite cannot be joined', () {
     final invite = LedgerInvite.fromJson({..._inviteJson, 'usedCount': 20});
 

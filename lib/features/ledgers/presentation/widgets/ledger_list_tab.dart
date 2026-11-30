@@ -213,6 +213,8 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
             canReorder: !searching && visibleLedgers.length > 1,
             canEdit: ledger.canManageSettings,
             canShare: isCloudMode && ledger.canInviteMembers,
+            canRemove: ledger.canRemoveFromList,
+            onRemove: () => _confirmDelete(ledger),
             canSync:
                 isCloudMode &&
                 (ledger.isGuestLocal || syncStatus.value?.hasPending == true),
@@ -654,7 +656,7 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
   }
 }
 
-enum _LedgerAction { details, edit, share }
+enum _LedgerAction { details, edit, share, remove }
 
 class _LedgerCard extends StatelessWidget {
   const _LedgerCard({
@@ -675,6 +677,8 @@ class _LedgerCard extends StatelessWidget {
     required this.canReorder,
     required this.canEdit,
     required this.canShare,
+    required this.canRemove,
+    required this.onRemove,
     required this.canSync,
   });
 
@@ -695,6 +699,8 @@ class _LedgerCard extends StatelessWidget {
   final bool canReorder;
   final bool canEdit;
   final bool canShare;
+  final bool canRemove;
+  final VoidCallback onRemove;
   final bool canSync;
 
   @override
@@ -890,6 +896,8 @@ class _LedgerCard extends StatelessWidget {
                                       onEdit();
                                     case _LedgerAction.share:
                                       onShare();
+                                    case _LedgerAction.remove:
+                                      onRemove();
                                   }
                                 },
                                 itemBuilder: (context) => [
@@ -926,6 +934,25 @@ class _LedgerCard extends StatelessWidget {
                                       child: _LedgerMenuItem(
                                         icon: Icons.ios_share_rounded,
                                         label: '分享邀请',
+                                      ),
+                                    ),
+                                  if (canRemove)
+                                    PopupMenuItem(
+                                      value: _LedgerAction.remove,
+                                      height: 52,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: _LedgerMenuItem(
+                                        icon: _isLeaveLedgerAction(ledger)
+                                            ? Icons.logout_rounded
+                                            : Icons.delete_outline_rounded,
+                                        label: _isLeaveLedgerAction(ledger)
+                                            ? '退出账本'
+                                            : '删除账本',
+                                        color: _isLeaveLedgerAction(ledger)
+                                            ? colorScheme.primary
+                                            : colorScheme.error,
                                       ),
                                     ),
                                 ],
@@ -1198,23 +1225,26 @@ class _SyncMetaChip extends StatelessWidget {
 }
 
 class _LedgerMenuItem extends StatelessWidget {
-  const _LedgerMenuItem({required this.icon, required this.label});
+  const _LedgerMenuItem({required this.icon, required this.label, this.color});
 
   final IconData icon;
   final String label;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final effectiveColor = color ?? colorScheme.onSurfaceVariant;
     return Row(
       children: [
-        Icon(icon, size: 20, color: colorScheme.onSurfaceVariant),
+        Icon(icon, size: 20, color: effectiveColor),
         const SizedBox(width: 12),
         Text(
           label,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: AppTheme.headingWeight),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: AppTheme.headingWeight,
+            color: color,
+          ),
         ),
       ],
     );

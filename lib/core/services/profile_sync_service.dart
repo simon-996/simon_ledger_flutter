@@ -56,6 +56,7 @@ class ProfileSyncService {
     final linkedUserUuid = canSync ? await _tokenStore.readAccountUuid() : null;
     final operationId = canSync ? _operationId() : null;
     final localProfile = profile.copyWith(
+      remoteVersion: previous.remoteVersion,
       pendingSync: canSync,
       pendingOperationId: operationId,
       syncError: null,

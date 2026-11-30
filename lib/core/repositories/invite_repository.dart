@@ -73,14 +73,14 @@ class LedgerInvite {
     };
     return LedgerInvite(
       code: map['code'].toString(),
-      ledgerUuid: map['ledgerUuid'].toString(),
-      ledgerName: map['ledgerName'].toString(),
+      ledgerUuid: map['ledgerUuid']?.toString() ?? '',
+      ledgerName: map['ledgerName']?.toString() ?? '',
       ledgerBaseCurrencyCode:
           map['ledgerBaseCurrencyCode']?.toString() ?? 'CNY',
       ledgerMemberCount:
           (map['ledgerMemberCount'] as num?)?.toInt() ?? members.length,
       ledgerMembers: members,
-      role: map['role'].toString(),
+      role: map['role']?.toString() ?? '',
       maxUses: (map['maxUses'] as num?)?.toInt(),
       usedCount: (map['usedCount'] as num?)?.toInt() ?? 0,
       expiresAt:
@@ -149,17 +149,18 @@ class InviteRepository {
     String ledgerUuid, {
     required int days,
     required int maxUses,
+    String? operationId,
   }) {
     return _apiClient.post<LedgerInvite>(
       '/api/ledgers/$ledgerUuid/invites/regenerate',
       data: {'role': 'editor', 'days': days, 'maxUses': maxUses},
       idempotencyKey:
-          'regenerate-invite-$ledgerUuid-${DateTime.now().microsecondsSinceEpoch}',
+          operationId ?? 'regenerate-invite-$ledgerUuid-${_newUuid()}',
       fromJson: LedgerInvite.fromJson,
     );
   }
 
-  Future<LedgerInvite> createInvite(String ledgerUuid) {
+  Future<LedgerInvite> createInvite(String ledgerUuid, {String? operationId}) {
     final expiresAt = DateTime.now().add(const Duration(days: 7));
     return _apiClient.post<LedgerInvite>(
       '/api/ledgers/$ledgerUuid/invites',
@@ -168,8 +169,7 @@ class InviteRepository {
         'maxUses': 20,
         'expiresAt': expiresAt.toIso8601String(),
       },
-      idempotencyKey:
-          'create-invite-$ledgerUuid-${DateTime.now().microsecondsSinceEpoch}',
+      idempotencyKey: operationId ?? 'create-invite-$ledgerUuid-${_newUuid()}',
       fromJson: LedgerInvite.fromJson,
     );
   }

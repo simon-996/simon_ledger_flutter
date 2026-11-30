@@ -421,12 +421,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
 
               final personStats = calculatePersonTransactionStats(
                 sortedTransactions,
-                canonicalPersonUuidOf: (uuid) =>
-                    peopleAsyncValue.value
-                        ?.where((person) => person.uuid == uuid)
-                        .firstOrNull
-                        ?.remoteSyncUuid ??
-                    uuid,
+                canonicalPersonUuidOf: (uuid) => canonicalPersonUuidFor(
+                  peopleAsyncValue.value
+                      ?.where((person) => person.uuid == uuid)
+                      .firstOrNull,
+                  uuid,
+                ),
                 amountOf: (transaction) => transactionAmountForDisplay(
                   transaction,
                   currentLedger,
@@ -582,8 +582,10 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                     const SizedBox(width: 10),
                                 itemBuilder: (context, index) {
                                   final p = peopleInLedger[index];
-                                  final pBalance =
-                                      personBalances[p.uuid] ?? 0.0;
+                                  final pBalance = personBalanceAmount(
+                                    personBalances,
+                                    p,
+                                  );
                                   return AppAnimatedEntry(
                                     delay: Duration(
                                       milliseconds:
@@ -716,17 +718,22 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                               syncStatus: _syncStatusFor(t),
                               syncError: t.syncError,
                               compactSyncStatus: true,
-                              onTap: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (context) => TransactionDetailSheet(
-                                    transaction: t,
-                                    peoplePool: peoplePool,
-                                    ledger: currentLedger,
-                                  ),
-                                );
+                              onTap: () async {
+                                final deleted =
+                                    await showModalBottomSheet<bool>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.transparent,
+                                      builder: (context) =>
+                                          TransactionDetailSheet(
+                                            transaction: t,
+                                            peoplePool: peoplePool,
+                                            ledger: currentLedger,
+                                          ),
+                                    );
+                                if (deleted == true && context.mounted) {
+                                  AppNotice.success(context, '明细已删除');
+                                }
                               },
                             ),
                           );

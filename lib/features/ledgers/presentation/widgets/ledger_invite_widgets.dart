@@ -10,6 +10,7 @@ import '../../../../core/services/invite_link_service.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../presentation/providers/ledger_provider.dart';
 import '../../presentation/providers/ledger_stats_provider.dart';
+import '../../../auth/presentation/screens/auth_gate_page.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 
 Future<void> showLedgerInviteShareSheet({
@@ -56,6 +57,7 @@ class _LedgerInviteShareSheetState
   int _maxUses = 5;
   bool _generating = false;
   String? _errorText;
+  String? _regenerateOperationId;
 
   @override
   void initState() {
@@ -196,7 +198,10 @@ class _LedgerInviteShareSheetState
         selected: {_days},
         onSelectionChanged: _generating
             ? null
-            : (values) => setState(() => _days = values.single),
+            : (values) => setState(() {
+                _days = values.single;
+                _regenerateOperationId = null;
+              }),
       ),
       const SizedBox(height: 16),
       Text(
@@ -217,7 +222,10 @@ class _LedgerInviteShareSheetState
             IconButton.filledTonal(
               onPressed: _generating || _maxUses <= 1
                   ? null
-                  : () => setState(() => _maxUses -= 1),
+                  : () => setState(() {
+                      _maxUses -= 1;
+                      _regenerateOperationId = null;
+                    }),
               icon: const Icon(Icons.remove_rounded),
               tooltip: '减少次数',
             ),
@@ -233,7 +241,10 @@ class _LedgerInviteShareSheetState
             IconButton.filledTonal(
               onPressed: _generating || _maxUses >= _maxUseLimit
                   ? null
-                  : () => setState(() => _maxUses += 1),
+                  : () => setState(() {
+                      _maxUses += 1;
+                      _regenerateOperationId = null;
+                    }),
               icon: const Icon(Icons.add_rounded),
               tooltip: '增加次数',
             ),
@@ -305,6 +316,8 @@ class _LedgerInviteShareSheetState
       _errorText = null;
     });
     try {
+      final operationId = _regenerateOperationId ??=
+          'regenerate-invite-${widget.ledgerUuid}-${DateTime.now().microsecondsSinceEpoch}';
       final invite =
           await (widget.onRegenerate?.call(_days, _maxUses) ??
               ref
@@ -313,8 +326,10 @@ class _LedgerInviteShareSheetState
                     widget.ledgerUuid,
                     days: _days,
                     maxUses: _maxUses,
+                    operationId: operationId,
                   ));
       if (!mounted) return;
+      _regenerateOperationId = null;
       setState(() {
         _invite = invite;
         _configuring = false;
@@ -622,9 +637,14 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
     }
   }
 
-  void _openLogin() {
+  Future<void> _openLogin() async {
     AppNotice.info(context, '请先登录，完成后返回此页面继续加入');
-    Navigator.of(context).pushNamed('/account');
+    final signedIn = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const AuthGatePage()));
+    if (signedIn == true && mounted) {
+      await _load();
+    }
   }
 
   Future<void> _join() async {

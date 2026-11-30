@@ -35,6 +35,38 @@ Person personOrFallback(
         ..avatar = avatar);
 }
 
+/// Stable identity for balance and settlement aggregation.
+///
+/// A person record may exist several times while a local self row, its
+/// pending-upload copy and its remote copy coexist. The linked account UUID
+/// identifies all of them as the same person, even when only some rows have a
+/// synced remote UUID yet.
+String canonicalPersonUuidFor(Person? person, String fallback) {
+  final linkedUserUuid = person?.linkedUserUuid;
+  if (linkedUserUuid != null && linkedUserUuid.isNotEmpty) {
+    return linkedUserUuid;
+  }
+  final remoteUuid = person?.syncedRemoteUuid;
+  if (remoteUuid != null && remoteUuid.isNotEmpty) {
+    return remoteUuid;
+  }
+  return person?.uuid ?? fallback;
+}
+
+/// Reads a balance calculated with canonical person keys while still
+/// supporting legacy local-only people keys.
+double personBalanceAmount(Map<String, double> balances, Person person) {
+  final canonical = canonicalPersonUuidFor(person, person.uuid);
+  final canonicalBalance = balances[canonical];
+  if (canonicalBalance != null) return canonicalBalance;
+  final remoteUuid = person.syncedRemoteUuid;
+  if (remoteUuid != null && remoteUuid.isNotEmpty) {
+    final remoteBalance = balances[remoteUuid];
+    if (remoteBalance != null) return remoteBalance;
+  }
+  return balances[person.uuid] ?? 0.0;
+}
+
 String avatarsForPeople(
   Map<String, Person> peopleByUuid,
   Iterable<String> uuids, {

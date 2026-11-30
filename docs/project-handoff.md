@@ -150,6 +150,7 @@ npm run build
 
 - [产品功能说明](product-features.md)
 - [UI 方向](ui-direction.md)
+- [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md)
 - [账本邀请功能](ledger-invite-feature.md)
 - [邀请链接部署](invite-link-deployment.md)
 

@@ -48,6 +48,8 @@ PersonTransactionStats calculatePersonTransactionStats(
   double Function(TransactionRecord transaction)? amountOf,
   String Function(String uuid)? canonicalPersonUuidOf,
 }) {
+  String canonical(String uuid) => canonicalPersonUuidOf?.call(uuid) ?? uuid;
+
   final personBalances = <String, int>{};
   final netSettlementMap = <String, int>{};
 
@@ -56,11 +58,16 @@ PersonTransactionStats calculatePersonTransactionStats(
 
     final amount = amountOf?.call(transaction) ?? transaction.amount;
     final cents = moneyMinorUnits(amount);
-    final shares = splitMoneyMinorUnits(
+    final rawShares = splitMoneyMinorUnits(
       amount,
       transaction.personUuids,
       canonicalPersonUuidOf: canonicalPersonUuidOf,
     );
+    final shares = <String, int>{};
+    for (final entry in rawShares.entries) {
+      final personUuid = canonical(entry.key);
+      shares[personUuid] = (shares[personUuid] ?? 0) + entry.value;
+    }
     final people = shares.keys;
 
     if (transaction.type == 1) {
@@ -71,8 +78,12 @@ PersonTransactionStats calculatePersonTransactionStats(
       continue;
     }
 
-    final payerPersonUuid = transaction.payerPersonUuid;
-    if (payerPersonUuid == null || payerPersonUuid.isEmpty) {
+    final rawPayerPersonUuid = transaction.payerPersonUuid;
+    final payerPersonUuid =
+        rawPayerPersonUuid == null || rawPayerPersonUuid.isEmpty
+        ? null
+        : canonical(rawPayerPersonUuid);
+    if (payerPersonUuid == null) {
       for (final personUuid in people) {
         personBalances[personUuid] =
             (personBalances[personUuid] ?? 0) - shares[personUuid]!;

@@ -162,8 +162,8 @@ void main() {
     expect(textColor('收入'), colors.income);
     expect(textColor('42.00'), colors.income);
     expect(textColor('-18.00'), colors.expense);
-    expect(textColor('总收入'), colors.income);
-    expect(textColor('总支出'), colors.expense);
+    expect(textColor('总收入 · CNY'), colors.income);
+    expect(textColor('总支出 · CNY'), colors.expense);
     expect(textColor('结余 (CNY)'), scheme.onSurfaceVariant);
   });
 
