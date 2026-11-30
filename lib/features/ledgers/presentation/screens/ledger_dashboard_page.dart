@@ -122,41 +122,73 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       AppNotice.info(context, error.message);
       return;
     }
+    final currencyOptions = supportedCurrenciesForLedger(widget.ledger);
+    var shareCurrency = currencyOptions.contains(_displayCurrency)
+        ? _displayCurrency
+        : 'CNY';
+    final dateFiltered = _hasActiveFilters;
     final includeTransactions = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('分享账本', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                _hasActiveFilters ? '将按当前搜索和筛选结果导出' : '选择导出的图片内容',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('分享账本', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  dateFiltered ? '将按当前搜索和筛选结果导出' : '选择导出的图片内容',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _ShareOptionTile(
-                icon: Icons.account_balance_wallet_outlined,
-                title: '只分享账本概览',
-                subtitle: '包含结余、收入支出和人员结算',
-                onTap: () => Navigator.of(context).pop(false),
-              ),
-              const SizedBox(height: 10),
-              _ShareOptionTile(
-                icon: Icons.receipt_long_outlined,
-                title: '分享概览和流水',
-                subtitle: transactions.isEmpty
-                    ? '当前没有流水，会导出空明细状态'
-                    : '包含当前 ${transactions.length} 条流水明细',
-                onTap: () => Navigator.of(context).pop(true),
-              ),
-            ],
+                if (currencyOptions.length > 1) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '汇总币种',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: currencyOptions
+                        .map(
+                          (currency) => ChoiceChip(
+                            key: ValueKey('share-currency-$currency'),
+                            label: Text(currency),
+                            selected: shareCurrency == currency,
+                            onSelected: (_) =>
+                                setSheetState(() => shareCurrency = currency),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                _ShareOptionTile(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: '只分享账本概览',
+                  subtitle: '包含结余、收入支出和人员结算',
+                  onTap: () => Navigator.of(context).pop(false),
+                ),
+                const SizedBox(height: 10),
+                _ShareOptionTile(
+                  icon: Icons.receipt_long_outlined,
+                  title: '分享概览和流水',
+                  subtitle: transactions.isEmpty
+                      ? '当前没有流水，会导出空明细状态'
+                      : '包含当前 ${transactions.length} 条流水明细',
+                  onTap: () => Navigator.of(context).pop(true),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -170,6 +202,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       transactions: transactions,
       peoplePool: peoplePool,
       includeTransactions: includeTransactions,
+      displayCurrency: shareCurrency,
     );
   }
 
@@ -177,6 +210,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     required List<TransactionRecord> transactions,
     required List<Person> peoplePool,
     required bool includeTransactions,
+    required String displayCurrency,
   }) async {
     setState(() {
       _isGeneratingImage = true;
@@ -237,6 +271,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             summaryTransactions: transactions,
             peoplePool: peoplePool,
             includeTransactions: includeTransactions,
+            displayCurrency: displayCurrency,
+            filterSummary: _hasActiveFilters ? '筛选：$_filterDescription' : null,
+            rateSummary: _shareRateSummary(displayCurrency),
             pageIndex: includeTransactions ? i + 1 : null,
             totalPages: includeTransactions ? pages.length : null,
           ),
@@ -410,7 +447,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                   filteredTransactions,
                   amountOf: amountOf,
                   canonicalPersonUuidOf: (uuid) =>
-                      canonicalPeople[uuid]?.remoteSyncUuid ?? uuid,
+                      canonicalPersonUuidFor(canonicalPeople[uuid], uuid),
                 )
               : PersonTransactionStats(personBalances: {}, settlements: []);
           final personBalances = personStats.personBalances;
@@ -429,6 +466,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
               final personMap = peopleByUuid(peoplePool);
               final peopleInLedger = _dashboardPersonIds(
                 transactions,
+                personMap,
               ).map((pid) => personOrFallback(personMap, pid)).toList();
 
               final summaryOverview = Padding(
@@ -573,7 +611,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                       itemBuilder: (context, index) {
                         final p = peopleInLedger[index];
                         final pBalance = calculationError == null
-                            ? personBalances[p.uuid] ?? 0.0
+                            ? personBalanceAmount(personBalances, p)
                             : double.nan;
                         return AppAnimatedEntry(
                           delay: Duration(
@@ -799,18 +837,22 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                 syncStatus: _syncStatusFor(t),
                                 syncError: t.syncError,
                                 onLongPress: null,
-                                onTap: () {
-                                  showModalBottomSheet(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    backgroundColor: Colors.transparent,
-                                    builder: (context) =>
-                                        TransactionDetailSheet(
-                                          transaction: t,
-                                          peoplePool: peoplePool,
-                                          ledger: widget.ledger,
-                                        ),
-                                  );
+                                onTap: () async {
+                                  final deleted =
+                                      await showModalBottomSheet<bool>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (context) =>
+                                            TransactionDetailSheet(
+                                              transaction: t,
+                                              peoplePool: peoplePool,
+                                              ledger: widget.ledger,
+                                            ),
+                                      );
+                                  if (deleted == true && context.mounted) {
+                                    AppNotice.success(context, '明细已删除');
+                                  }
                                 },
                               ),
                             ),
@@ -960,6 +1002,17 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
 
   bool get _hasActiveFilters => _activeFilterCount > 0;
 
+  String? _shareRateSummary(String displayCurrency) {
+    final base = widget.ledger.baseCurrencyCode.trim().toUpperCase();
+    if ((base.isEmpty || base == 'CNY') && displayCurrency == 'CNY') {
+      return null;
+    }
+    final rate = widget.ledger.exchangeRateToCNY;
+    if (!rate.isFinite || rate <= 0) return null;
+    return '账本参考汇率：1 ${base.isEmpty ? 'CNY' : base} = ${rate.toStringAsFixed(4)} CNY'
+        ' · 汇总币种 $displayCurrency';
+  }
+
   void _clearTransactionFilters() {
     setState(() {
       _selectedFilterPersonUuids.clear();
@@ -1008,15 +1061,25 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       ..sort();
   }
 
-  List<String> _dashboardPersonIds(List<TransactionRecord> transactions) {
-    final ids = <String>{
-      ...widget.ledger.personUuids,
-      for (final transaction in transactions) ...transaction.personUuids,
-      for (final transaction in transactions)
-        if (transaction.payerPersonUuid != null &&
-            transaction.payerPersonUuid!.isNotEmpty)
-          transaction.payerPersonUuid!,
-    };
+  List<String> _dashboardPersonIds(
+    List<TransactionRecord> transactions,
+    Map<String, Person> personMap,
+  ) {
+    final ids = <String>{};
+    void add(String uuid) {
+      ids.add(canonicalPersonUuidFor(personMap[uuid], uuid));
+    }
+
+    for (final uuid in widget.ledger.personUuids) {
+      add(uuid);
+    }
+    for (final transaction in transactions) {
+      for (final uuid in transaction.personUuids) {
+        add(uuid);
+      }
+      final payer = transaction.payerPersonUuid;
+      if (payer != null && payer.isNotEmpty) add(payer);
+    }
     return ids.toList();
   }
 }

@@ -44,6 +44,25 @@ void main() {
       expect(lookup['remote-alice'], same(remoteAlice));
     });
 
+    test('collapses local, pending-copy and remote records of one account', () {
+      final localSelf = _person('self:account', 'Simon', 'S')
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-simon';
+      final pendingCopy = _person('self', 'Simon', 'S')
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-simon'
+        ..syncedRemoteUuid = 'remote-simon';
+      final remoteCopy = _person('remote-simon', 'Simon', 'S')
+        ..linkedUserUuid = 'user-simon';
+
+      expect(canonicalPersonUuidFor(localSelf, localSelf.uuid), 'user-simon');
+      expect(
+        canonicalPersonUuidFor(pendingCopy, pendingCopy.uuid),
+        'user-simon',
+      );
+      expect(canonicalPersonUuidFor(remoteCopy, remoteCopy.uuid), 'user-simon');
+    });
+
     test('returns fallback person when uuid is missing', () {
       final fallback = personOrFallback(peopleByUuid([]), 'missing');
 

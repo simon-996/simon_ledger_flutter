@@ -14,7 +14,7 @@ import '../../../../core/widgets/app_components.dart';
 import '../providers/transaction_provider.dart';
 import 'edit_transaction_sheet.dart';
 
-class TransactionDetailSheet extends ConsumerWidget {
+class TransactionDetailSheet extends ConsumerStatefulWidget {
   const TransactionDetailSheet({
     super.key,
     required this.transaction,
@@ -27,7 +27,19 @@ class TransactionDetailSheet extends ConsumerWidget {
   final Ledger ledger;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionDetailSheet> createState() =>
+      _TransactionDetailSheetState();
+}
+
+class _TransactionDetailSheetState
+    extends ConsumerState<TransactionDetailSheet> {
+  bool _deleting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final transaction = widget.transaction;
+    final ledger = widget.ledger;
+    final peoplePool = widget.peoplePool;
     final local = transaction.createdAt.toLocal();
     String two(int value) => value.toString().padLeft(2, '0');
     final dateStr = TransactionDatePrecision.isDay(transaction.datePrecision)
@@ -71,7 +83,7 @@ class TransactionDetailSheet extends ConsumerWidget {
         transaction.amount,
         transaction.personUuids,
         canonicalPersonUuidOf: (uuid) =>
-            personMap[uuid]?.remoteSyncUuid ?? uuid,
+            canonicalPersonUuidFor(personMap[uuid], uuid),
       );
     } on FormatException catch (error) {
       splitError = error.message;
@@ -167,53 +179,18 @@ class TransactionDetailSheet extends ConsumerWidget {
                       },
                     ),
                     IconButton(
-                      tooltip: '删除',
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        color: colorScheme.error,
-                      ),
-                      onPressed: () async {
-                        final noticeContext = context;
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('删除明细'),
-                            content: const Text('确定要删除这条记账明细吗？'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('取消'),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: colorScheme.error,
-                                ),
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('删除'),
-                              ),
-                            ],
-                          ),
-                        );
-
-                        if (confirm == true && context.mounted) {
-                          Navigator.pop(context);
-                          try {
-                            await ref
-                                .read(transactionProvider(ledger.uuid).notifier)
-                                .deleteTransaction(transaction.uuid);
-                          } catch (e) {
-                            if (noticeContext.mounted) {
-                              AppNotice.error(
-                                noticeContext,
-                                FriendlyError.message(
-                                  e,
-                                  fallback: '删除失败，请稍后重试。',
-                                ),
-                              );
-                            }
-                          }
-                        }
-                      },
+                      tooltip: _deleting ? '删除中' : '删除',
+                      icon: _deleting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              Icons.delete_outline_rounded,
+                              color: colorScheme.error,
+                            ),
+                      onPressed: _deleting ? null : _deleteTransaction,
                     ),
                   ],
                 ],
@@ -363,6 +340,47 @@ class TransactionDetailSheet extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _deleteTransaction() async {
+    if (_deleting) return;
+    final colorScheme = Theme.of(context).colorScheme;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除明细'),
+        content: const Text('确定要删除这条记账明细吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await ref
+          .read(transactionProvider(widget.ledger.uuid).notifier)
+          .deleteTransaction(widget.transaction.uuid);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      AppNotice.error(
+        context,
+        FriendlyError.message(error, fallback: '删除失败，请稍后重试。'),
+      );
+    }
   }
 
   Widget _buildDetailRow(

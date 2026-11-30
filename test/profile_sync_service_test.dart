@@ -81,6 +81,35 @@ void main() {
     },
   );
 
+  test('repeated profile saves keep incrementing the remote version', () async {
+    SharedPreferences.setMockInitialValues({});
+    const store = LocalProfileStore();
+    final tokenStore = TokenStore();
+    await tokenStore.save(
+      const AuthToken(name: 'Authorization', value: 'token'),
+    );
+    await tokenStore.saveAccountUuid('user-1');
+    await store.save(
+      const LocalProfile(nickname: '旧昵称', avatarIcon: 'face', remoteVersion: 4),
+    );
+    final service = ProfileSyncService(
+      localProfileStore: store,
+      tokenStore: tokenStore,
+      authRepository: _FakeAuthRepository(),
+      database: DatabaseService(),
+    );
+
+    for (var attempt = 1; attempt <= 3; attempt += 1) {
+      final result = await service.saveProfile(
+        LocalProfile(nickname: '新昵称$attempt', avatarIcon: 'star'),
+      );
+      expect(result.status, ProfileSyncStatus.synced);
+    }
+
+    final saved = await store.read();
+    expect(saved.remoteVersion, 7);
+  });
+
   test(
     'structured profile conflict leaves the edit for manual review',
     () async {

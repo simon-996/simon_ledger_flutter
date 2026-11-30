@@ -8,7 +8,11 @@ import '../../../../core/network/friendly_error.dart';
 import '../../../../core/services/conflict_coordinator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../ledgers/presentation/providers/ledger_provider.dart';
+import '../../../ledgers/presentation/providers/ledger_stats_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
+import '../../../transactions/presentation/providers/transaction_provider.dart';
 
 typedef KeepLocalConflict =
     Future<ConflictResolutionOutcome> Function(String id);
@@ -276,6 +280,16 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
   void _invalidateConflictState() {
     ref.invalidate(conflictRecordsProvider);
     ref.invalidate(syncOverviewProvider);
+    ref.invalidate(ledgerProvider);
+    ref.invalidate(ledgerStatsProvider);
+    ref.invalidate(currentUserProvider);
+    ref.invalidate(localProfileProvider);
+    ref.invalidate(personProvider);
+    ref.invalidate(cachedPeopleProvider);
+    final ledgerUuid = _record.ledgerUuid;
+    if (ledgerUuid != null && ledgerUuid.isNotEmpty) {
+      ref.invalidate(transactionProvider(ledgerUuid));
+    }
   }
 }
 

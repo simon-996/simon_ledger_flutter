@@ -495,10 +495,7 @@ void main() {
     expect(decoration.color, isNull);
     expect(decoration.gradient, isNotNull);
     expect(borderRadius.topLeft.x, 28);
-    expect(
-      border.top.color,
-      Colors.white.withValues(alpha: 0.64),
-    );
+    expect(border.top.color, Colors.white.withValues(alpha: 0.64));
     expect(decoration.boxShadow, isNotEmpty);
   });
 
@@ -697,6 +694,56 @@ void main() {
 
       expect(find.text('账本已删除'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
+    },
+  );
+
+  testWidgets(
+    'phone layout exposes delete and leave from the ledger menu when swipe is disabled',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = DatabaseService();
+      final ledger = Ledger()
+        ..uuid = 'phone-ledger'
+        ..name = '手机账本'
+        ..baseCurrencyCode = 'CNY';
+      await database.saveLedger(ledger);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(database),
+            authTokenProvider.overrideWith((ref) async => null),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: LedgerListTab(
+                ledgers: [ledger],
+                ledgerStats: const {},
+                onTap: (_) {},
+                onEdit: (_) {},
+                onShare: (_) async {},
+                onDelete: (_) async {},
+                onCreate: () {},
+                onSync: (_) async {},
+                autoSyncEnabled: false,
+                enableSwipeActions: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('账本操作'));
+      await tester.pumpAndSettle();
+      expect(find.text('删除账本'), findsOneWidget);
+
+      await tester.tap(find.text('删除账本'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('删除后，本机中的账本和流水会立即移除。'), findsOneWidget);
     },
   );
 

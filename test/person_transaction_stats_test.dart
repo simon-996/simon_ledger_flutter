@@ -1,9 +1,49 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simon_ledger_flutter/core/models/person.dart';
+import 'package:simon_ledger_flutter/core/models/person_lookup.dart';
 import 'package:simon_ledger_flutter/core/models/person_transaction_stats.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 
 void main() {
   group('calculatePersonTransactionStats', () {
+    test(
+      'three local copies of one linked account produce one balance key',
+      () {
+        final people = peopleByUuid([
+          Person()
+            ..uuid = 'self:account'
+            ..name = 'Simon'
+            ..isLocalSelf = true
+            ..linkedUserUuid = 'user-simon',
+          Person()
+            ..uuid = 'self'
+            ..name = 'Simon'
+            ..isLocalSelf = true
+            ..linkedUserUuid = 'user-simon'
+            ..syncedRemoteUuid = 'remote-simon',
+          Person()
+            ..uuid = 'remote-simon'
+            ..name = 'Simon'
+            ..linkedUserUuid = 'user-simon',
+        ]);
+
+        final stats = calculatePersonTransactionStats(
+          [
+            _transaction(
+              amount: 100,
+              people: ['self:account'],
+              payer: 'remote-simon',
+            ),
+          ],
+          canonicalPersonUuidOf: (uuid) =>
+              canonicalPersonUuidFor(people[uuid], uuid),
+        );
+
+        expect(stats.personBalances, {'user-simon': 0});
+        expect(stats.settlements, isEmpty);
+      },
+    );
+
     test('splits cents deterministically and conserves personal advances', () {
       final stats = calculatePersonTransactionStats([
         _transaction(amount: 100, people: ['c', 'b', 'a'], payer: 'a'),
@@ -22,7 +62,7 @@ void main() {
     });
 
     test(
-      'allocates remainder cents by canonical identity while retaining local output keys',
+      'allocates remainder cents by canonical identity and outputs canonical keys',
       () {
         final remoteByLocal = {'local-a': 'remote-z', 'local-b': 'remote-a'};
         final stats = calculatePersonTransactionStats([
@@ -34,20 +74,37 @@ void main() {
         ], canonicalPersonUuidOf: (uuid) => remoteByLocal[uuid] ?? uuid);
         expect(stats.personBalances, {
           'local-payer': 0.01,
-          'local-b': -0.01,
-          'local-a': 0,
+          'remote-a': -0.01,
+          'remote-z': 0,
         });
-        expect(stats.settlements.single.fromPersonUuid, 'local-b');
+        expect(stats.settlements.single.fromPersonUuid, 'remote-a');
         expect(stats.settlements.single.toPersonUuid, 'local-payer');
         expect(stats.settlements.single.amount, 0.01);
       },
     );
 
+    test('merges local and remote keys for the same person', () {
+      final remoteByLocal = {'local-a': 'remote-a', 'local-a-old': 'remote-a'};
+      final stats = calculatePersonTransactionStats([
+        _transaction(
+          amount: 10,
+          people: ['local-a', 'local-a-old', 'local-b'],
+          payer: 'local-a-old',
+        ),
+      ], canonicalPersonUuidOf: (uuid) => remoteByLocal[uuid] ?? uuid);
+      expect(stats.personBalances.keys, containsAll(['remote-a', 'local-b']));
+      expect(
+        stats.personBalances.values.fold<double>(0, (sum, v) => sum + v),
+        0,
+      );
+      expect(stats.personBalances['remote-a'], closeTo(3.33, 0.011));
+    });
+
     test('breaks equal canonical identity ties by local UUID', () {
       final stats = calculatePersonTransactionStats([
         _transaction(amount: 0.01, people: ['local-b', 'local-a']),
       ], canonicalPersonUuidOf: (_) => 'same-remote-key');
-      expect(stats.personBalances, {'local-a': -0.01, 'local-b': 0});
+      expect(stats.personBalances, {'same-remote-key': -0.01});
     });
 
     test('keeps shared pool expenses compatible with existing behavior', () {

@@ -59,6 +59,86 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('duplicate local and remote identities render one person card', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'merged-ledger'
+      ..name = '合并账本'
+      ..baseCurrencyCode = 'CNY'
+      ..personUuids = ['self'];
+    await database.saveLedger(ledger);
+    for (final person in [
+      Person()
+        ..uuid = 'self:account'
+        ..name = '同一人'
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-1',
+      Person()
+        ..uuid = 'self'
+        ..name = '同一人'
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-1'
+        ..syncedRemoteUuid = 'remote-1',
+      Person()
+        ..uuid = 'remote-1'
+        ..name = '同一人'
+        ..linkedUserUuid = 'user-1',
+    ]) {
+      await database.savePerson(person);
+    }
+    for (final (uuid, personUuid) in [
+      ('local-expense', 'self'),
+      ('remote-expense', 'remote-1'),
+    ]) {
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = uuid
+          ..ledgerUuid = ledger.uuid
+          ..type = 0
+          ..amount = 1
+          ..currencyCode = 'CNY'
+          ..category = '餐饮'
+          ..note = ''
+          ..personUuids = [personUuid]
+          ..createdAt = DateTime(2026, 6, 1, 10),
+      );
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LedgerDashboardPage(ledger: ledger),
+                  ),
+                ),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('同一人'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'day totals convert currency and custom drilldown includes late end date',
     (tester) async {
