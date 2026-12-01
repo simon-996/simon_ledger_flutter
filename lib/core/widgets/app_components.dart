@@ -1376,6 +1376,7 @@ class AppSettlementTile extends StatelessWidget {
     required this.toAvatar,
     required this.toName,
     required this.amount,
+    this.action,
   });
 
   final String fromAvatar;
@@ -1383,6 +1384,7 @@ class AppSettlementTile extends StatelessWidget {
   final String toAvatar;
   final String toName;
   final String amount;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -1464,6 +1466,10 @@ class AppSettlementTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (action != null) ...[
+                    const SizedBox(width: 8),
+                    action!,
+                  ],
                 ],
               ),
             ),
@@ -1608,6 +1614,7 @@ class AppTransactionTile extends StatelessWidget {
     required this.people,
     required this.amount,
     required this.isExpense,
+    this.transactionType,
     this.convertedAmount,
     this.note,
     this.createdByText,
@@ -1626,6 +1633,7 @@ class AppTransactionTile extends StatelessWidget {
   final String people;
   final String amount;
   final bool isExpense;
+  final int? transactionType;
   final String? convertedAmount;
   final String? note;
   final String? createdByText;
@@ -1641,9 +1649,8 @@ class AppTransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final amountColor = isExpense
-        ? AppColors.of(context).expense
-        : AppColors.of(context).income;
+    final effectiveType = transactionType ?? (isExpense ? 0 : 1);
+    final amountColor = AppColors.of(context).transaction(effectiveType);
     final hasNote = note != null && note!.isNotEmpty;
 
     final details = Column(
@@ -1794,7 +1801,7 @@ class AppTransactionTile extends StatelessWidget {
               return Row(
                 children: [
                   leading ??
-                      _TypeBadge(isExpense: isExpense, color: amountColor),
+                      _TypeBadge(transactionType: effectiveType, color: amountColor),
                   const SizedBox(width: 12),
                   Expanded(
                     child: compact
@@ -1939,9 +1946,9 @@ class _AnimatedTapSurfaceState extends State<_AnimatedTapSurface> {
 }
 
 class _TypeBadge extends StatelessWidget {
-  const _TypeBadge({required this.isExpense, required this.color});
+  const _TypeBadge({required this.transactionType, required this.color});
 
-  final bool isExpense;
+  final int transactionType;
   final Color color;
 
   @override
@@ -1956,7 +1963,11 @@ class _TypeBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(17),
       ),
       child: Icon(
-        isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+        switch (transactionType) {
+          1 => Icons.arrow_downward_rounded,
+          2 => Icons.handshake_outlined,
+          _ => Icons.arrow_upward_rounded,
+        },
         size: 20,
         color: color,
       ),

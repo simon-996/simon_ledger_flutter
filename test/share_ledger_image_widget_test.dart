@@ -132,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('代付结算'), findsOneWidget);
+    expect(find.textContaining('代付结算'), findsOneWidget);
     expect(find.textContaining('阿甲'), findsWidgets);
     expect(find.textContaining('→'), findsWidgets);
     expect(find.text('结余 (USD)'), findsOneWidget);

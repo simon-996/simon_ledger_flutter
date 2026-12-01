@@ -173,6 +173,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_saveButtonScheme(tester).primary, AppColors.light.income);
+
+    await tester.tap(find.text('结清'));
+    await tester.pumpAndSettle();
+    expect(_saveButtonScheme(tester).primary, AppColors.light.settlement);
+    expect(
+      find.byKey(const ValueKey('settlement-payer-grid')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settlement-recipient-grid')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('bookkeeping amount controls keep a light input panel', (

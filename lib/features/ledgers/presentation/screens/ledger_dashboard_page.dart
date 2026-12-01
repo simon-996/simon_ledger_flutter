@@ -9,6 +9,7 @@ import '../../../../core/models/person.dart';
 import '../../../../core/models/person_lookup.dart';
 import '../../../../core/models/person_transaction_stats.dart';
 import '../../../../core/models/transaction_record.dart';
+import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/transaction_date.dart';
@@ -16,6 +17,7 @@ import '../../../statistics/presentation/widgets/transaction_date_controls.dart'
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/currency_widgets.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../providers/ledger_provider.dart';
@@ -65,6 +67,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   bool _isGeneratingImage = false;
   String _displayCurrency = 'CNY';
   TransactionDateRange? _dateRange;
+  bool _minimumSettlements = true;
 
   Ledger get _currentLedger {
     final ledgers = ref.read(ledgerProvider).value;
@@ -153,6 +156,110 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       AppNotice.error(
         context,
         FriendlyError.message(error, fallback: '暂时无法生成邀请，请稍后重试。'),
+      );
+    }
+  }
+
+  List<PersonSettlement> _settlementRows(PersonTransactionStats stats) =>
+      _minimumSettlements
+      ? stats.minimumSettlements
+      : stats.settlements;
+
+  Future<void> _confirmSettlement(PersonSettlement settlement) async {
+    final ledger = _currentLedger;
+    if (!ledger.canRecordTransactions) return;
+    final amountController = TextEditingController(
+      text: settlement.amount.toStringAsFixed(2),
+    );
+    final formKey = GlobalKey<FormState>();
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认已结清'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '记录一笔还款，只冲抵欠款，不计入旅行支出。',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                key: const ValueKey('settlement-amount-input'),
+                controller: amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: '还款金额',
+                  prefixText: '$_displayCurrency ',
+                ),
+                validator: (value) {
+                  final parsed = double.tryParse(value?.trim() ?? '');
+                  if (parsed == null || parsed <= 0) {
+                    return '请输入大于 0 的金额';
+                  }
+                  if (parsed - settlement.amount > 0.0001) {
+                    return '不能超过待结清金额';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const ValueKey('settlement-confirm'),
+            onPressed: () {
+              if (formKey.currentState?.validate() != true) return;
+              Navigator.pop(
+                dialogContext,
+                double.parse(amountController.text.trim()),
+              );
+            },
+            child: const Text('确认已结清'),
+          ),
+        ],
+      ),
+    );
+    amountController.dispose();
+    if (amount == null || !mounted) return;
+    final currentUser = ref.read(currentUserProvider).value;
+    final record = TransactionRecord()
+      ..uuid = DateTime.now().microsecondsSinceEpoch.toString()
+      ..ledgerUuid = ledger.uuid
+      ..type = 2
+      ..payerPersonUuid = settlement.fromPersonUuid
+      ..amount = amount
+      ..currencyCode = _displayCurrency
+      ..category = '结清'
+      ..personUuids = [settlement.toPersonUuid]
+      ..note = '已结清'
+      ..datePrecision = TransactionDatePrecision.time
+      ..createdAt = DateTime.now()
+      ..createdByUserUuid = currentUser?.uuid
+      ..createdByNickname = currentUser?.nickname;
+    try {
+      await ref
+          .read(transactionProvider(ledger.uuid).notifier)
+          .addTransaction(record);
+      ref.invalidate(transactionProvider(ledger.uuid));
+      ref.invalidate(ledgerStatsProvider);
+      if (!mounted) return;
+      AppNotice.success(context, '已记录结清，待结算金额已更新');
+    } catch (error) {
+      if (!mounted) return;
+      AppNotice.error(
+        context,
+        FriendlyError.message(error, fallback: '记录结清失败，请稍后重试。'),
       );
     }
   }
@@ -327,6 +434,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             rateSummary: _shareRateSummary(displayCurrency),
             pageIndex: includeTransactions ? i + 1 : null,
             totalPages: includeTransactions ? pages.length : null,
+            minimumSettlements: _minimumSettlements,
           ),
           width: exportImageWidth,
           pixelRatio: pixelRatio,
@@ -531,7 +639,11 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                   canonicalPersonUuidOf: (uuid) =>
                       canonicalPersonUuidFor(canonicalPeople[uuid], uuid),
                 )
-              : PersonTransactionStats(personBalances: {}, settlements: []);
+              : PersonTransactionStats(
+                  personBalances: {},
+                  settlements: [],
+                  minimumSettlements: [],
+                );
           final personBalances = personStats.personBalances;
 
           final colorScheme = Theme.of(context).colorScheme;
@@ -718,7 +830,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                       },
                     ),
                   ),
-                  if (personStats.settlements.isNotEmpty) ...[
+                  if (_settlementRows(personStats).isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -726,12 +838,46 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              '代付结算',
-                              style: Theme.of(context).textTheme.titleMedium,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '代付结算',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
+                                SegmentedButton<bool>(
+                                  key: const ValueKey(
+                                    'settlement-mode-toggle',
+                                  ),
+                                  showSelectedIcon: false,
+                                  style: SegmentedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: true,
+                                      label: Text('最少转账'),
+                                    ),
+                                    ButtonSegment(
+                                      value: false,
+                                      label: Text('按代付明细'),
+                                    ),
+                                  ],
+                                  selected: {_minimumSettlements},
+                                  onSelectionChanged: (selection) => setState(
+                                    () => _minimumSettlements =
+                                        selection.first,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 10),
-                            ...personStats.settlements.map((settlement) {
+                            ..._settlementRows(personStats).map((settlement) {
                               final from = personOrFallback(
                                 personMap,
                                 settlement.fromPersonUuid,
@@ -755,6 +901,30 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                     _displayCurrency,
                                     settlement.amount,
                                   ),
+                                  action: _currentLedger
+                                          .canRecordTransactions
+                                      ? TextButton(
+                                          key: ValueKey(
+                                            'settlement-paid-${settlement.fromPersonUuid}-${settlement.toPersonUuid}',
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: AppColors.of(
+                                              context,
+                                            ).settlement,
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                            minimumSize: const Size(0, 32),
+                                            tapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                          ),
+                                          onPressed: () =>
+                                              _confirmSettlement(settlement),
+                                          child: const Text('已结清'),
+                                        )
+                                      : null,
                                 ),
                               );
                             }),
@@ -917,6 +1087,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                       _currentLedger,
                                     ),
                                 isExpense: t.type == 0,
+                                transactionType: t.type,
                                 syncStatus: _syncStatusFor(t),
                                 syncError: t.syncError,
                                 onLongPress: null,

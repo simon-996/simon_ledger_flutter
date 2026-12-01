@@ -153,6 +153,58 @@ void main() {
       expect(stats.settlements.single.toPersonUuid, 'a');
       expect(stats.settlements.single.amount, 30);
     });
+    test('minimum transfer uses fewer rows than pairwise advances', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(amount: 60, people: ['a', 'b', 'c'], payer: 'a'),
+        _transaction(amount: 90, people: ['a', 'b', 'c'], payer: 'b'),
+      ]);
+
+      expect(stats.personBalances['a'], closeTo(10, 1e-9));
+      expect(stats.personBalances['b'], closeTo(40, 1e-9));
+      expect(stats.personBalances['c'], closeTo(-50, 1e-9));
+      expect(stats.settlements, hasLength(3));
+      expect(stats.minimumSettlements, hasLength(2));
+      expect(
+        stats.minimumSettlements.map((item) => item.fromPersonUuid),
+        ['c', 'c'],
+      );
+      expect(
+        stats.minimumSettlements.map((item) => item.toPersonUuid),
+        ['b', 'a'],
+      );
+      expect(
+        stats.minimumSettlements.fold<double>(
+          0,
+          (sum, item) => sum + item.amount,
+        ),
+        50,
+      );
+    });
+
+    test('settlement repayment clears the payer debt without income', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(amount: 100, people: ['a', 'b'], payer: 'a'),
+        _transaction(
+          amount: 50,
+          type: 2,
+          people: ['a'],
+          payer: 'b',
+        ),
+      ]);
+
+      expect(stats.personBalances, {'a': 0, 'b': 0});
+      expect(stats.settlements, isEmpty);
+      expect(stats.minimumSettlements, isEmpty);
+    });
+
+    test('minimum transfer algorithm is deterministic for equal balances', () {
+      expect(
+        minimumSettlementsFromBalances({'c': 10, 'b': -5, 'a': -5}).map(
+          (item) => '${item.fromPersonUuid}->${item.toPersonUuid}',
+        ),
+        ['a->c', 'b->c'],
+      );
+    });
   });
 }
 
@@ -160,15 +212,16 @@ TransactionRecord _transaction({
   required double amount,
   required List<String> people,
   String? payer,
+  int type = 0,
 }) {
   return TransactionRecord()
     ..uuid = DateTime.now().microsecondsSinceEpoch.toString()
     ..ledgerUuid = 'ledger-1'
-    ..type = 0
+    ..type = type
     ..payerPersonUuid = payer
     ..amount = amount
     ..currencyCode = 'CNY'
-    ..category = '餐饮'
+    ..category = type == 2 ? '结清' : '餐饮'
     ..personUuids = people
     ..note = ''
     ..createdAt = DateTime(2026, 5, 23);

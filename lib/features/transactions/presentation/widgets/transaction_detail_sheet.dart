@@ -46,9 +46,7 @@ class _TransactionDetailSheetState
         ? '${local.year}-${two(local.month)}-${two(local.day)}'
         : '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
     final colorScheme = Theme.of(context).colorScheme;
-    final accent = transaction.type == 0
-        ? AppColors.of(context).expense
-        : AppColors.of(context).income;
+    final accent = AppColors.of(context).transaction(transaction.type);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.82;
     final convertedAmount = formatTransactionConvertedAmount(
       transaction,
@@ -79,12 +77,26 @@ class _TransactionDetailSheetState
     var shares = <String, int>{};
     String? splitError;
     try {
-      shares = splitMoneyMinorUnits(
-        transaction.amount,
-        transaction.personUuids,
-        canonicalPersonUuidOf: (uuid) =>
-            canonicalPersonUuidFor(personMap[uuid], uuid),
-      );
+      if (transaction.type == 2) {
+        final recipient = transaction.personUuids.isEmpty
+            ? null
+            : transaction.personUuids.first;
+        shares = recipient == null
+            ? {}
+            : {
+                canonicalPersonUuidFor(
+                  personMap[recipient],
+                  recipient,
+                ): moneyMinorUnits(transaction.amount),
+              };
+      } else {
+        shares = splitMoneyMinorUnits(
+          transaction.amount,
+          transaction.personUuids,
+          canonicalPersonUuidOf: (uuid) =>
+              canonicalPersonUuidFor(personMap[uuid], uuid),
+        );
+      }
     } on FormatException catch (error) {
       splitError = error.message;
     }
@@ -124,7 +136,11 @@ class _TransactionDetailSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          transaction.type == 0 ? '支出明细' : '收入明细',
+                          switch (transaction.type) {
+                            0 => '支出明细',
+                            1 => '收入明细',
+                            _ => '结清明细',
+                          },
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -159,7 +175,8 @@ class _TransactionDetailSheetState
                     ),
                   ),
                   if (canEditTransaction) ...[
-                    IconButton(
+                    if (transaction.type != 2)
+                      IconButton(
                       tooltip: '编辑',
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () async {
@@ -260,7 +277,29 @@ class _TransactionDetailSheetState
                                 '支出方式',
                                 payer == null
                                     ? '共同支出'
-                                    : '${payer.avatar} ${payer.name} 代付',
+                                    : '${payer.avatar} ${payer.name} 垫付',
+                              ),
+                            ],
+                            if (transaction.type == 2) ...[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 10),
+                                child: Divider(height: 1),
+                              ),
+                              _buildDetailRow(
+                                context,
+                                Icons.handshake_outlined,
+                                '结清方向',
+                                '${payer?.name ?? '成员'} 还给 ${transaction.personUuids.isEmpty ? '成员' : personOrFallback(personMap, transaction.personUuids.first).name}',
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 10),
+                                child: Divider(height: 1),
+                              ),
+                              _buildDetailRow(
+                                context,
+                                Icons.info_outline_rounded,
+                                '统计口径',
+                                '仅冲抵欠款，不计入支出与收入',
                               ),
                             ],
                             if (transaction.note.isNotEmpty) ...[
@@ -280,7 +319,9 @@ class _TransactionDetailSheetState
                       ),
                       const SizedBox(height: 16),
                       AppSectionHeader(
-                        title: '参与人 (${transaction.personUuids.length}人)',
+                        title: transaction.type == 2
+                            ? '收款人 (${transaction.personUuids.length}人)'
+                            : '参与人 (${transaction.personUuids.length}人)',
                       ),
                       const SizedBox(height: 10),
                       if (splitError != null) Text(splitError),

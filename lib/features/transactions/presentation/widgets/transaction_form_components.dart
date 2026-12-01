@@ -41,13 +41,23 @@ class TransactionTypeSelector extends StatelessWidget {
             onChanged: onChanged,
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
         Expanded(
           child: _TransactionTypeButton(
             label: '收入',
             icon: Icons.add_rounded,
             selected: selectedType == 1,
             value: 1,
+            onChanged: onChanged,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: _TransactionTypeButton(
+            label: '结清',
+            icon: Icons.handshake_outlined,
+            selected: selectedType == 2,
+            value: 2,
             onChanged: onChanged,
           ),
         ),

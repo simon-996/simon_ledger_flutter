@@ -47,7 +47,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('统计'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('自定义日期'));
+    final customRange = find.text('自定义日期');
+    await tester.ensureVisible(customRange);
+    await tester.tap(customRange);
     await tester.pumpAndSettle();
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
     final labels = MaterialLocalizations.of(

@@ -79,10 +79,23 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     return _validationActive ? transactionAmountError(amount) : null;
   }
 
-  String? get _peopleError =>
-      _validationActive && _selectedPersonIds.isEmpty ? '请至少选择一个参与人员' : null;
+  String? get _peopleError {
+    if (!_validationActive) return null;
+    if (_transactionType == 2) {
+      if (_payerPersonUuid == null) return '请选择还款人';
+      if (_selectedPersonIds.isEmpty) return '请选择收款人';
+      if (_selectedPersonIds.length != 1) return '结清只能选择一位收款人';
+      if (_selectedPersonIds.contains(_payerPersonUuid)) {
+        return '还款人和收款人不能是同一人';
+      }
+      return null;
+    }
+    return _selectedPersonIds.isEmpty ? '请至少选择一个参与人员' : null;
+  }
+
   String? get _categoryError =>
       _validationActive &&
+          _transactionType != 2 &&
           (_selectedCategory == null || _selectedCategory!.trim().isEmpty)
       ? '请选择分类'
       : null;
@@ -279,6 +292,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   }
 
   List<String> get _currentCategories {
+    if (_transactionType == 2) return const ['结清'];
     return _transactionType == 0 ? _expenseCategories : _incomeCategories;
   }
 
@@ -327,7 +341,20 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       _payerPersonUuid = null;
     }
     _selectedPersonIds.retainWhere(ledger.personUuids.contains);
-    if (_selectedPersonIds.isEmpty && ledger.personUuids.isNotEmpty) {
+    if (_transactionType == 2) {
+      _payerPersonUuid ??= ledger.personUuids.isNotEmpty
+          ? ledger.personUuids.first
+          : null;
+      final otherPeople = ledger.personUuids
+          .where((uuid) => uuid != _payerPersonUuid)
+          .toList();
+      if (_selectedPersonIds.length != 1 ||
+          _selectedPersonIds.contains(_payerPersonUuid)) {
+        _selectedPersonIds
+          ..clear()
+          ..addAll(otherPeople.take(1));
+      }
+    } else if (_selectedPersonIds.isEmpty && ledger.personUuids.isNotEmpty) {
       _selectedPersonIds.add(ledger.personUuids.first);
     }
     if (ledger.personUuids.isEmpty) {
@@ -366,7 +393,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
         category: _selectedCategory ?? _currentCategories.first,
         currencyCode: _selectedCurrency ?? 'CNY',
         personUuids: _selectedPersonIds.toList(),
-        payerPersonUuid: _transactionType == 0 ? _payerPersonUuid : null,
+        payerPersonUuid: _transactionType == 0 || _transactionType == 2
+            ? _payerPersonUuid
+            : null,
       ),
     );
   }
@@ -392,7 +421,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     _selectedPersonIds
       ..clear()
       ..addAll(record.personUuids);
-    _payerPersonUuid = record.type == 0 ? record.payerPersonUuid : null;
+    _payerPersonUuid = record.type == 0 || record.type == 2
+        ? record.payerPersonUuid
+        : null;
     _date = record.createdAt;
     _datePrecision = record.datePrecision;
     _singlePersonSplitExpanded = false;
@@ -404,7 +435,11 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     final savedScope = ref.read(activeLocalDataScopeProvider);
     AppNotice.show(
       context,
-      '${record.type == 1 ? '收入已记下' : '支出已记下'} · ${record.category} ${record.currencyCode} ${record.amount.toStringAsFixed(2)}',
+      '${record.type == 1
+          ? '收入已记下'
+          : record.type == 2
+              ? '结清已记下'
+              : '支出已记下'} · ${record.category} ${record.currencyCode} ${record.amount.toStringAsFixed(2)}',
       type: AppNoticeType.success,
       duration: const Duration(seconds: 6),
       actionLabel: '撤销',
@@ -457,7 +492,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       return;
     }
 
-    final category = _selectedCategory ?? '默认';
+    final category = _transactionType == 2
+        ? '结清'
+        : (_selectedCategory ?? '默认');
     final currency = _selectedCurrency ?? 'CNY';
     final ledgerId = _selectedLedgerUuid;
 
@@ -474,7 +511,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       ..uuid = DateTime.now().microsecondsSinceEpoch.toString()
       ..ledgerUuid = ledgerId
       ..type = transactionType
-      ..payerPersonUuid = transactionType == 0 ? _payerPersonUuid : null
+      ..payerPersonUuid = transactionType == 0 || transactionType == 2
+          ? _payerPersonUuid
+          : null
       ..amount = amount!
       ..currencyCode = currency
       ..category = category
@@ -671,6 +710,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   }
 
   Future<void> _rememberCategory(int transactionType, String category) async {
+    if (transactionType == 2) return;
     try {
       final categories = await TransactionCategoryPreference.markRecentlyUsed(
         transactionType: transactionType,
@@ -823,10 +863,21 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                             onTypeChanged: (type) {
                               _setAndPersist(() {
                                 _transactionType = type;
-                                if (_transactionType == 1) {
+                                if (type == 1) {
                                   _payerPersonUuid = null;
+                                } else if (type == 2) {
+                                  _selectedCategory = '结清';
+                                  _selectedPersonIds.remove(_payerPersonUuid);
+                                  if (_selectedPersonIds.length > 1) {
+                                    final first = _selectedPersonIds.first;
+                                    _selectedPersonIds
+                                      ..clear()
+                                      ..add(first);
+                                  }
+                                } else {
+                                  _selectedCategory =
+                                      _currentCategories.first;
                                 }
-                                _selectedCategory = _currentCategories.first;
                               });
                             },
                             amountController: _amountController,
@@ -845,9 +896,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                           ),
                         ),
                         const SizedBox(height: 14),
-                        AppAnimatedEntry(
-                          delay: const Duration(milliseconds: 120),
-                          child: AppSectionCard(
+                        if (_transactionType != 2)
+                          AppAnimatedEntry(
+                            delay: const Duration(milliseconds: 120),
+                            child: AppSectionCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -946,6 +998,42 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
+                                        if (_transactionType == 2)
+                                          _SettlementPeopleSection(
+                                            choices: personChoices,
+                                            payerUuid: _payerPersonUuid,
+                                            recipientUuid:
+                                                _selectedPersonIds.length == 1
+                                                ? _selectedPersonIds.first
+                                                : null,
+                                            onPayerChanged: (pid) {
+                                              _setAndPersist(() {
+                                                _payerPersonUuid = pid;
+                                                if (_selectedPersonIds
+                                                    .contains(pid)) {
+                                                  final others = activePersonIds
+                                                      .where(
+                                                        (uuid) =>
+                                                            uuid != pid,
+                                                      )
+                                                      .toList();
+                                                  _selectedPersonIds
+                                                    ..clear()
+                                                    ..addAll(
+                                                      others.take(1),
+                                                    );
+                                                }
+                                              });
+                                            },
+                                            onRecipientChanged: (pid) {
+                                              _setAndPersist(() {
+                                                _selectedPersonIds
+                                                  ..clear()
+                                                  ..add(pid);
+                                              });
+                                            },
+                                          )
+                                        else ...[
                                         TransactionAnimatedVisibility(
                                           visible: _transactionType == 0,
                                           visibleKey: 'payment-mode-panel',
@@ -1155,6 +1243,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                                   : personMap[_payerPersonUuid]
                                                         ?.name,
                                             ),
+                                        ],
                                         ],
                                       ],
                                     ),
@@ -1396,6 +1485,80 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
         if (mounted) _persistDraft();
       });
     }
+  }
+}
+
+class _SettlementPeopleSection extends StatelessWidget {
+  const _SettlementPeopleSection({
+    required this.choices,
+    required this.payerUuid,
+    required this.recipientUuid,
+    required this.onPayerChanged,
+    required this.onRecipientChanged,
+  });
+
+  final List<AppPersonChoiceItem> choices;
+  final String? payerUuid;
+  final String? recipientUuid;
+  final ValueChanged<String> onPayerChanged;
+  final ValueChanged<String> onRecipientChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final recipients = choices
+        .where((choice) => choice.id != payerUuid)
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.handshake_outlined,
+                size: 18,
+                color: AppColors.of(context).transaction(2),
+              ),
+              const SizedBox(width: 8),
+              Text('谁还钱', style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 8),
+          AppPersonChoiceGrid(
+            key: const ValueKey('settlement-payer-grid'),
+            items: choices,
+            selectedId: payerUuid,
+            onSelect: onPayerChanged,
+          ),
+          const SizedBox(height: 14),
+          Text('还给谁', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (recipients.isEmpty)
+            Text(
+              '至少需要两位参与人才能结清',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.error,
+              ),
+            )
+          else
+            AppPersonChoiceGrid(
+              key: const ValueKey('settlement-recipient-grid'),
+              items: recipients,
+              selectedId: recipientUuid,
+              onSelect: onRecipientChanged,
+            ),
+          const SizedBox(height: 8),
+          Text(
+            '结清只冲抵欠款，不计入旅行总支出和分类统计。',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

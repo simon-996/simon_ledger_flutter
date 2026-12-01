@@ -98,11 +98,18 @@ String transactionRowDate(
 }
 
 class TransactionDayGroup {
-  TransactionDayGroup(this.date, this.transactions, this.expense, this.income);
+  TransactionDayGroup(
+    this.date,
+    this.transactions,
+    this.expense,
+    this.income,
+    this.settlement,
+  );
   final DateTime date;
   final List<TransactionRecord> transactions;
   final double expense;
   final double income;
+  final double settlement;
 }
 
 List<TransactionDayGroup> groupTransactionsByDay(
@@ -119,12 +126,14 @@ List<TransactionDayGroup> groupTransactionsByDay(
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     var expense = 0.0;
     var income = 0.0;
+    var settlement = 0.0;
     for (final row in rows) {
       final amount = amountOf(row);
       if (row.type == 0) expense += amount;
       if (row.type == 1) income += amount;
+      if (row.type == 2) settlement += amount;
     }
-    return TransactionDayGroup(day, rows, expense, income);
+    return TransactionDayGroup(day, rows, expense, income, settlement);
   }).toList();
 }
 

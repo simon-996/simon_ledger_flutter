@@ -5,10 +5,16 @@ class PersonTransactionStats {
   PersonTransactionStats({
     required this.personBalances,
     required this.settlements,
+    required this.minimumSettlements,
   });
 
   final Map<String, double> personBalances;
+
+  /// Pairwise debts derived from original payments ("按代付明细").
   final List<PersonSettlement> settlements;
+
+  /// Deterministic minimum-transfer list ("最少转账").
+  final List<PersonSettlement> minimumSettlements;
 }
 
 class PersonSettlement {
@@ -70,6 +76,28 @@ PersonTransactionStats calculatePersonTransactionStats(
     }
     final people = shares.keys;
 
+    if (transaction.type == 2) {
+      final rawPayerPersonUuid = transaction.payerPersonUuid;
+      final payerPersonUuid =
+          rawPayerPersonUuid == null || rawPayerPersonUuid.isEmpty
+          ? null
+          : canonical(rawPayerPersonUuid);
+      final recipient = people.length == 1 ? people.first : null;
+      if (payerPersonUuid == null || recipient == null) {
+        continue;
+      }
+      personBalances[payerPersonUuid] =
+          (personBalances[payerPersonUuid] ?? 0) + cents;
+      personBalances[recipient] = (personBalances[recipient] ?? 0) - cents;
+      _addNetSettlement(
+        netSettlementMap,
+        fromPersonUuid: recipient,
+        toPersonUuid: payerPersonUuid,
+        amount: cents,
+      );
+      continue;
+    }
+
     if (transaction.type == 1) {
       for (final personUuid in people) {
         personBalances[personUuid] =
@@ -121,7 +149,68 @@ PersonTransactionStats calculatePersonTransactionStats(
       (key, value) => MapEntry(key, value / 100),
     ),
     settlements: settlements,
+    minimumSettlements: minimumSettlementsFromBalances(
+      personBalances.map((key, value) => MapEntry(key, value / 100)),
+    ),
   );
+}
+
+/// Greedy debt simplification: creditors and debtors are matched from
+/// largest to smallest, with UUID as the deterministic tie-breaker.
+List<PersonSettlement> minimumSettlementsFromBalances(
+  Map<String, double> balances,
+) {
+  final cents = <String, int>{
+    for (final entry in balances.entries)
+      entry.key: moneyMinorUnits(entry.value),
+  };
+  final creditors = <_BalanceCursor>[
+    for (final entry in cents.entries)
+      if (entry.value > 0) _BalanceCursor(entry.key, entry.value),
+  ]..sort(_descendingBalance);
+  final debtors = <_BalanceCursor>[
+    for (final entry in cents.entries)
+      if (entry.value < 0) _BalanceCursor(entry.key, -entry.value),
+  ]..sort(_descendingBalance);
+
+  final result = <PersonSettlement>[];
+  var creditorIndex = 0;
+  var debtorIndex = 0;
+  while (creditorIndex < creditors.length && debtorIndex < debtors.length) {
+    final creditor = creditors[creditorIndex];
+    final debtor = debtors[debtorIndex];
+    final amount = creditor.remaining < debtor.remaining
+        ? creditor.remaining
+        : debtor.remaining;
+    if (amount > 0) {
+      result.add(
+        PersonSettlement(
+          fromPersonUuid: debtor.personUuid,
+          toPersonUuid: creditor.personUuid,
+          amount: amount / 100,
+        ),
+      );
+      creditor.remaining -= amount;
+      debtor.remaining -= amount;
+    }
+    if (creditor.remaining == 0) creditorIndex++;
+    if (debtor.remaining == 0) debtorIndex++;
+  }
+  return result;
+}
+
+int _descendingBalance(_BalanceCursor left, _BalanceCursor right) {
+  final byAmount = right.remaining.compareTo(left.remaining);
+  return byAmount == 0
+      ? left.personUuid.compareTo(right.personUuid)
+      : byAmount;
+}
+
+class _BalanceCursor {
+  _BalanceCursor(this.personUuid, this.remaining);
+
+  final String personUuid;
+  int remaining;
 }
 
 void _addNetSettlement(

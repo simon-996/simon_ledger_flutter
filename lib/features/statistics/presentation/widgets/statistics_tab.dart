@@ -45,6 +45,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
   String _displayCurrency = 'CNY';
   DateTime _calendarMonth = DateTime.now();
   TransactionDateRange? _customRange;
+  bool _minimumSettlements = true;
 
   @override
   void initState() {
@@ -654,7 +655,10 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                 },
                               ),
                             ),
-                            if (personStats.settlements.isNotEmpty)
+                            if ((_minimumSettlements
+                                    ? personStats.minimumSettlements
+                                    : personStats.settlements)
+                                .isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   16,
@@ -673,10 +677,40 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                           context,
                                         ).textTheme.titleMedium,
                                       ),
+                                      const SizedBox(height: 8),
+                                      SegmentedButton<bool>(
+                                        key: const ValueKey(
+                                          'statistics-settlement-mode',
+                                        ),
+                                        showSelectedIcon: false,
+                                        style: SegmentedButton.styleFrom(
+                                          visualDensity:
+                                              VisualDensity.compact,
+                                          tapTargetSize: MaterialTapTargetSize
+                                              .shrinkWrap,
+                                        ),
+                                        segments: const [
+                                          ButtonSegment(
+                                            value: true,
+                                            label: Text('最少转账'),
+                                          ),
+                                          ButtonSegment(
+                                            value: false,
+                                            label: Text('按代付明细'),
+                                          ),
+                                        ],
+                                        selected: {_minimumSettlements},
+                                        onSelectionChanged: (selection) =>
+                                            setState(
+                                              () => _minimumSettlements =
+                                                  selection.first,
+                                            ),
+                                      ),
                                       const SizedBox(height: 10),
-                                      ...personStats.settlements.map((
-                                        settlement,
-                                      ) {
+                                      ...(_minimumSettlements
+                                              ? personStats.minimumSettlements
+                                              : personStats.settlements)
+                                          .map((settlement) {
                                         final from = personOrFallback(
                                           personMap,
                                           settlement.fromPersonUuid,
@@ -764,6 +798,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                 currentLedger,
                               ),
                               isExpense: t.type == 0,
+                            transactionType: t.type,
                               syncStatus: _syncStatusFor(t),
                               syncError: t.syncError,
                               compactSyncStatus: true,
@@ -1104,7 +1139,11 @@ class _DailyTrend extends StatelessWidget {
     }
     final amounts = {
       for (final group in groups)
-        group.date: transactionType == 0 ? group.expense : group.income,
+        group.date: transactionType == 0
+            ? group.expense
+            : transactionType == 1
+            ? group.income
+            : group.settlement,
     };
     final values = [for (final date in dates) amounts[date] ?? 0.0];
     final monthTotals = <DateTime, double>{};

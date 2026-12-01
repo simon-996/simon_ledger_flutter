@@ -32,7 +32,7 @@ LedgerStatsMap calculateLedgerStats({
 
     if (transaction.type == 0) {
       ledgerStats['expense'] = ledgerStats['expense']! + amount;
-    } else {
+    } else if (transaction.type == 1) {
       ledgerStats['income'] = ledgerStats['income']! + amount;
     }
   }

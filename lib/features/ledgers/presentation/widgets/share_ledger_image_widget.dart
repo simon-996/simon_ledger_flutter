@@ -22,6 +22,7 @@ class ShareLedgerImageWidget extends StatelessWidget {
     this.rateSummary,
     this.pageIndex,
     this.totalPages,
+    this.minimumSettlements = true,
   });
 
   final Ledger ledger;
@@ -34,6 +35,7 @@ class ShareLedgerImageWidget extends StatelessWidget {
   final String? rateSummary;
   final int? pageIndex;
   final int? totalPages;
+  final bool minimumSettlements;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +76,10 @@ class ShareLedgerImageWidget extends StatelessWidget {
       totalIncome: totalIncome,
       balance: balance,
       personBalances: personBalances,
-      settlements: stats.settlements,
+      settlements: minimumSettlements
+          ? stats.minimumSettlements
+          : stats.settlements,
+      settlementsAreMinimum: minimumSettlements,
       peopleInImage: peopleInImage,
     );
   }
@@ -96,6 +101,7 @@ class _ShareLedgerImageContent extends StatelessWidget {
     required this.balance,
     required this.personBalances,
     required this.settlements,
+    required this.settlementsAreMinimum,
     required this.peopleInImage,
   });
 
@@ -113,6 +119,7 @@ class _ShareLedgerImageContent extends StatelessWidget {
   final double balance;
   final Map<String, double> personBalances;
   final List<PersonSettlement> settlements;
+  final bool settlementsAreMinimum;
   final List<Person> peopleInImage;
 
   bool get _isContinuation => pageIndex != null && pageIndex! > 1;
@@ -306,6 +313,7 @@ class _ShareLedgerImageContent extends StatelessWidget {
                 settlements: settlements,
                 personMap: personMap,
                 currency: displayCurrency,
+                minimum: settlementsAreMinimum,
               ),
             ],
           ],
@@ -377,11 +385,13 @@ class _ShareSettlementCard extends StatelessWidget {
     required this.settlements,
     required this.personMap,
     required this.currency,
+    required this.minimum,
   });
 
   final List<PersonSettlement> settlements;
   final Map<String, Person> personMap;
   final String currency;
+  final bool minimum;
 
   @override
   Widget build(BuildContext context) {
@@ -397,7 +407,7 @@ class _ShareSettlementCard extends StatelessWidget {
               Icon(Icons.swap_horiz_rounded, size: 18, color: colors.info),
               const SizedBox(width: 6),
               Text(
-                '代付结算',
+                '代付结算 · ${minimum ? '最少转账' : '按代付明细'}',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
