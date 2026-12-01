@@ -1,6 +1,25 @@
 import 'package:country_flags/country_flags.dart';
 import 'package:flutter/material.dart';
 
+const supportedCurrencyCodes = [
+  'CNY',
+  'USD',
+  'EUR',
+  'JPY',
+  'GBP',
+  'HKD',
+  'MOP',
+  'KRW',
+  'TWD',
+  'THB',
+  'SGD',
+  'MYR',
+  'VND',
+  'AUD',
+  'CAD',
+  'CHF',
+];
+
 String currencySymbol(String code) => switch (code.trim().toUpperCase()) {
   'CNY' || 'JPY' => '¥',
   'USD' => 'US\$',
@@ -17,6 +36,7 @@ String currencySymbol(String code) => switch (code.trim().toUpperCase()) {
   'CAD' => 'CA\$',
   'NZD' => 'NZ\$',
   'CHF' => 'Fr',
+  'VND' => '₫',
   _ => '',
 };
 
@@ -44,6 +64,7 @@ String currencyName(String code) => switch (code.trim().toUpperCase()) {
   'CAD' => '加元',
   'NZD' => '新西兰元',
   'CHF' => '瑞士法郎',
+  'VND' => '越南盾',
   _ => code.trim().toUpperCase(),
 };
 

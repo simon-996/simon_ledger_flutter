@@ -237,7 +237,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(currency);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('¥ CNY · 人民币').last);
+      final cnyOption = find.text('¥ CNY · 人民币').last;
+      await tester.ensureVisible(cnyOption);
+      await tester.pumpAndSettle();
+      await tester.tap(cnyOption);
       await tester.pumpAndSettle();
       expect(_rateFieldFinder(), findsNothing);
       expect(inverse, findsNothing);

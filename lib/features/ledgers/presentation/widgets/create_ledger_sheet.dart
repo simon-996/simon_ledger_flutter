@@ -4,6 +4,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/models/ledger.dart';
 import '../../../../core/models/local_profile.dart';
 import '../../../../core/models/person.dart';
+import '../../../../core/models/currency_reference.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/repositories/auth_repository.dart';
 import '../../../../core/widgets/app_components.dart';
@@ -74,6 +75,8 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   final Map<String, String> _retainedRateErrors = {};
   String? _historyCurrencyError;
   bool _loadingHistoricalCurrencies = false;
+  bool _referenceLoading = false;
+  String? _referenceNotice;
 
   final Set<String> _selectedPersonIds = {};
   final List<Person> _draftPeople = [];
@@ -158,6 +161,96 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
           _historyCurrencyError = '读取历史币种失败，请重试后保存';
         });
       }
+    }
+  }
+
+  Future<void> _pickAdditionalCurrency() async {
+    final choices = supportedCurrencyCodes
+        .where(
+          (code) =>
+              code != 'CNY' &&
+              code != _baseCurrencyCode &&
+              !_retainedRateControllers.containsKey(code),
+        )
+        .toList();
+    if (choices.isEmpty) {
+      AppNotice.info(context, '16 种常用币种都已添加');
+      return;
+    }
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _AddCurrencySheet(
+        currencies: choices,
+        existing: _retainedRateControllers.keys.toList(),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() {
+      _retainedRateControllers[choice] = TextEditingController();
+      _referenceNotice = null;
+    });
+  }
+
+  void _removeRetainedCurrency(String code) {
+    final controller = _retainedRateControllers.remove(code);
+    controller?.dispose();
+    _retainedRateErrors.remove(code);
+    setState(() => _referenceNotice = null);
+  }
+
+  Future<void> _fetchReferenceRates() async {
+    if (_referenceLoading) return;
+    final token = ref.read(authTokenProvider).value;
+    if (token == null || !token.isValid) {
+      setState(() => _referenceNotice = '联网登录后可获取参考汇率');
+      return;
+    }
+    setState(() {
+      _referenceLoading = true;
+      _referenceNotice = null;
+    });
+    try {
+      final reference = await ref
+          .read(apiClientProvider)
+          .get<CurrencyReference>(
+            '/api/currency-rates/reference',
+            fromJson: CurrencyReference.fromJson,
+          );
+      if (!mounted) return;
+      setState(() {
+        final baseRate = reference.ratesToCny[_baseCurrencyCode];
+        if (_baseCurrencyCode != 'CNY' && baseRate != null) {
+          _rateIsInverse = false;
+          _rateController.text = _formatRateInput(baseRate);
+          _rateError = null;
+        }
+        for (final entry in _retainedRateControllers.entries) {
+          final rate = reference.ratesToCny[entry.key];
+          if (rate != null) {
+            entry.value.text = _formatRateInput(rate);
+            _retainedRateErrors.remove(entry.key);
+          }
+        }
+        final local = reference.updatedAt?.toLocal();
+        final time = local == null
+            ? ''
+            : ' · ${local.month}/${local.day} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+        _referenceNotice =
+            '${reference.stale ? '最近缓存' : '参考牌价'}${reference.source.isEmpty ? '' : '（${reference.source}）'}$time · 可手动修改';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _referenceNotice = FriendlyError.message(
+          error,
+          fallback: '参考汇率获取失败，请手动填写',
+        );
+      });
+    } finally {
+      if (mounted) setState(() => _referenceLoading = false);
     }
   }
 
@@ -515,6 +608,58 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                                   setState(() => _rateError = null),
                               onCurrencyChanged: _changeCurrency,
                             ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  key: const ValueKey('ledger-reference-rate'),
+                                  onPressed: _referenceLoading
+                                      ? null
+                                      : _fetchReferenceRates,
+                                  icon: _referenceLoading
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.currency_exchange_rounded,
+                                        ),
+                                  label: Text(
+                                    _referenceLoading ? '获取中…' : '获取参考汇率',
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  key: const ValueKey('ledger-add-currency'),
+                                  onPressed: _pickAdditionalCurrency,
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: const Text('添加常用币种'),
+                                ),
+                              ],
+                            ),
+                            if (_referenceNotice != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  _referenceNotice!,
+                                  key: const ValueKey('ledger-reference-note'),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: _referenceNotice!.contains('失败')
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.error
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
                             if (widget.existingLedger != null) ...[
                               const SizedBox(height: 12),
                               Text(
@@ -535,24 +680,45 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                                 in _retainedRateControllers.entries)
                               if (entry.key != _baseCurrencyCode) ...[
                                 const SizedBox(height: 12),
-                                TextField(
-                                  key: ValueKey(
-                                    'ledger-retained-rate-${entry.key}',
-                                  ),
-                                  controller: entry.value,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        key: ValueKey(
+                                          'ledger-retained-rate-${entry.key}',
+                                        ),
+                                        controller: entry.value,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: InputDecoration(
+                                          labelText: '${entry.key} 对 CNY 汇率',
+                                          prefixText: '1 ${entry.key} = ',
+                                          suffixText: 'CNY',
+                                          errorText:
+                                              _retainedRateErrors[entry.key],
+                                        ),
+                                        onChanged: (_) => setState(
+                                          () => _retainedRateErrors.remove(
+                                            entry.key,
+                                          ),
+                                        ),
                                       ),
-                                  decoration: InputDecoration(
-                                    labelText: '${entry.key} 对 CNY 汇率',
-                                    prefixText: '1 ${entry.key} = ',
-                                    suffixText: 'CNY',
-                                    errorText: _retainedRateErrors[entry.key],
-                                  ),
-                                  onChanged: (_) => setState(
-                                    () => _retainedRateErrors.remove(entry.key),
-                                  ),
+                                    ),
+                                    IconButton(
+                                      key: ValueKey(
+                                        'ledger-remove-rate-${entry.key}',
+                                      ),
+                                      tooltip: '移除 ${entry.key}',
+                                      onPressed: () =>
+                                          _removeRetainedCurrency(entry.key),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline_rounded,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             if (_historyCurrencyError != null) ...[
@@ -1369,37 +1535,16 @@ class _CurrencyRateFields extends StatelessWidget {
           decoration: const InputDecoration(labelText: '默认币种'),
           isExpanded: true,
           items: [
-            if (!const [
-              'CNY',
-              'USD',
-              'EUR',
-              'JPY',
-              'THB',
-            ].contains(baseCurrencyCode))
+            if (!supportedCurrencyCodes.contains(baseCurrencyCode))
               DropdownMenuItem(
                 value: baseCurrencyCode,
                 child: Text(baseCurrencyCode),
               ),
-            const DropdownMenuItem(
-              value: 'CNY',
-              child: CurrencyLabel(code: 'CNY'),
-            ),
-            const DropdownMenuItem(
-              value: 'USD',
-              child: CurrencyLabel(code: 'USD'),
-            ),
-            const DropdownMenuItem(
-              value: 'EUR',
-              child: CurrencyLabel(code: 'EUR'),
-            ),
-            const DropdownMenuItem(
-              value: 'JPY',
-              child: CurrencyLabel(code: 'JPY'),
-            ),
-            const DropdownMenuItem(
-              value: 'THB',
-              child: CurrencyLabel(code: 'THB'),
-            ),
+            for (final code in supportedCurrencyCodes)
+              DropdownMenuItem(
+                value: code,
+                child: CurrencyLabel(code: code),
+              ),
           ],
           onChanged: onCurrencyChanged,
         );
@@ -1522,6 +1667,76 @@ class _RateDirectionOption extends StatelessWidget {
           overflow: TextOverflow.visible,
           style: const TextStyle(height: 1.4),
         ),
+      ),
+    );
+  }
+}
+
+class _AddCurrencySheet extends StatefulWidget {
+  const _AddCurrencySheet({required this.currencies, required this.existing});
+
+  final List<String> currencies;
+  final List<String> existing;
+
+  @override
+  State<_AddCurrencySheet> createState() => _AddCurrencySheetState();
+}
+
+class _AddCurrencySheetState extends State<_AddCurrencySheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = widget.currencies
+        .where(
+          (code) => currencyDisplayLabel(
+            code,
+          ).toLowerCase().contains(_query.trim().toLowerCase()),
+        )
+        .toList();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('添加常用币种', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            '已添加 ${widget.existing.isEmpty ? '无' : widget.existing.join('、')}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: '搜索币种',
+              hintText: '名称、代码或符号',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+          const SizedBox(height: 8),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final code in choices)
+                  ListTile(
+                    leading: CurrencyFlag(code: code),
+                    title: Text(currencyDisplayLabel(code)),
+                    trailing: const Icon(Icons.add_rounded),
+                    onTap: () => Navigator.pop(context, code),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -71,10 +71,24 @@ List<String> missingCurrencyRates(
 
 List<String> supportedCurrenciesForLedger(Ledger ledger) {
   final base = ledger.baseCurrencyCode.trim().toUpperCase();
-  if (base.isEmpty || base == 'CNY') {
-    return const ['CNY'];
+  final configured = ledger.effectiveCurrencyRatesToCny.keys
+      .map((code) => code.trim().toUpperCase())
+      .where((code) => code.isNotEmpty)
+      .toSet();
+  final ordered = <String>['CNY', if (base.isNotEmpty && base != 'CNY') base];
+  final rest = configured.where((code) => !ordered.contains(code)).toList()
+    ..sort();
+  for (final code in rest) {
+    if (code != 'CNY') ordered.add(code);
   }
-  return ['CNY', base];
+  if (!ordered.contains('CNY')) ordered.insert(0, 'CNY');
+  return ordered;
+}
+
+/// Currencies whose display can omit decimal cents without losing precision.
+bool currencyUsesWholeUnits(String code) {
+  final normalized = code.trim().toUpperCase();
+  return normalized == 'JPY' || normalized == 'KRW' || normalized == 'VND';
 }
 
 double convertCurrencyAmount(
@@ -133,7 +147,10 @@ double transactionAmountForDisplay(
 String formatMoney(String currencyCode, double amount, {bool signed = false}) {
   if (!amount.isFinite) return '${currencyCode.trim().toUpperCase()} —';
   final prefix = signed && amount > 0 ? '+' : '';
-  return '$prefix${currencyCode.trim().toUpperCase()} ${amount.toStringAsFixed(2)}';
+  final code = currencyCode.trim().toUpperCase();
+  final digits =
+      currencyUsesWholeUnits(code) && amount == amount.roundToDouble() ? 0 : 2;
+  return '$prefix$code ${amount.toStringAsFixed(digits)}';
 }
 
 String formatTransactionPrimaryAmount(TransactionRecord transaction) {
