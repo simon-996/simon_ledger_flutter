@@ -17,10 +17,13 @@
   - `T1.7`（`simon_ledger_flutter` 提交 `496800b`）：记账页取消自动聚焦、金额/币种 70/30 布局、付款人前置、单人账本折叠、保存渐隐、撤销回填；账本详情实时账本、顶栏「记一笔」与分享菜单；统计两行筛选、月度柱状图、结清视角、汇率更新入口；冲突相同业务字段静默采用、批量以多端为准、待同步总数含个人资料与排队冲突、退出登录未同步警告、隐藏空云导入卡、取消切前台读剪贴板。
   - `T2.1`（`simon-ledger-api` 提交 `53573c8` + `simon_ledger_flutter` 提交 `e566dbc`）：新增 `type=2` 结清契约与守恒校验；结清流水从总支出/收入/分类/趋势中严格隔离；个人余额与按代付明细同步冲抵；新增 UUID 决定性「最少转账」算法与默认切换胶囊；账本详情/统计/分享长图统一口径，支持一键「已结清」预填结清。
   - `T1.8`（`simon-ledger-api` 提交 `30417e5` + `simon-ledger-admin` 提交 `08ffa06`）：AI 授权二次确认与处理中状态、移动端授权区换行布局；`joinedCount` 只统计非群主且有效活跃账本，审计日志补 IP；中文动作映射、删除页复制 UUID 与禁用原因提示、错误重试、骨架屏动画、warning 黄色标签与对比度提升。
+  - `T2.2`（`simon-ledger-api` 提交 `9d47a34` + `simon_ledger_flutter` 提交 `a3edc1b`）：新增均摊/按金额/按份数三种分摊模式，`split_mode` 与参与人 `share_amount/share_ratio` 全链路持久化，统计与详情统一按分摊计划计算并兼容末位补余分。
+  - `T2.3`（`simon-ledger-api` 提交 `dd31ad5` + `simon_ledger_flutter` 提交 `47782ed`）：开放 16 种常用币种，新增 Redis 缓存的参考汇率接口（6 小时新鲜期、30 天陈旧兜底、断网 503 降级），支持安全删除无流水引用的冗余币种与前端参考汇率一键填充。
+  - `T2.4`（`simon-ledger-api` 提交 `4c4f329` + `simon_ledger_flutter` 提交 `d769e51`）：邀请页支持认领账本已有手动参与人，新增成员管理页（角色修改/移除/群主转让）、邀请角色选择与撤销链接，踢人后自动禁用有效邀请，云端参与人移除前增加二次确认。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
   - Milestone 1 剩余：无
-  - Milestone 2：`T2.2 → T2.3 → T2.4 → T2.5`
+  - Milestone 2：`T2.5`
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
   1. `simon_ledger_flutter/nginx.conf`：当前对所有 `.js` 强缓存 30 天，会导致 Flutter Web 发新版后浏览器长期加载旧版 `flutter_bootstrap.js` / `main.dart.js`，需将 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache`。
@@ -547,8 +550,8 @@
   - 后端集成测试覆盖：认领成功合并历史流水、并发双人抢认领同一手动人 1 成功 1 报 409、踢人后旧邀请码失效无法再 join、群主转让后原群主可正常调用 `/leave` 退出账本。
   - Flutter Widget 测试覆盖加入页认领选择器渲染与传参、成员管理页按不同角色正确显示/隐藏操作按钮。
 - **怎么样才算做好（DoD）**：
-  - [ ] 离线先建「小明」记机票 → 发链接邀请小明并认领「小明」→ 账本里只有 1 个「小明」且机票与后续消费合并计算。
-  - [ ] 邀请支持选 `editor`/`viewer`，支持直接撤销链接；踢人后旧链接立刻作废；群主可平稳转让并退出。
+  - [x] 离线先建「小明」记机票 → 发链接邀请小明并认领「小明」→ 账本里只有 1 个「小明」且机票与后续消费合并计算。
+  - [x] 邀请支持选 `editor`/`viewer`，支持直接撤销链接；踢人后旧链接立刻作废；群主可平稳转让并退出。
 
 ---
 
