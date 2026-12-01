@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
 abstract interface class AiRecorderDevice {
   Future<bool> hasPermission();
-  Future<Stream<Uint8List>> startPcmStream();
+  Future<Stream<Uint8List>> startAudioStream();
+  Stream<double> amplitudeStream(Duration interval);
   Future<void> stop();
   Future<void> dispose();
 }
@@ -18,13 +19,21 @@ class PlatformAiRecorderDevice implements AiRecorderDevice {
   Future<bool> hasPermission() => _recorder.hasPermission();
 
   @override
-  Future<Stream<Uint8List>> startPcmStream() => _recorder.startStream(
+  Future<Stream<Uint8List>> startAudioStream() => _recorder.startStream(
     const RecordConfig(
-      encoder: AudioEncoder.pcm16bits,
+      encoder: AudioEncoder.aacLc,
       sampleRate: 16000,
+      bitRate: 24000,
       numChannels: 1,
     ),
   );
+
+  @override
+  Stream<double> amplitudeStream(Duration interval) =>
+      _recorder.onAmplitudeChanged(interval).map((amplitude) {
+        // dBFS: 0 is the loudest, -60 or lower is effectively silence.
+        return (1 - amplitude.current.abs() / 60).clamp(0.0, 1.0);
+      });
 
   @override
   Future<void> stop() async {
@@ -41,11 +50,13 @@ class AiAudioRecorder {
     this.maxDuration = const Duration(seconds: 60),
   }) : device = device ?? PlatformAiRecorderDevice();
 
-  static const maxPcmBytes = 60 * 16000 * 2;
+  static const maxAudioBytes = 2_000_000;
   final AiRecorderDevice device;
   final Duration maxDuration;
+  final ValueNotifier<double> level = ValueNotifier<double>(0);
   final List<int> _buffer = [];
   StreamSubscription<Uint8List>? _subscription;
+  StreamSubscription<double>? _amplitudeSubscription;
   Timer? _timer;
   bool _active = false;
   bool _stopping = false;
@@ -61,18 +72,24 @@ class AiAudioRecorder {
     if (_active) return true;
     if (!await device.hasPermission()) return false;
     _buffer.clear();
+    level.value = 0;
     _onAutoStop = onAutoStop;
     _onAutoStopError = onAutoStopError;
-    final stream = await device.startPcmStream();
+    final stream = await device.startAudioStream();
     _active = true;
     _subscription = stream.listen((chunk) {
       if (!_active) return;
-      if (_buffer.length + chunk.length > maxPcmBytes) {
+      if (_buffer.length + chunk.length > maxAudioBytes) {
         unawaited(_autoStop());
         return;
       }
       _buffer.addAll(chunk);
     });
+    _amplitudeSubscription = device
+        .amplitudeStream(const Duration(milliseconds: 200))
+        .listen((value) {
+          if (_active && !_stopping) level.value = value;
+        });
     _timer = Timer(maxDuration, () => unawaited(_autoStop()));
     return true;
   }
@@ -95,14 +112,17 @@ class AiAudioRecorder {
     _timer?.cancel();
     try {
       await _subscription?.cancel();
+      await _amplitudeSubscription?.cancel();
       await device.stop();
       final bytes = Uint8List.fromList(_buffer);
       return bytes;
     } finally {
       _buffer.clear();
+      level.value = 0;
       _active = false;
       _stopping = false;
       _subscription = null;
+      _amplitudeSubscription = null;
       _onAutoStop = null;
       _onAutoStopError = null;
     }
@@ -114,6 +134,7 @@ class AiAudioRecorder {
       if (_active) await stop();
     } finally {
       _buffer.clear();
+      level.dispose();
       await device.dispose();
     }
   }

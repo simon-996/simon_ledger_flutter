@@ -10,12 +10,18 @@ class AiCapability {
     required this.voiceAvailable,
     this.reason,
     this.draftSchemaVersion = 1,
+    this.remainingParse = 0,
+    this.remainingTranscribe = 0,
+    this.dailyLimit = 0,
   });
 
   final bool textAvailable;
   final bool voiceAvailable;
   final String? reason;
   final int draftSchemaVersion;
+  final int remainingParse;
+  final int remainingTranscribe;
+  final int dailyLimit;
 
   factory AiCapability.fromJson(Map<String, dynamic> json) {
     final version = json['draftSchemaVersion'];
@@ -24,6 +30,9 @@ class AiCapability {
       voiceAvailable: json['voiceAvailable'] == true,
       reason: json['reason'] as String?,
       draftSchemaVersion: version is num && version.toInt() == 2 ? 2 : 1,
+      remainingParse: (json['remainingParse'] as num?)?.toInt() ?? 0,
+      remainingTranscribe: (json['remainingTranscribe'] as num?)?.toInt() ?? 0,
+      dailyLimit: (json['dailyLimit'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -67,10 +76,11 @@ class AiBookkeepingRepository {
     );
   }
 
-  Future<String> transcribe(String ledgerUuid, Uint8List pcm) =>
+  Future<String> transcribe(String ledgerUuid, Uint8List audio) =>
       apiClient.postBytes<String>(
         '${_path(ledgerUuid)}/transcribe',
-        data: pcm,
+        data: audio,
+        contentType: 'audio/aac',
         fromJson: (json) => (json as Map<String, dynamic>)['text'] as String,
       );
 }

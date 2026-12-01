@@ -4,9 +4,10 @@ import '../../../../core/config/avatar_config.dart';
 import '../../../../core/models/person.dart';
 
 class PersonEditDialog extends StatefulWidget {
-  const PersonEditDialog({super.key, this.person});
+  const PersonEditDialog({super.key, this.person, this.initialName});
 
   final Person? person;
+  final String? initialName;
 
   @override
   State<PersonEditDialog> createState() => _PersonEditDialogState();
@@ -19,7 +20,9 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.person?.name ?? '');
+    _nameController = TextEditingController(
+      text: widget.person?.name ?? widget.initialName ?? '',
+    );
     _selectedAvatar = AvatarConfig.normalizeAvatar(widget.person?.avatar ?? '');
   }
 

@@ -7,14 +7,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/models/ai_draft.dart';
 import '../../../../core/models/ledger.dart';
+import '../../../../core/models/money.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/preferences/transaction_category_preference.dart';
 import '../../../../core/repositories/ai_bookkeeping_repository.dart';
 import '../../../../core/services/ai_draft_queue.dart';
+import '../../../../core/services/ai_draft_readiness.dart';
 import '../../../../core/services/ai_draft_identity_mapper.dart';
 import '../../../../core/services/ai_audio_recorder.dart';
+import '../../../../core/widgets/app_components.dart';
 import 'ai_draft_overview.dart';
 import 'ai_draft_review.dart';
 import 'ai_draft_summary.dart';
@@ -49,7 +52,11 @@ class AiBookkeepingFlow extends StatefulWidget {
     this.canParse = true,
     this.canTranscribe = false,
     this.draftSchemaVersion = 1,
+    this.remainingParse = 0,
+    this.remainingTranscribe = 0,
+    this.dailyLimit = 0,
     this.recorder,
+    this.onCreatePerson,
   });
 
   final Ledger ledger;
@@ -60,7 +67,11 @@ class AiBookkeepingFlow extends StatefulWidget {
   final bool canParse;
   final bool canTranscribe;
   final int draftSchemaVersion;
+  final int remainingParse;
+  final int remainingTranscribe;
+  final int dailyLimit;
   final AiAudioRecorder? recorder;
+  final Future<Person?> Function(String name)? onCreatePerson;
 
   @override
   State<AiBookkeepingFlow> createState() => _AiBookkeepingFlowState();
@@ -86,6 +97,11 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   bool _recording = false;
   bool _voiceBusy = false;
   int _recordingSeconds = 0;
+  String? _recordingHint;
+  Uint8List? _retryAudio;
+  late int _remainingParse;
+  late int _remainingTranscribe;
+  final List<Person> _createdPeople = [];
   Timer? _recordingTicker;
   Future<void> _pendingEdit = Future<void>.value();
   Future<void> _pendingInput = Future<void>.value();
@@ -104,6 +120,8 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   void initState() {
     super.initState();
     _recorder = widget.recorder ?? AiAudioRecorder();
+    _remainingParse = widget.remainingParse;
+    _remainingTranscribe = widget.remainingTranscribe;
     _restore();
   }
 
@@ -147,13 +165,17 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     }
   }
 
-  List<Person> get _activePeople => widget.people
-      .where(
-        (person) =>
-            !person.isDeleted &&
-            widget.ledger.personUuids.contains(person.uuid),
-      )
-      .toList();
+  List<Person> get _activePeople {
+    final ledgerPeople = widget.people.where(
+      (person) =>
+          !person.isDeleted && widget.ledger.personUuids.contains(person.uuid),
+    );
+    final createdPeople = _createdPeople.where((person) => !person.isDeleted);
+    return {
+      for (final person in [...ledgerPeople, ...createdPeople])
+        person.uuid: person,
+    }.values.toList();
+  }
 
   Future<bool> _confirmDisclosure() async {
     final prefs = await SharedPreferences.getInstance();
@@ -187,6 +209,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
 
   Future<void> _startRecording() async {
     if (_busy || _voiceBusy || _recording || !widget.canTranscribe) return;
+    _clearRetryAudio();
     try {
       final allowed = await _recorder.start(
         onAutoStop: (bytes) {
@@ -203,6 +226,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
           if (mounted) {
             setState(() {
               _recording = false;
+              _recordingHint = null;
               _error = '录音结束失败，可继续使用文字输入';
             });
           }
@@ -212,11 +236,19 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       setState(() {
         _recording = allowed;
         _recordingSeconds = 0;
+        _recordingHint = null;
         _error = allowed ? null : '未获得麦克风权限，可继续使用文字输入';
       });
       if (allowed) {
         _recordingTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted && _recording) setState(() => _recordingSeconds++);
+          if (!mounted || !_recording) return;
+          final seconds = _recordingSeconds + 1;
+          setState(() {
+            _recordingSeconds = seconds;
+            if (seconds >= 50 && _recordingHint == null) {
+              _recordingHint = '录音将在 10 秒后自动结束，可提前点“结束录音并转写”。';
+            }
+          });
         });
       }
     } catch (_) {
@@ -229,7 +261,12 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     _stopRecordingTicker();
     try {
       final bytes = await _recorder.stop();
-      if (mounted) setState(() => _recording = false);
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _recordingHint = null;
+        });
+      }
       await _upload(bytes);
     } catch (_) {
       if (mounted) {
@@ -250,13 +287,24 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     } catch (_) {
       if (mounted) setState(() => _error = '取消录音失败，可继续使用文字输入');
     } finally {
-      if (mounted) setState(() => _recording = false);
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _recordingHint = null;
+        });
+      }
     }
   }
 
   void _stopRecordingTicker() {
     _recordingTicker?.cancel();
     _recordingTicker = null;
+  }
+
+  void _clearRetryAudio() {
+    final audio = _retryAudio;
+    if (audio != null) audio.fillRange(0, audio.length, 0);
+    _retryAudio = null;
   }
 
   Future<void> _upload(Uint8List bytes) async {
@@ -268,17 +316,24 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       if (mounted) setState(() => _error = '录音为空，请重试');
       return;
     }
+    final previousRetry = _retryAudio;
+    if (previousRetry != null && !identical(previousRetry, bytes)) {
+      previousRetry.fillRange(0, previousRetry.length, 0);
+      _retryAudio = null;
+    }
     if (mounted) {
       setState(() {
         _voiceBusy = true;
         _error = null;
       });
     }
+    var succeeded = false;
     try {
       final transcript = await widget.repository.transcribe(
         widget.ledger.remoteSyncUuid,
         bytes,
       );
+      succeeded = true;
       if (!mounted) return;
       var nextText = transcript;
       final currentText = _text.text.trim();
@@ -308,18 +363,38 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         if (choice == 'append') nextText = '$currentText\n$transcript';
       }
       _text.text = nextText;
+      setState(() {
+        _remainingTranscribe = _remainingTranscribe > 0
+            ? _remainingTranscribe - 1
+            : 0;
+      });
       await _persistInput(nextText);
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _error =
-              '${aiBookkeepingErrorMessage(error, fallback: '语音转写失败')}；可继续使用文字输入',
-        );
+        final retained = Uint8List.fromList(bytes);
+        setState(() {
+          _retryAudio = retained;
+          _error =
+              '${aiBookkeepingErrorMessage(error, fallback: '语音转写失败')}；录音已保留，可点“重试转写”';
+        });
       }
     } finally {
       bytes.fillRange(0, bytes.length, 0);
-      if (mounted) setState(() => _voiceBusy = false);
+      if (mounted) {
+        setState(() {
+          _voiceBusy = false;
+          if (succeeded) _clearRetryAudio();
+        });
+      } else if (succeeded) {
+        _clearRetryAudio();
+      }
     }
+  }
+
+  Future<void> _retryTranscribe() async {
+    final audio = _retryAudio;
+    if (audio == null || _voiceBusy || _busy) return;
+    await _upload(audio);
   }
 
   Future<void> _parse() async {
@@ -367,6 +442,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         _items = items;
         _activeUuid = items.firstOrNull?.uuid;
         _detailField = null;
+        _remainingParse = _remainingParse > 0 ? _remainingParse - 1 : 0;
       });
       try {
         await _persistInput('');
@@ -476,6 +552,112 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     }
   }
 
+  List<String> _blockersFor(AiDraftItem item) {
+    return aiDraftBlockingFields(
+      item.draft,
+      activePersonIds: _activePeople.map((person) => person.uuid).toSet(),
+      categories: item.draft.type == 1 ? _incomeCategories : _expenseCategories,
+      supportedCurrencies: supportedCurrenciesForLedger(widget.ledger),
+      today: DateTime.now(),
+      amountInput: item.amountInput,
+    );
+  }
+
+  List<AiDraftItem> get _readyItems => _items
+      .where(
+        (item) =>
+            !_editFailedUuids.contains(item.uuid) && _blockersFor(item).isEmpty,
+      )
+      .toList();
+
+  Future<void> _confirmAll() async {
+    if (_busy || _voiceBusy || _items.isEmpty) return;
+    final ready = _readyItems;
+    if (ready.isEmpty) {
+      setState(() => _error = '当前没有可直接确认的草稿，请先补充待确认信息');
+      return;
+    }
+    final skipped = _items.length - ready.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('一键确认全部可用草稿'),
+        content: Text(
+          skipped == 0
+              ? '将保存 ${ready.length} 笔流水。每笔都使用草稿生成时的操作 ID，重复提交不会重复记账。'
+              : '将保存 ${ready.length} 笔流水，另有 $skipped 笔仍需补充信息会继续保留。每笔都使用草稿生成时的操作 ID，重复提交不会重复记账。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('先复核'),
+          ),
+          FilledButton(
+            key: const ValueKey('ai-confirm-all-dialog-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('全部确认'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    var saved = 0;
+    var failed = 0;
+    try {
+      await _pendingEdit;
+      for (final item in ready) {
+        try {
+          if (_editFailedUuids.contains(item.uuid)) {
+            throw StateError('草稿修改未保存');
+          }
+          if (!await widget.queue.isSaved(widget.ledger.uuid, item)) {
+            await widget.onSave(item, item.draft);
+          }
+          try {
+            await widget.queue.remove(widget.ledger.uuid, item.uuid);
+          } catch (_) {
+            if (!await widget.queue.isSaved(widget.ledger.uuid, item)) rethrow;
+          }
+          saved++;
+        } catch (_) {
+          failed++;
+        }
+      }
+      final remaining = await widget.queue.load(widget.ledger.uuid);
+      if (!mounted) return;
+      setState(() {
+        _items = remaining;
+        _activeUuid = remaining.firstOrNull?.uuid;
+        _detailField = null;
+        _saveFailedUuids.removeWhere(
+          (uuid) => !remaining.any((item) => item.uuid == uuid),
+        );
+      });
+      if (saved > 0) {
+        AppNotice.success(
+          context,
+          failed == 0 ? '已保存 $saved 笔流水' : '已保存 $saved 笔，$failed 笔失败并保留在草稿中',
+        );
+      } else {
+        AppNotice.error(context, '批量确认失败，草稿已保留，请重试');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error =
+              '${aiBookkeepingErrorMessage(error, fallback: '批量确认失败')}；草稿已保留',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _requestClose() async {
     if (_closing || _busy || _voiceBusy) return;
     _closing = true;
@@ -491,6 +673,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         if (mounted) setState(() => _error = '文字输入暂未保存，请修改后重试关闭');
         return;
       }
+      _clearRetryAudio();
       if (mounted) {
         setState(() => _allowPop = true);
         Navigator.of(context).pop();
@@ -575,6 +758,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   @override
   void dispose() {
     _stopRecordingTicker();
+    _clearRetryAudio();
     _text.dispose();
     unawaited(_recorder.dispose());
     super.dispose();
@@ -583,6 +767,10 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   @override
   Widget build(BuildContext context) {
     final activeItem = _activeItem;
+    final quotaParts = <String>[
+      if (widget.canParse) '文字 $_remainingParse/${widget.dailyLimit}',
+      if (widget.canTranscribe) '语音 $_remainingTranscribe/${widget.dailyLimit}',
+    ];
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -610,6 +798,28 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                 ],
               ),
             ),
+            if (widget.dailyLimit > 0 &&
+                (widget.canParse || widget.canTranscribe))
+              Padding(
+                key: const ValueKey('ai-quota-remaining'),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.bolt_rounded,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '今日剩余：${quotaParts.join(' · ')}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -659,6 +869,41 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                             '录音中 ${(_recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_recordingSeconds % 60).toString().padLeft(2, '0')} / 01:00',
                           ),
                           const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.mic_rounded,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ValueListenableBuilder<double>(
+                                  valueListenable: _recorder.level,
+                                  builder: (context, level, _) =>
+                                      LinearProgressIndicator(
+                                        key: const ValueKey(
+                                          'ai-recording-level',
+                                        ),
+                                        value: level,
+                                        minHeight: 6,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_recordingHint != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _recordingHint!,
+                              key: const ValueKey('ai-recording-hint'),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.tertiary,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
                           FilledButton.tonal(
                             onPressed: _stopAndTranscribe,
                             child: const Text('结束录音并转写'),
@@ -667,7 +912,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                             onPressed: _cancelRecording,
                             child: const Text('取消录音'),
                           ),
-                        ] else
+                        ] else ...[
                           OutlinedButton.icon(
                             onPressed: _voiceBusy || _busy
                                 ? null
@@ -675,6 +920,18 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                             icon: const Icon(Icons.mic_none_rounded),
                             label: Text(_voiceBusy ? '转写中' : '开始语音输入'),
                           ),
+                          if (_retryAudio != null) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              key: const ValueKey('ai-voice-retry'),
+                              onPressed: _voiceBusy || _busy
+                                  ? null
+                                  : _retryTranscribe,
+                              icon: const Icon(Icons.replay_rounded),
+                              label: const Text('重试转写上次录音'),
+                            ),
+                          ],
+                        ],
                         const SizedBox(height: 12),
                       ],
                       if (widget.canParse)
@@ -696,14 +953,22 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     );
   }
 
+  Future<Person?> _createPerson(String name) async {
+    final callback = widget.onCreatePerson;
+    if (callback == null) return null;
+    final person = await callback(name);
+    if (person != null && mounted) {
+      setState(() {
+        if (!_createdPeople.any((item) => item.uuid == person.uuid)) {
+          _createdPeople.add(person);
+        }
+      });
+    }
+    return person;
+  }
+
   Widget _buildDraftReview(AiDraftItem item) {
-    final people = widget.people
-        .where(
-          (person) =>
-              !person.isDeleted &&
-              widget.ledger.personUuids.contains(person.uuid),
-        )
-        .toList();
+    final people = _activePeople;
     final overview = AiDraftOverview(
       items: _items,
       selectedUuid: item.uuid,
@@ -713,6 +978,8 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       incomeCategories: _incomeCategories,
       busy: _busy,
       failedUuids: {..._saveFailedUuids, ..._editFailedUuids},
+      readyCount: _readyItems.length,
+      onConfirmAll: _busy || _voiceBusy ? null : () => unawaited(_confirmAll()),
       onSelect: (uuid) => unawaited(_selectDraft(uuid)),
     );
     void onChanged(AiDraft draft, String amountInput) {
@@ -756,6 +1023,9 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
             onConfirm: _confirm,
             onSkip: _skip,
             onChanged: onChanged,
+            onCreatePerson: widget.onCreatePerson == null
+                ? null
+                : (name) => _createPerson(name),
             initialField: item.draft.schemaVersion >= 2 ? _detailField : null,
             onBackToSummary: item.draft.schemaVersion >= 2
                 ? _returnToSummary

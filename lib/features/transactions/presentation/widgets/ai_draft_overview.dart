@@ -17,6 +17,8 @@ class AiDraftOverview extends StatelessWidget {
     required this.incomeCategories,
     required this.busy,
     required this.failedUuids,
+    this.readyCount = 0,
+    this.onConfirmAll,
     required this.onSelect,
   });
 
@@ -28,6 +30,8 @@ class AiDraftOverview extends StatelessWidget {
   final List<String> incomeCategories;
   final bool busy;
   final Set<String> failedUuids;
+  final int readyCount;
+  final VoidCallback? onConfirmAll;
   final ValueChanged<String> onSelect;
 
   String _status(AiDraftItem item) {
@@ -65,9 +69,22 @@ class AiDraftOverview extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-          child: Text(
-            '本批 ${items.first.total} 笔 · 剩余 ${items.length} 笔',
-            style: Theme.of(context).textTheme.bodySmall,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '本批 ${items.first.total} 笔 · 剩余 ${items.length} 笔',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (onConfirmAll != null)
+                TextButton.icon(
+                  key: const ValueKey('ai-confirm-all'),
+                  onPressed: readyCount > 0 && !busy ? onConfirmAll : null,
+                  icon: const Icon(Icons.task_alt_rounded, size: 18),
+                  label: Text('一键确认 $readyCount 笔'),
+                ),
+            ],
           ),
         ),
         SizedBox(

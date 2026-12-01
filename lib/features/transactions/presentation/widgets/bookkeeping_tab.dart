@@ -20,6 +20,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
+import '../../../people_pool/presentation/widgets/person_edit_dialog.dart';
 import '../providers/transaction_provider.dart';
 import 'transaction_detail_sheet.dart';
 import 'transaction_form_components.dart';
@@ -713,6 +714,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     required bool canParse,
     required bool canTranscribe,
     required int draftSchemaVersion,
+    required int remainingParse,
+    required int remainingTranscribe,
+    required int dailyLimit,
   }) async {
     final List<Person> people;
     try {
@@ -750,6 +754,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
             canParse: canParse,
             canTranscribe: canTranscribe,
             draftSchemaVersion: draftSchemaVersion,
+            remainingParse: remainingParse,
+            remainingTranscribe: remainingTranscribe,
+            dailyLimit: dailyLimit,
+            onCreatePerson: (name) => _createAiPerson(ledger, name),
             onSave: (item, draft) => _saveAiDraft(ledger, item, draft),
           ),
         ),
@@ -757,6 +765,34 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     );
     ref.invalidate(aiPendingDraftsProvider(ledger.uuid));
     ref.invalidate(aiCapabilityProvider(ledger.remoteSyncUuid));
+  }
+
+  Future<Person?> _createAiPerson(Ledger ledger, String name) async {
+    if (!mounted) return null;
+    final person = await showDialog<Person>(
+      context: context,
+      builder: (context) => PersonEditDialog(initialName: name),
+    );
+    if (person == null || !mounted) return null;
+    try {
+      await ref
+          .read(
+            personProvider(
+              includeDeleted: false,
+              ledgerUuid: ledger.uuid,
+            ).notifier,
+          )
+          .addOrUpdatePerson(person);
+      return person;
+    } catch (error) {
+      if (mounted) {
+        AppNotice.error(
+          context,
+          FriendlyError.message(error, fallback: '新建参与人失败，请稍后重试。'),
+        );
+      }
+      return null;
+    }
   }
 
   Future<void> _saveAiDraft(
@@ -958,6 +994,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   aiCapability?.voiceAvailable == true,
                               draftSchemaVersion:
                                   aiCapability?.draftSchemaVersion ?? 1,
+                              remainingParse: aiCapability?.remainingParse ?? 0,
+                              remainingTranscribe:
+                                  aiCapability?.remainingTranscribe ?? 0,
+                              dailyLimit: aiCapability?.dailyLimit ?? 0,
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined),
                             label: Text(

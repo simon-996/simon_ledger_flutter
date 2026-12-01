@@ -29,6 +29,7 @@ class AiDraftReview extends StatefulWidget {
     this.initialField,
     this.onBackToSummary,
     this.onCategoriesChanged,
+    this.onCreatePerson,
   });
 
   final AiDraft draft;
@@ -44,6 +45,7 @@ class AiDraftReview extends StatefulWidget {
   final String? initialField;
   final VoidCallback? onBackToSummary;
   final ValueChanged<TransactionCategorySet>? onCategoriesChanged;
+  final Future<Person?> Function(String name)? onCreatePerson;
 
   @override
   State<AiDraftReview> createState() => _AiDraftReviewState();
@@ -947,6 +949,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                               people: widget.people,
                               busy: widget.busy,
                               onSelected: (id) => _resolveMatch(index, id),
+                              onCreatePerson: widget.onCreatePerson,
                               onIgnore: () {
                                 _personMatches.removeAt(index);
                                 _changed();

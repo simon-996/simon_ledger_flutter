@@ -81,11 +81,15 @@ class ApiClient {
   Future<T> postBytes<T>(
     String path, {
     required Uint8List data,
+    String contentType = 'application/octet-stream',
     T Function(Object? json)? fromJson,
   }) {
     return _request(
-      () => _dio.post<Object?>(path, data: data,
-        options: Options(contentType: 'application/octet-stream')),
+      () => _dio.post<Object?>(
+        path,
+        data: data,
+        options: Options(contentType: contentType),
+      ),
       fromJson: fromJson,
     );
   }

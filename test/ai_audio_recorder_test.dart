@@ -9,6 +9,7 @@ class FakeRecorderDevice implements AiRecorderDevice {
   final bool permitted;
   final bool failStop;
   final chunks = StreamController<Uint8List>.broadcast();
+  final levels = StreamController<double>.broadcast();
   int starts = 0;
   int stops = 0;
 
@@ -16,10 +17,13 @@ class FakeRecorderDevice implements AiRecorderDevice {
   Future<bool> hasPermission() async => permitted;
 
   @override
-  Future<Stream<Uint8List>> startPcmStream() async {
+  Future<Stream<Uint8List>> startAudioStream() async {
     starts++;
     return chunks.stream;
   }
+
+  @override
+  Stream<double> amplitudeStream(Duration interval) => levels.stream;
 
   @override
   Future<void> stop() async {
@@ -30,6 +34,7 @@ class FakeRecorderDevice implements AiRecorderDevice {
   @override
   Future<void> dispose() async {
     await chunks.close();
+    await levels.close();
   }
 }
 

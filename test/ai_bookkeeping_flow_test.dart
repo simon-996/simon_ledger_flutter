@@ -87,6 +87,21 @@ class SlowRepository extends FakeRepository {
   }) => response.future;
 }
 
+class FailOnceTranscriptionRepository extends FakeRepository {
+  int failures = 1;
+  final List<Uint8List> attempts = [];
+
+  @override
+  Future<String> transcribe(String ledgerUuid, Uint8List audio) async {
+    attempts.add(audio);
+    if (failures > 0) {
+      failures--;
+      throw const ApiException(code: 503001, message: '语音识别暂不可用');
+    }
+    return super.transcribe(ledgerUuid, audio);
+  }
+}
+
 class SemanticRepository extends FakeRepository {
   SemanticRepository(this.drafts);
 
@@ -110,11 +125,14 @@ class SemanticRepository extends FakeRepository {
 
 class FakeVoiceDevice implements AiRecorderDevice {
   final chunks = StreamController<Uint8List>.broadcast();
+  final levels = StreamController<double>.broadcast();
   bool failStop = false;
   @override
   Future<bool> hasPermission() async => true;
   @override
-  Future<Stream<Uint8List>> startPcmStream() async => chunks.stream;
+  Future<Stream<Uint8List>> startAudioStream() async => chunks.stream;
+  @override
+  Stream<double> amplitudeStream(Duration interval) => levels.stream;
   @override
   Future<void> stop() async {
     if (failStop) throw StateError('device failed');
@@ -123,6 +141,7 @@ class FakeVoiceDevice implements AiRecorderDevice {
   @override
   Future<void> dispose() async {
     await chunks.close();
+    await levels.close();
   }
 }
 
@@ -465,6 +484,156 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved, hasLength(1));
     expect(await queue.load('ledger-1'), isEmpty);
+  });
+
+  testWidgets('shows today remaining quota at the top of AI bookkeeping', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiBookkeepingFlow(
+            ledger: Ledger()
+              ..uuid = 'ledger-1'
+              ..name = '共享账本'
+              ..baseCurrencyCode = 'CNY',
+            people: const [],
+            queue: AiDraftQueue(
+              scope: const LocalDataScope.account('alice'),
+              loadTransactions: (_) async => [],
+            ),
+            repository: FakeRepository(),
+            canParse: true,
+            canTranscribe: false,
+            remainingParse: 28,
+            dailyLimit: 30,
+            onSave: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('今日剩余：文字 28/30'), findsOneWidget);
+  });
+
+  testWidgets('keeps a failed recording and retries the same bytes', (
+    tester,
+  ) async {
+    final repository = FailOnceTranscriptionRepository();
+    final device = FakeVoiceDevice();
+    final recorder = AiAudioRecorder(
+      device: device,
+      maxDuration: const Duration(seconds: 120),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiBookkeepingFlow(
+            ledger: Ledger()
+              ..uuid = 'ledger-1'
+              ..name = '共享账本'
+              ..baseCurrencyCode = 'CNY',
+            people: const [],
+            queue: AiDraftQueue(
+              scope: const LocalDataScope.account('alice'),
+              loadTransactions: (_) async => [],
+            ),
+            repository: repository,
+            canParse: false,
+            canTranscribe: true,
+            recorder: recorder,
+            onSave: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('开始语音输入'));
+    await tester.pumpAndSettle();
+    device.chunks.add(Uint8List.fromList(List<int>.filled(320, 8)));
+    device.levels.add(0.8);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const ValueKey('ai-recording-level')),
+          )
+          .value,
+      closeTo(0.8, 0.01),
+    );
+
+    await tester.ensureVisible(find.text('结束录音并转写'));
+    expect(find.textContaining('录音中 00:00'), findsOneWidget);
+    await tester.tap(find.text('结束录音并转写'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('录音结束失败'), findsNothing);
+    expect(find.text('录音为空，请重试'), findsNothing);
+    expect(repository.attempts, hasLength(1));
+    expect(find.textContaining('录音已保留'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-voice-retry')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ai-voice-retry')));
+    await tester.pumpAndSettle();
+    expect(repository.attempts, hasLength(2));
+    expect(repository.attempts[1], orderedEquals(repository.attempts[0]));
+    expect(find.byKey(const ValueKey('ai-voice-retry')), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      '早餐花了十八元',
+    );
+  });
+
+  testWidgets('confirms all ready drafts once and keeps failures reviewable', (
+    tester,
+  ) async {
+    final ledger = Ledger()
+      ..uuid = 'ledger-1'
+      ..name = '共享账本'
+      ..baseCurrencyCode = 'CNY'
+      ..personUuids = ['p1'];
+    final person = Person()
+      ..uuid = 'p1'
+      ..name = '小王';
+    final queue = AiDraftQueue(
+      scope: const LocalDataScope.account('alice'),
+      loadTransactions: (_) async => [],
+    );
+    final saved = <AiDraftItem>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiBookkeepingFlow(
+            ledger: ledger,
+            people: [person],
+            queue: queue,
+            repository: FakeRepository(),
+            onSave: (item, draft) async {
+              saved.add(item);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '早餐18元，午饭32元');
+    await tester.tap(find.text('生成草稿'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('同意并继续'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('ai-confirm-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('ai-confirm-all-dialog-confirm')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(saved, hasLength(2));
+    expect(await queue.load('ledger-1'), isEmpty);
+    expect(find.text('已保存 2 笔流水'), findsOneWidget);
   });
 
   testWidgets('v2 summary keeps edits by draft and preserves batch order', (
