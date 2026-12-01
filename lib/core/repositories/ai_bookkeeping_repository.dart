@@ -8,31 +8,40 @@ class AiCapability {
   const AiCapability({
     required this.textAvailable,
     required this.voiceAvailable,
+    this.imageAvailable = false,
     this.reason,
     this.draftSchemaVersion = 1,
     this.remainingParse = 0,
     this.remainingTranscribe = 0,
+    this.remainingImage = 0,
     this.dailyLimit = 0,
+    this.imageDailyLimit = 0,
   });
 
   final bool textAvailable;
   final bool voiceAvailable;
+  final bool imageAvailable;
   final String? reason;
   final int draftSchemaVersion;
   final int remainingParse;
   final int remainingTranscribe;
+  final int remainingImage;
   final int dailyLimit;
+  final int imageDailyLimit;
 
   factory AiCapability.fromJson(Map<String, dynamic> json) {
     final version = json['draftSchemaVersion'];
     return AiCapability(
       textAvailable: json['textAvailable'] == true,
       voiceAvailable: json['voiceAvailable'] == true,
+      imageAvailable: json['imageAvailable'] == true,
       reason: json['reason'] as String?,
       draftSchemaVersion: version is num && version.toInt() == 2 ? 2 : 1,
       remainingParse: (json['remainingParse'] as num?)?.toInt() ?? 0,
       remainingTranscribe: (json['remainingTranscribe'] as num?)?.toInt() ?? 0,
+      remainingImage: (json['remainingImage'] as num?)?.toInt() ?? 0,
       dailyLimit: (json['dailyLimit'] as num?)?.toInt() ?? 0,
+      imageDailyLimit: (json['imageDailyLimit'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -83,4 +92,29 @@ class AiBookkeepingRepository {
         contentType: 'audio/aac',
         fromJson: (json) => (json as Map<String, dynamic>)['text'] as String,
       );
+
+  Future<List<AiDraft>> parseImage(
+    String ledgerUuid,
+    Uint8List image,
+    String zone, {
+    List<String>? expenseCategories,
+    List<String>? incomeCategories,
+  }) async {
+    final categories = await TransactionCategoryPreference.read();
+    final query = <String, dynamic>{
+      'zone': zone,
+      'expenseCategories': expenseCategories ?? categories.expense,
+      'incomeCategories': incomeCategories ?? categories.income,
+    };
+    return apiClient.postBytes<List<AiDraft>>(
+      '${_path(ledgerUuid)}/parse-image',
+      data: image,
+      contentType: 'image/jpeg',
+      queryParameters: query,
+      fromJson: (json) =>
+          ((json as Map<String, dynamic>)['entries'] as List<dynamic>)
+              .map((entry) => AiDraft.fromJson(entry as Map<String, dynamic>))
+              .toList(),
+    );
+  }
 }

@@ -51,6 +51,8 @@ dependencies:
   connectivity_plus: ^7.1.1
   app_links: ^7.1.1
   country_flags: ^4.1.2
+  image_picker: ^1.1.2
+  image: ^4.5.0
 
 dev_dependencies:
   flutter_test:

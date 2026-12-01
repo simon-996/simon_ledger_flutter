@@ -713,10 +713,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     Ledger ledger, {
     required bool canParse,
     required bool canTranscribe,
+    required bool canParseImage,
     required int draftSchemaVersion,
     required int remainingParse,
     required int remainingTranscribe,
+    required int remainingImage,
     required int dailyLimit,
+    required int imageDailyLimit,
   }) async {
     final List<Person> people;
     try {
@@ -753,10 +756,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
             repository: ref.read(aiBookkeepingRepositoryProvider),
             canParse: canParse,
             canTranscribe: canTranscribe,
+            canParseImage: canParseImage,
             draftSchemaVersion: draftSchemaVersion,
             remainingParse: remainingParse,
             remainingTranscribe: remainingTranscribe,
+            remainingImage: remainingImage,
             dailyLimit: dailyLimit,
+            imageDailyLimit: imageDailyLimit,
             onCreatePerson: (name) => _createAiPerson(ledger, name),
             onSave: (item, draft) => _saveAiDraft(ledger, item, draft),
           ),
@@ -992,12 +998,17 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                               canParse: aiCapability?.textAvailable == true,
                               canTranscribe:
                                   aiCapability?.voiceAvailable == true,
+                              canParseImage:
+                                  aiCapability?.imageAvailable == true,
                               draftSchemaVersion:
                                   aiCapability?.draftSchemaVersion ?? 1,
                               remainingParse: aiCapability?.remainingParse ?? 0,
                               remainingTranscribe:
                                   aiCapability?.remainingTranscribe ?? 0,
+                              remainingImage: aiCapability?.remainingImage ?? 0,
                               dailyLimit: aiCapability?.dailyLimit ?? 0,
+                              imageDailyLimit:
+                                  aiCapability?.imageDailyLimit ?? 0,
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined),
                             label: Text(
