@@ -12,9 +12,10 @@
   - `T1.2`（`simon_ledger_flutter` 提交 `4f177a2`）：人员统计与余额 UUID 归一化防分裂；分享长图补齐币种切换、筛选/汇率说明、代付结算清单及多页续页精简抬头。
   - `T1.4`（`simon-ledger-api` 提交 `c96efb9` + `simon_ledger_flutter` 提交 `4f177a2`）：境外时区 UTC+14 实时记账、过期/禁用邀请脱敏、退群成员改资料防污染旧账本、500 异常堆栈日志、Redis 登录/注册/后台登录限流、幂等表每日定时清理、客户端邀请幂等键去时间戳（注：`IdempotencyServiceImpl` 同 Key 请求体 SHA-256 摘要校验未纳入本批，可按需补强）。
   - `T1.3`（`simon-ledger-api` 提交 `0c57712` + `simon_ledger_flutter` 提交 `f567e3e`）：拼音/同音字/1 编辑距离人名匹配、中文口语金额与日期、多币种与自定义币种、共享日期/付款人上下文、AI 分区编辑不再静默卡死、自定义分类即时回传与 blocker 中文映射。
+  - `T1.5`（`simon_ledger_flutter` 提交 `25a609c`）：登录用户新建账本默认「云端同步 + 本机缓存」，关闭开关可建纯本机账本；本地优先落盘后立即刷新列表，并后台调用 `syncCoordinator.syncLedger` 上传，断网保持「待同步」。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
-  - Milestone 1 剩余：`T1.5 → T1.6 → T1.7 → T1.8`
+  - Milestone 1 剩余：`T1.6 → T1.7 → T1.8`
   - Milestone 2：`T2.1 → T2.2 → T2.3 → T2.4 → T2.5`
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
@@ -288,8 +289,8 @@
   - 在 `test/create_ledger_sheet_test.dart` 验证：已登录新建默认勾选 `syncToCloud = true`；未登录不显示该开关。
   - 在 `test/sync_coordinator_test.dart` / `test/ledger_list_tab_test.dart` 验证：已登录联网建账后，卡片菜单立即可见「分享邀请」；断网建账后，本地立刻可见、显示「待同步」、联网后自动变成「已同步」。
 - **怎么样才算做好（DoD）**：
-  - [ ] 已登录新建账本 1 步完成即可分享邀请，无需再去点同步图标或经历“同步到当前账号”二次弹窗。
-  - [ ] 关闭开关时仍能建纯本机账本；离线建云端账本不阻塞且断网恢复后自动上传。
+  - [x] 已登录新建账本 1 步完成即可分享邀请，无需再去点同步图标或经历“同步到当前账号”二次弹窗。
+  - [x] 关闭开关时仍能建纯本机账本；离线建云端账本不阻塞且断网恢复后自动上传。
 
 ---
 
