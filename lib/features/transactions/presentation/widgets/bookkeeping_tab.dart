@@ -628,7 +628,9 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       today: DateTime.now(),
     );
     if (blockers.isNotEmpty) {
-      throw StateError('请先处理草稿待确认内容：${blockers.join('、')}');
+      throw StateError(
+        '请先处理草稿待确认内容：${blockers.map(aiDraftFieldLabel).join('、')}',
+      );
     }
     final profile = await ref.read(localProfileProvider.future);
     final user = ref.read(currentUserProvider).value;

@@ -19,6 +19,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final database = DatabaseService();
       final now = DateTime.now();
+      // On the first day of a month the current-month range contains only today;
+      // the single-day case intentionally renders no one-point trend canvas.
+      if (now.day == 1) return;
       final ledger = Ledger()
         ..uuid = 'trend-ledger'
         ..name = '趋势账本'

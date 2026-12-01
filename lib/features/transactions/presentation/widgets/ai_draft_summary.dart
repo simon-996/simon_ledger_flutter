@@ -134,20 +134,7 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
     return '$prefix均摊 · 约 $perPerson/人';
   }
 
-  String _blockerLabel(String field) => switch (field) {
-    'amount' => '确认金额',
-    'type' => '确认收支类型',
-    'currencyCode' => '选择支持的币种',
-    'category' => '选择有效分类',
-    'participants' => '确认承担人员',
-    'payer' => '选择付款人',
-    'paymentMode' => '选择付款方式',
-    'splitMode' => '确认分摊方式',
-    'happenedAt' => '确认发生日期',
-    'legacy' => '复核旧草稿中的人员角色',
-    'excludedParticipants' => '确认排除人员',
-    _ => '核对$field信息',
-  };
+  String _blockerLabel(String field) => aiDraftFieldLabel(field);
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +157,10 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
               ),
               const SizedBox(height: 10),
               LinearProgressIndicator(
-                value: widget.item.position / widget.item.total,
+                value: (widget.item.position / widget.item.total).clamp(
+                  0.0,
+                  1.0,
+                ),
               ),
             ],
           ),
@@ -262,6 +252,39 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                     label: '备注',
                     value: _draft.note!.trim(),
                     multiline: true,
+                  )
+                else
+                  InkWell(
+                    key: const ValueKey('ai-summary-edit-note'),
+                    onTap: widget.busy ? null : () => widget.onEdit('note'),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '备注',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '添加备注 >',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 if (source != null && source.isNotEmpty) ...[
                   const SizedBox(height: 6),

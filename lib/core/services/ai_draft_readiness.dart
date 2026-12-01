@@ -1,5 +1,24 @@
 import '../models/ai_draft.dart';
 
+/// User-facing labels for draft blockers. Never surface raw field keys in UI text.
+const Map<String, String> aiDraftFieldLabels = {
+  'amount': '金额',
+  'type': '收支类型',
+  'currencyCode': '币种',
+  'category': '分类',
+  'participants': '参与人',
+  'payer': '付款人',
+  'paymentMode': '付款方式',
+  'splitMode': '分摊方式',
+  'happenedAt': '日期',
+  'legacy': '人员角色',
+  'excludedParticipants': '排除人员',
+  'note': '备注',
+};
+
+String aiDraftFieldLabel(String field) =>
+    aiDraftFieldLabels[field] ?? '待确认信息';
+
 String? aiDraftAmountError(double originalAmount, {String? amountInput}) {
   final input = amountInput?.trim() ?? originalAmount.toString();
   final amount = double.tryParse(input);

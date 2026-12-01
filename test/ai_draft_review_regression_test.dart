@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/models/ai_draft.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
+import 'package:simon_ledger_flutter/core/preferences/transaction_category_preference.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/ai_draft_review.dart';
 
 void main() {
@@ -45,6 +46,7 @@ void main() {
     Future<void> Function(AiDraft) onConfirm, {
     String? field,
     void Function(AiDraft, String)? onChanged,
+    ValueChanged<TransactionCategorySet>? onCategoriesChanged,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -60,12 +62,85 @@ void main() {
             onConfirm: onConfirm,
             onChanged: onChanged,
             onSkip: () {},
+            onBackToSummary: () {},
+            onCategoriesChanged: onCategoriesChanged,
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('confirming from a partial section reveals hidden payment fields', (
+    tester,
+  ) async {
+    var saved = false;
+    await showReview(
+      tester,
+      draft().copyWith(paymentMode: 'UNKNOWN', payerPersonUuid: null),
+      (value) async => saved = true,
+      field: 'category',
+    );
+    expect(find.text('谁承担与谁付款'), findsNothing);
+    await tester.tap(find.text('确认记账'));
+    await tester.pumpAndSettle();
+    expect(saved, isFalse);
+    expect(find.text('谁承担与谁付款'), findsOneWidget);
+    expect(find.textContaining('请先补全「付款方式」'), findsOneWidget);
+  });
+
+  testWidgets('confirming never leaves an English blocker key in the notice', (
+    tester,
+  ) async {
+    var saved = false;
+    await showReview(
+      tester,
+      draft().copyWith(currencyCode: 'USDT'),
+      (value) async => saved = true,
+      field: 'amount',
+    );
+    await tester.tap(find.text('确认记账'));
+    await tester.pumpAndSettle();
+    expect(saved, isFalse);
+    expect(find.textContaining('currencyCode'), findsNothing);
+    expect(find.textContaining('请先补全「币种」'), findsOneWidget);
+  });
+
+  testWidgets('adding a custom category updates the flow and clears the blocker', (
+    tester,
+  ) async {
+    TransactionCategorySet? received;
+    var saved = false;
+    await showReview(
+      tester,
+      draft().copyWith(categorySuggestion: '奶茶'),
+      (value) async => saved = true,
+      field: 'category',
+      onCategoriesChanged: (value) => received = value,
+    );
+    expect(find.textContaining('不在现有分类中'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('category-option-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('category-create-input')),
+      '奶茶',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('category-create-submit')));
+    await tester.pumpAndSettle();
+    expect(received?.expense, contains('奶茶'));
+    expect(find.textContaining('不在现有分类中'), findsNothing);
+    expect(find.text('已选分类：奶茶'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '确认记账'))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.text('确认记账'));
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+  });
 
   testWidgets('an explicit time edit survives review with time precision', (
     tester,

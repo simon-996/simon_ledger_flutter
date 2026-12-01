@@ -760,6 +760,13 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
             onBackToSummary: item.draft.schemaVersion >= 2
                 ? _returnToSummary
                 : null,
+            onCategoriesChanged: (categories) {
+              if (!mounted) return;
+              setState(() {
+                _expenseCategories = categories.expense;
+                _incomeCategories = categories.income;
+              });
+            },
           ),
         ),
       ],

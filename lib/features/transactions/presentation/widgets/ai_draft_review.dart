@@ -28,6 +28,7 @@ class AiDraftReview extends StatefulWidget {
     this.onChanged,
     this.initialField,
     this.onBackToSummary,
+    this.onCategoriesChanged,
   });
 
   final AiDraft draft;
@@ -42,6 +43,7 @@ class AiDraftReview extends StatefulWidget {
   final void Function(AiDraft draft, String amountInput)? onChanged;
   final String? initialField;
   final VoidCallback? onBackToSummary;
+  final ValueChanged<TransactionCategorySet>? onCategoriesChanged;
 
   @override
   State<AiDraftReview> createState() => _AiDraftReviewState();
@@ -524,6 +526,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
       category: value,
     );
     if (!mounted) return;
+    widget.onCategoriesChanged?.call(categories);
     setState(() {
       _expenseCategories = categories.expense;
       _incomeCategories = categories.income;
@@ -534,59 +537,102 @@ class _AiDraftReviewState extends State<AiDraftReview> {
     _changed();
   }
 
+  String _sectionOfField(String field) => switch (field) {
+    'type' || 'amount' || 'currencyCode' => 'amount',
+    'category' || 'happenedAt' => 'category',
+    'note' => 'note',
+    _ => 'people',
+  };
+
+  GlobalKey _anchorOfField(String field) => switch (field) {
+    'type' => _typeAnchor,
+    'amount' || 'currencyCode' => _amountAnchor,
+    'category' => _categoryAnchor,
+    'happenedAt' => _dateAnchor,
+    'note' => _noteAnchor,
+    'participants' ||
+    'excludedParticipants' ||
+    'legacy' ||
+    'paymentMode' ||
+    'payer' ||
+    'splitMode' => _peopleAnchor,
+    _ => _unknownAnchor,
+  };
+
+  /// Reveals a hidden validation section before scrolling to it, then tells the
+  /// user exactly which Chinese field still blocks confirmation.
+  void _revealField(String field, GlobalKey anchor, {FocusNode? focus}) {
+    final message = '请先补全「${aiDraftFieldLabel(field)}」后再确认记账';
+    if (!_showSection(_sectionOfField(field))) {
+      setState(() => _showAllFields = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        revealTransactionField(anchor, focus: focus);
+        AppNotice.info(context, message);
+      });
+      return;
+    }
+    revealTransactionField(anchor, focus: focus);
+    AppNotice.info(context, message);
+  }
+
   Future<void> _confirm() async {
     setState(() => _validationActive = true);
     if (_typeError != null || _blockingFields.contains('type')) {
-      revealTransactionField(_typeAnchor);
+      _revealField('type', _typeAnchor);
       return;
     }
     if (_amountError != null) {
-      revealTransactionField(_amountAnchor, focus: _amountFocus);
+      _revealField('amount', _amountAnchor, focus: _amountFocus);
       return;
     }
     if (_currencyError != null || _blockingFields.contains('currencyCode')) {
-      revealTransactionField(_amountAnchor);
+      _revealField('currencyCode', _amountAnchor);
       return;
     }
     if (_categoryError != null) {
-      revealTransactionField(_categoryAnchor);
+      _revealField('category', _categoryAnchor);
       return;
     }
     if (_peopleError != null) {
-      revealTransactionField(_peopleAnchor);
+      _revealField('participants', _peopleAnchor);
       return;
     }
     if (_unknownError != null) {
-      revealTransactionField(_unknownAnchor);
+      _revealField('legacy', _unknownAnchor);
       return;
     }
     if (_dateError != null) {
-      revealTransactionField(_dateAnchor);
+      _revealField('happenedAt', _dateAnchor);
       return;
     }
     if (_noteError != null) {
-      revealTransactionField(_noteAnchor);
+      _revealField('note', _noteAnchor);
       return;
     }
     if (_paymentError != null || _blockingFields.contains('paymentMode')) {
-      revealTransactionField(_paymentAnchor);
+      _revealField('paymentMode', _paymentAnchor);
       return;
     }
     if (_blockingFields.contains('payer')) {
-      revealTransactionField(_paymentAnchor);
+      _revealField('payer', _paymentAnchor);
       return;
     }
     if (_blockingFields.contains('participants') ||
         _blockingFields.contains('excludedParticipants') ||
         _blockingFields.contains('legacy')) {
-      revealTransactionField(_peopleAnchor);
+      _revealField('participants', _peopleAnchor);
       return;
     }
     if (_blockingFields.contains('happenedAt')) {
-      revealTransactionField(_dateAnchor);
+      _revealField('happenedAt', _dateAnchor);
       return;
     }
-    if (_blockingFields.isNotEmpty) return;
+    final blockers = _blockingFields;
+    if (blockers.isNotEmpty) {
+      _revealField(blockers.first, _anchorOfField(blockers.first));
+      return;
+    }
     await widget.onConfirm(_editedDraft());
   }
 
@@ -666,7 +712,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                   ),
                 ),
               const SizedBox(height: 10),
-              LinearProgressIndicator(value: widget.position / widget.total),
+              LinearProgressIndicator(
+                value: (widget.position / widget.total).clamp(0.0, 1.0),
+              ),
               if (widget.draft.sourceText?.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 DecoratedBox(

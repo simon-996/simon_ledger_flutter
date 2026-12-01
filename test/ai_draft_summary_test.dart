@@ -121,7 +121,10 @@ void main() {
       expect(find.text('CNY 400.00'), findsNothing);
       expect(find.text('还有 2 项待确认'), findsOneWidget);
       expect(find.text('待选择付款方式'), findsOneWidget);
-      expect(find.text('选择付款方式'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('ai-summary-issue-paymentMode')),
+        findsOneWidget,
+      );
       expect(find.text('承担人员'), findsWidgets);
       expect(
         tester
