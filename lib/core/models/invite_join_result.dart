@@ -76,6 +76,7 @@ class InviteJoinLedger {
     required this.baseCurrencyCode,
     required this.exchangeRateToCny,
     this.currencyRatesToCny = const {},
+    this.customCategories = const {'expense': [], 'income': []},
     required this.version,
     required this.role,
     required this.memberCount,
@@ -87,6 +88,7 @@ class InviteJoinLedger {
   final String baseCurrencyCode;
   final double exchangeRateToCny;
   final Map<String, double> currencyRatesToCny;
+  final Map<String, List<String>> customCategories;
   final int version;
   final String? role;
   final int memberCount;
@@ -112,6 +114,9 @@ class InviteJoinLedger {
       baseCurrencyCode: map['baseCurrencyCode']?.toString() ?? 'CNY',
       exchangeRateToCny: (map['exchangeRateToCny'] as num?)?.toDouble() ?? 1,
       currencyRatesToCny: Ledger.decodeCurrencyRates(map['currencyRatesToCny']),
+      customCategories: Ledger.decodeCustomCategories(
+        map['customCategories'],
+      ),
       version: (map['version'] as num?)?.toInt() ?? 1,
       role: map['role']?.toString(),
       memberCount: (map['memberCount'] as num?)?.toInt() ?? members.length,

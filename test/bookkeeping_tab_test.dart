@@ -377,6 +377,77 @@ void main() {
     expect(await database.getTransactionsForLedger(ledger.uuid), isEmpty);
   });
 
+  testWidgets('calculator expression previews and saves the evaluated amount', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final database = DatabaseService();
+    final ledger = await _saveLedgerFixture(database);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: BookkeepingTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('bookkeeping-amount-input'));
+    await tester.enterText(input, '120+45.5*2');
+    await tester.pump();
+    expect(find.text('120+45.5*2 = 211.00'), findsOneWidget);
+
+    await tester.tap(find.text('保存记账'));
+    await tester.pumpAndSettle();
+    final saved = await database.getTransactionsForLedger(ledger.uuid);
+    expect(saved, hasLength(1));
+    expect(saved.single.amount, 211.00);
+    expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('save and next keeps the bookkeeping page ready for another entry', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final database = DatabaseService();
+    final ledger = await _saveLedgerFixture(database);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: BookkeepingTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('bookkeeping-amount-input')),
+      '38+15+12',
+    );
+    await tester.tap(find.byKey(const ValueKey('save-and-next')));
+    await tester.pumpAndSettle();
+    final saved = await database.getTransactionsForLedger(ledger.uuid);
+    expect(saved, hasLength(1));
+    expect(saved.single.amount, 65.00);
+    expect(find.text('保存记账'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(
+        find.byKey(const ValueKey('bookkeeping-amount-input')),
+      ).controller?.text,
+      isEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'locally saved transaction still shows success after post-save failure',
     (tester) async {

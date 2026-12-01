@@ -75,6 +75,24 @@ class TransactionCategoryPreference {
     return read();
   }
 
+  static Future<TransactionCategorySet> setCustomCategories({
+    required int transactionType,
+    required List<String> categories,
+  }) async {
+    final defaults = transactionType == 1
+        ? defaultIncomeCategories
+        : defaultExpenseCategories;
+    final custom = _merge(const [], categories)
+        .where((category) => !defaults.contains(category))
+        .toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      await PreferenceScope.key(transactionType == 1 ? incomeKey : expenseKey),
+      custom,
+    );
+    return read();
+  }
+
   static Future<TransactionCategorySet> markRecentlyUsed({
     required int transactionType,
     required String category,

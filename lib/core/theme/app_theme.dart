@@ -425,6 +425,286 @@ class AppTheme {
     );
   }
 
+  static ThemeData get darkTheme {
+    final light = lightTheme;
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: AppPalette.darkPrimary,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: AppPalette.darkPrimary,
+      onPrimary: AppPalette.darkOnPrimary,
+      primaryContainer: AppPalette.darkPrimaryContainer,
+      onPrimaryContainer: AppPalette.darkOnPrimaryContainer,
+      secondary: AppPalette.darkSecondary,
+      onSecondary: AppPalette.darkOnPrimary,
+      secondaryContainer: AppPalette.darkSurfaceMuted,
+      onSecondaryContainer: AppPalette.darkContent,
+      tertiary: AppPalette.darkWarning,
+      onTertiary: AppPalette.darkOnPrimary,
+      tertiaryContainer: AppPalette.darkWarningContainer,
+      onTertiaryContainer: AppPalette.darkOnWarningContainer,
+      error: AppPalette.darkError,
+      onError: AppPalette.darkOnPrimary,
+      errorContainer: AppPalette.darkErrorContainer,
+      onErrorContainer: AppPalette.darkOnErrorContainer,
+      inverseSurface: AppPalette.darkContent,
+      onInverseSurface: AppPalette.darkSurface,
+      inversePrimary: AppPalette.darkPrimary,
+      scrim: Colors.black,
+      surface: AppPalette.darkSurface,
+      surfaceContainerLowest: AppPalette.darkBackground,
+      surfaceContainerLow: AppPalette.darkSurfaceLow,
+      surfaceContainer: AppPalette.darkSurface,
+      surfaceContainerHigh: AppPalette.darkSurfaceMuted,
+      surfaceContainerHighest: AppPalette.darkSurfaceStrong,
+      onSurface: AppPalette.darkContent,
+      onSurfaceVariant: AppPalette.darkSecondary,
+      outline: AppPalette.darkOutline,
+      outlineVariant: AppPalette.darkDivider,
+      surfaceTint: Colors.transparent,
+      shadow: Colors.black,
+    );
+    final textTheme = light.textTheme.apply(
+      bodyColor: AppPalette.darkContent,
+      displayColor: AppPalette.darkContent,
+    );
+
+    return light.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: colorScheme,
+      extensions: const [AppColors.dark],
+      textTheme: textTheme,
+      canvasColor: AppPalette.darkBackground,
+      scaffoldBackgroundColor: Colors.transparent,
+      hoverColor: AppPalette.darkPrimary.withValues(alpha: 0.08),
+      focusColor: AppPalette.darkPrimary.withValues(alpha: 0.12),
+      appBarTheme: light.appBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppPalette.darkContent,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: textTheme.titleMedium?.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        iconTheme: const IconThemeData(
+          color: AppPalette.darkContent,
+          size: 22,
+        ),
+        actionsIconTheme: const IconThemeData(
+          color: AppPalette.darkContent,
+          size: 22,
+        ),
+      ),
+      cardTheme: light.cardTheme.copyWith(
+        color: AppPalette.darkSurface.withValues(alpha: 0.54),
+        shadowColor: Colors.black,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLarge),
+          side: BorderSide(
+            color: AppPalette.darkCardBorder.withValues(alpha: 0.9),
+          ),
+        ),
+      ),
+      listTileTheme: light.listTileTheme.copyWith(
+        iconColor: colorScheme.onSurfaceVariant,
+        titleTextStyle: textTheme.titleMedium?.copyWith(fontSize: 16),
+        subtitleTextStyle: textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.68),
+        thickness: 1,
+        space: 1,
+      ),
+      navigationBarTheme: light.navigationBarTheme.copyWith(
+        backgroundColor: AppPalette.darkSurface.withValues(alpha: 0.88),
+        indicatorColor: AppPalette.darkPrimary.withValues(alpha: 0.18),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            color: selected
+                ? AppPalette.darkPrimary
+                : AppPalette.darkSecondary,
+            fontWeight: selected ? emphasisWeight : FontWeight.w500,
+            fontSize: 12,
+            letterSpacing: 0,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected
+                ? AppPalette.darkPrimary
+                : AppPalette.darkSecondary,
+            size: selected ? 24 : 23,
+          );
+        }),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppPalette.darkSurface.withValues(alpha: 0.72),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: _inputBorder(AppPalette.darkCardBorder),
+        enabledBorder: _inputBorder(AppPalette.darkCardBorder),
+        focusedBorder: _inputBorder(
+          AppPalette.darkPrimary.withValues(alpha: 0.62),
+        ),
+        errorBorder: _inputBorder(AppPalette.darkError.withValues(alpha: 0.62)),
+        focusedErrorBorder: _inputBorder(AppPalette.darkError),
+        labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        hintStyle: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 14.5,
+        ),
+        helperStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+        prefixIconColor: colorScheme.onSurfaceVariant,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          visualDensity: VisualDensity.compact,
+          elevation: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? 2 : 0,
+          ),
+          shadowColor: WidgetStateProperty.all(
+            Colors.black.withValues(alpha: 0.28),
+          ),
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppPalette.darkSurfaceStrong.withValues(alpha: 0.92);
+            }
+            return AppPalette.darkSurface.withValues(alpha: 0.38);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppPalette.darkPrimary;
+            }
+            return colorScheme.onSurfaceVariant;
+          }),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(
+              fontWeight: emphasisWeight,
+              letterSpacing: 0,
+              fontSize: 14,
+            ),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _filledButtonStyle(
+          AppPalette.darkPrimary,
+          foreground: AppPalette.darkOnPrimary,
+          disabledBackground: AppPalette.darkDivider,
+          disabledForeground: AppPalette.darkSecondary,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: _filledButtonStyle(
+          AppPalette.darkPrimary,
+          foreground: AppPalette.darkOnPrimary,
+          disabledBackground: AppPalette.darkDivider,
+          disabledForeground: AppPalette.darkSecondary,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppPalette.darkSurface.withValues(alpha: 0.52),
+          foregroundColor: AppPalette.darkPrimary,
+          side: const BorderSide(color: AppPalette.darkCardBorder),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: emphasisWeight,
+            letterSpacing: 0,
+          ),
+        ).copyWith(
+          overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppPalette.darkPrimary,
+          textStyle: const TextStyle(
+            fontWeight: emphasisWeight,
+            letterSpacing: 0,
+          ),
+        ).copyWith(
+          overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppPalette.darkPrimary,
+        foregroundColor: AppPalette.darkOnPrimary,
+        elevation: 8,
+        focusElevation: 8,
+        hoverElevation: 8,
+        highlightElevation: 10,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppPalette.darkSurface.withValues(alpha: 0.58),
+        disabledColor: colorScheme.surfaceContainerHigh,
+        labelStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: AppPalette.darkPrimary,
+          fontWeight: emphasisWeight,
+        ),
+        selectedColor: AppPalette.darkSurfaceStrong.withValues(alpha: 0.92),
+        checkmarkColor: AppPalette.darkPrimary,
+        shadowColor: AppPalette.darkPrimary.withValues(alpha: 0.16),
+        elevation: 0,
+        pressElevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        side: BorderSide(
+          color: AppPalette.darkCardBorder.withValues(alpha: 0.8),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
+      bottomSheetTheme: light.bottomSheetTheme.copyWith(
+        modalBarrierColor: Colors.black.withValues(alpha: 0.48),
+        backgroundColor: AppPalette.darkSurface,
+        modalBackgroundColor: AppPalette.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: colorScheme.outlineVariant.withValues(alpha: 0.72),
+      ),
+      dialogTheme: light.dialogTheme.copyWith(
+        barrierColor: Colors.black.withValues(alpha: 0.58),
+        backgroundColor: AppPalette.darkSurface,
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppPalette.darkContent.withValues(alpha: 0.94),
+        contentTextStyle: const TextStyle(color: AppPalette.darkBackground),
+        actionTextColor: AppPalette.darkPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      ),
+    );
+  }
+
   static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(18),
@@ -460,12 +740,17 @@ class AppTheme {
     });
   }
 
-  static ButtonStyle _filledButtonStyle(Color color) {
+  static ButtonStyle _filledButtonStyle(
+    Color color, {
+    Color foreground = AppPalette.onPrimary,
+    Color disabledBackground = AppPalette.divider,
+    Color disabledForeground = AppPalette.disabledContent,
+  }) {
     return FilledButton.styleFrom(
       backgroundColor: color,
-      foregroundColor: AppPalette.onPrimary,
-      disabledBackgroundColor: AppPalette.divider,
-      disabledForegroundColor: AppPalette.disabledContent,
+      foregroundColor: foreground,
+      disabledBackgroundColor: disabledBackground,
+      disabledForegroundColor: disabledForeground,
       elevation: 0,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),

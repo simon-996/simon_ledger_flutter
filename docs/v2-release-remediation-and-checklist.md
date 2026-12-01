@@ -1,0 +1,431 @@
+# Simon Ledger v2.0 上线前收尾修复与发布实操手册（小白可直接照做版）
+
+> **给接手同学的话**：  
+> 目前 Simon Ledger v2.0（Milestone 1–3 全部功能代码 + 模拟器冒烟）已经开发完毕。这份文档是**上线前的最后 6 件事（任务 `R1` → `R6`）**，已把**改哪个文件、第几行、贴什么代码、跑什么命令、怎么看结果**全部写清楚。你只需要从 `R1` 开始，**严格按顺序做完一项打一个勾**，全部打完即可放心发布上线。
+
+---
+
+## 一、最后收尾清单总览
+
+| 任务 | 性质 | 所在仓库 | 一句话说明 | 状态 |
+|---|---|---|---|---|
+| **R1** | 必改代码（高优 Bug） | `simon-ledger-api` | 禁止只读角色 `viewer` 越权修改账本共享分类，并把权限校验提前到版本冲突校验前 | `[x]` |
+| **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[x]` |
+| **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[x]` |
+| **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[x]` |
+| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装正式包，补齐真机体验、AI 文字/语音/OCR 实测并更新记录 | `[ ]` 阻塞：当前无物理真机与 AI 密钥 |
+| **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 按顺序等待 R5 |
+
+### 执行记录（2026-12-01）
+
+- `R1`：提交 `1d5173d`；`mvn test` 通过 680 项，失败 0、错误 0、跳过 18。
+- `R2`：提交 `4bf1b6b`。
+- `R3`：提交 `7287f1f`；`flutter analyze` 无问题，`flutter test` 585 项通过，`flutter build web --release` 成功。
+- `R4`：三个仓库均已推送，`git status -sb` 均显示 `## master...origin/master`。
+- `R5` 准备：`flutter build apk --release` 成功，产物 `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`（约 67.5 MB）；正式签名 SHA-256 与 `web/.well-known/assetlinks.json` 一致。
+- `R5` 阻塞：`adb devices -l` 仅有 `emulator-5554`，Windows 也未发现物理 Android 设备；本机未配置 AI 供应商密钥。真机与 AI 打卡表仍未执行。
+- `R6` 未开始：按手册顺序等待 `R5` 完成，未操作生产数据库与服务。
+
+---
+
+## 第 0 步：动手前检查（1 分钟）
+
+本工作区有 **3 个独立的 Git 仓库**，切记不要在根目录跑 `git`，每次都要进入对应仓库目录操作：
+
+- `simon-ledger-api`（Java 后端 API）
+- `simon_ledger_flutter`（Flutter 客户端与文档）
+- `simon-ledger-admin`（React 运营管理后台）
+
+打开终端，先确认三个仓库当前都是干净的：
+
+```bash
+git -C simon-ledger-api status -sb
+git -C simon_ledger_flutter status -sb
+git -C simon-ledger-admin status -sb
+```
+
+期望结果：每个仓库都显示 `## master...origin/master [ahead ...]`，下面**没有任何修改或未跟踪文件**。
+
+---
+
+## 任务 R1（必做）：修复 `viewer` 只读成员可越权改共享分类的 Bug
+
+### 1. 为什么要修
+在之前的修补中，为了允许 `editor`（可记账成员）修改账本自定义分类，代码只判断了「不是管理员且不是仅改分类」，漏掉了判断「当前成员是否有编辑权限」。这会导致 **`viewer`（仅查看权限的成员）** 也能调用更新账本接口篡改共享分类；同时权限检查写在了版本检查后面，导致无权用户传旧版本号时会先拿到 `409 冲突` 而不是 `403 无权限`。
+
+### 2. 修改后端代码
+打开文件：`simon-ledger-api/src/main/java/com/simon/ledger/service/impl/LedgerServiceImpl.java`
+
+找到 `update(String ledgerUuid, LedgerUpdateReq req)` 方法（大约在第 **145–165 行**）：
+
+**原代码（要替换掉的部分）：**
+
+```java
+        Long userId = StpUtil.getLoginIdAsLong();
+        Ledger ledger = requireLedgerForMutation(ledgerUuid);
+        LedgerMember member = requireActiveMemberForUpdate(ledger.getId(), userId);
+        boolean canManage = LedgerRoles.canManageLedger(member.getRole());
+        if (ledger.getDeletedAt() != null || !ledger.getVersion().equals(req.getVersion())) {
+            throw ledgerConflict(ledger, member.getRole(), req.getVersion());
+        }
+
+        String name = req.getName().trim();
+        String currencyCode = CurrencyRates.code(req.getBaseCurrencyCode());
+        Map<String, BigDecimal> previousRates = CurrencyRates.effective(ledger);
+        var rates = req.getCurrencyRatesToCny() == null
+                ? CurrencyRates.merge(previousRates, null, currencyCode, req.getExchangeRateToCny())
+                : CurrencyRates.merge(Map.of(), req.getCurrencyRatesToCny(), currencyCode, req.getExchangeRateToCny());
+        if (!canManage && !isCategoriesOnlyUpdate(ledger, req, name, currencyCode, previousRates, rates)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+```
+
+**直接替换为下面这段代码：**
+
+```java
+        Long userId = StpUtil.getLoginIdAsLong();
+        Ledger ledger = requireLedgerForMutation(ledgerUuid);
+        LedgerMember member = requireActiveMemberForUpdate(ledger.getId(), userId);
+        boolean canManage = LedgerRoles.canManageLedger(member.getRole());
+        boolean canEditCategories = LedgerRoles.canCreateTransaction(member.getRole());
+        if (!canManage && !canEditCategories) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        String name = req.getName().trim();
+        String currencyCode = CurrencyRates.code(req.getBaseCurrencyCode());
+        Map<String, BigDecimal> previousRates = CurrencyRates.effective(ledger);
+        var rates = req.getCurrencyRatesToCny() == null
+                ? CurrencyRates.merge(previousRates, null, currencyCode, req.getExchangeRateToCny())
+                : CurrencyRates.merge(Map.of(), req.getCurrencyRatesToCny(), currencyCode, req.getExchangeRateToCny());
+        if (ledger.getDeletedAt() == null
+                && !canManage
+                && !isCategoriesOnlyUpdate(ledger, req, name, currencyCode, previousRates, rates)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        if (ledger.getDeletedAt() != null || !ledger.getVersion().equals(req.getVersion())) {
+            throw ledgerConflict(ledger, member.getRole(), req.getVersion());
+        }
+```
+
+### 3. 补充自动化单元测试
+打开文件：`simon-ledger-api/src/test/java/com/simon/ledger/service/impl/LedgerServiceConcurrencyTests.java`
+
+找到测试方法 `editorCannotRenameOrChangeCurrency()`（大约在第 **156–169 行**），在它后面直接粘贴下面 **3 个测试方法**：
+
+```java
+    @Test
+    void viewerCannotUpdateSharedCategories() {
+        Ledger ledger = ledger(2, null);
+        LedgerMember viewer = member("viewer", 5, null);
+        stubLedgerAndMember(ledger, viewer);
+
+        LedgerUpdateReq req = new LedgerUpdateReq();
+        req.setVersion(2);
+        req.setName("Old ledger");
+        req.setBaseCurrencyCode("CNY");
+        req.setExchangeRateToCny(BigDecimal.ONE);
+        req.setCustomCategories(java.util.Map.of("expense", List.of("门票")));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> loggedIn(() -> service.update("ledger-uuid", req)));
+
+        assertEquals(ErrorCode.FORBIDDEN, error.getErrorCode());
+        verify(ledgerMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void viewerWithStaleVersionGetsForbiddenNotConflict() {
+        Ledger ledger = ledger(2, null);
+        LedgerMember viewer = member("viewer", 5, null);
+        stubLedgerAndMember(ledger, viewer);
+        LedgerUpdateReq req = updateReq(1);
+        req.setCustomCategories(java.util.Map.of("expense", List.of("门票")));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> loggedIn(() -> service.update("ledger-uuid", req)));
+
+        assertEquals(ErrorCode.FORBIDDEN, error.getErrorCode());
+        verify(ledgerMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void editorRenamingWithStaleVersionGetsForbiddenNotConflict() {
+        Ledger ledger = ledger(2, null);
+        LedgerMember editor = member("editor", 5, null);
+        stubLedgerAndMember(ledger, editor);
+        LedgerUpdateReq req = updateReq(1);
+        req.setCustomCategories(java.util.Map.of("expense", List.of("门票")));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> loggedIn(() -> service.update("ledger-uuid", req)));
+
+        assertEquals(ErrorCode.FORBIDDEN, error.getErrorCode());
+        verify(ledgerMapper, never()).update(any(), any());
+    }
+```
+
+### 4. 运行验证并提交
+在 `simon-ledger-api` 目录下执行：
+
+```bash
+cd simon-ledger-api
+mvn test
+```
+
+**验收标准**：看到 `Failures: 0, Errors: 0` 且 `BUILD SUCCESS`（原本 677 项通过，加上这 3 项共 680 项通过；18 项 `AdminAccountDeletionMySqlIntegrationTests` 因本机无临时测试 MySQL 自动跳过属于正常现象）。
+
+确认无误后在 `simon-ledger-api` 提交（**先不急着 push，等 R2 改完一起或各自提交**）：
+
+```bash
+git add src/main/java/com/simon/ledger/service/impl/LedgerServiceImpl.java src/test/java/com/simon/ledger/service/impl/LedgerServiceConcurrencyTests.java
+git commit -m "fix(ledger): forbid viewers from updating shared categories"
+```
+
+---
+
+## 任务 R2（必做）：补齐生产配置模板的 `trusted-proxies` 说明
+
+### 1. 为什么要做
+后端新增了 `ClientIpResolver`，只有请求来自 `ledger.auth.trusted-proxies` 列表时才会读取 Nginx 转发的真实用户 IP，否则只取直连 TCP IP。  
+如果线上 API 跑在 **Docker 容器**里，由宿主机 Nginx 反代，容器看到的直连 IP 是 Docker 网桥（如 `172.17.0.1`），而默认值只包含本机回环 `127.0.0.1/32,::1/128`。如果不配这项，**全站所有用户的登录/注册都会共用代理那一个 IP 的限流配额（每分钟全站只能注册 5 次）**，审计日志里也会全记录网桥 IP。
+
+### 2. 修改配置模板
+打开文件：`simon-ledger-api/src/main/resources/application-prod.yml.example`
+
+找到第 **34 行** `ledger:`，在它下面、`ai:` 上面增加 `auth:` 配置段（注意 YAML 缩进是 **2 个空格**）：
+
+```yaml
+ledger:
+  auth:
+    # 仅当直连来源属于下列可信代理时才采信 X-Real-IP / X-Forwarded-For。
+    # 若 API 运行在 Docker 容器中并由宿主机 Nginx 反代，请务必填入 Nginx / Docker 网桥网段（如 172.16.0.0/12），
+    # 否则所有用户会共用代理 IP 的限流配额。也可通过环境变量 LEDGER_AUTH_TRUSTED_PROXIES 注入。
+    trusted-proxies: ${LEDGER_AUTH_TRUSTED_PROXIES:127.0.0.1/32,::1/128}
+  ai:
+```
+
+> **同时记住上线配 Nginx 时**：反代后端 API 的 `location` 里必须加上以下两行，防止外部伪造头：
+> ```nginx
+> proxy_set_header X-Real-IP $remote_addr;
+> proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+> ```
+
+### 3. 验证与提交
+```bash
+cd simon-ledger-api
+mvn test
+git add src/main/resources/application-prod.yml.example
+git commit -m "docs(api): document trusted proxies in prod config example"
+```
+
+---
+
+## 任务 R3（发版前必做）：递增 Flutter 客户端版本号
+
+### 1. 为什么要改
+当前 `simon_ledger_flutter/pubspec.yaml` 里的版本号还是 `2.0.9+11`。如果之前给手机装过 `+11` 的安装包，发新版 APK 时必须让 `+` 后面的数字严格变大，手机才能顺利覆盖安装，也方便亲友反馈问题时核对版本。
+
+### 2. 修改版本号
+打开文件：`simon_ledger_flutter/pubspec.yaml`
+
+把第 **19 行**：
+
+```yaml
+version: 2.0.9+11
+```
+
+改成：
+
+```yaml
+version: 2.1.0+12
+```
+
+### 3. 全量验证并提交
+在 `simon_ledger_flutter` 目录下依次执行（确保全部通过）：
+
+```bash
+cd simon_ledger_flutter
+flutter analyze --no-fatal-infos
+flutter test
+flutter build web --release
+```
+
+确认无误后提交：
+
+```bash
+git add pubspec.yaml
+git commit -m "chore(release): bump app version to 2.1.0+12"
+```
+
+*(如果前面文档也有更新或后续在 R5 更新了真机冒烟记录，记得一并用 `docs:` 提交)*
+
+---
+
+## 任务 R4（发版前必做）：把三个仓库的提交全部推送到 GitHub
+
+目前三个仓库的新改动都在本机 `master`，还没有推送到 `origin/master`。按下面顺序逐个检查并推送：
+
+```bash
+# 1. 后端 API
+cd simon-ledger-api
+git status -sb
+git log origin/master..HEAD --oneline
+git push origin master
+
+# 2. Flutter 客户端
+cd ../simon_ledger_flutter
+git status -sb
+git log origin/master..HEAD --oneline
+git push origin master
+
+# 3. 管理后台
+cd ../simon-ledger-admin
+git status -sb
+git log origin/master..HEAD --oneline
+git push origin master
+```
+
+**验收标准**：三个仓库 `git status -sb` 均显示 `## master...origin/master`（不再提示 `ahead`）。
+
+---
+
+## 任务 R5（发版前必做）：物理 Android 真机 + AI 实测补齐
+
+模拟器已经跑通了核心记账/结清/分享链路，但上线前必须在 **1 台真实的 Android 手机** 上跑完以下补测项。
+
+### 1. 准备真机与正式签名包
+1. 手机开启「开发者选项 → USB 调试」，用数据线连电脑，在电脑允许调试弹框，终端运行：
+   ```bash
+   adb devices
+   ```
+   确认列表里出现了真机设备号（不能只有 `emulator-5554`）。
+2. 确认 `simon_ledger_flutter/android/key.properties` 文件存在且配置了正式签名密钥（缺失时 release 构建会主动报错阻断）。
+3. 打正式发布包并安装到真机：
+   ```bash
+   cd simon_ledger_flutter
+   flutter build apk --release
+   adb install -r build/app/outputs/flutter-apk/app-release.apk
+   ```
+   *(注：如果要先连本机调试后端测真机+AI，可用 `--dart-define=API_BASE_URL=http://<你电脑局域网IP>:18080`；**正式发给亲友的 APK 千万不要加这个参数**，保持默认指向 `https://ledger-api.simon996.com`。)*
+
+### 2. 真机 + AI 逐项打卡清单
+
+| 编号 | 测试项目 | 操作与期望结果 | 完成打勾 |
+|---|---|---|---|
+| **R5.1** | 真机屏幕与性能 | 滑动记账/统计/账本列表玻璃模糊流畅不掉帧；底部手势条不遮挡底栏和「退出登录」；手机系统字体调大一档无文字裁切溢出 | `[ ]` |
+| **R5.2** | 深色模式逐页巡检 | 我的 → 外观设置 → 切换「深色」，巡检引导页、记账、账本列表、详情、统计、冲突中心、各类弹窗，无白底白字或黑底黑字，状态栏图标清晰 | `[ ]` |
+| **R5.3** | 多币种 + 参考汇率 + 非均摊 | 新建「日本行」主币种选 `JPY`，点「获取参考汇率」成功填充；再添加 `HKD`；记一笔「按金额」或「按份数」分摊，保存后总支出/结算分毫不差 | `[ ]` |
+| **R5.4** | 断网记账 → 联网自动同步 | 打开飞行模式记 1 笔支出（立即成功并显示待同步），关闭飞行模式后自动同步上云，另一台设备刷新可见 | `[ ]` |
+| **R5.5** | 成员治理与退群/踢人 | 群主移除一名成员后，该成员手里原有的旧邀请链接立刻失效；测试群主转让后原群主可正常退出账本；验证 `viewer` 成员既看不到编辑按钮、强行调接口也会报 403 | `[ ]` |
+| **R5.6** | 冲突解决中心 | 两台设备断网同时修改同一笔流水，先后联网触发 409 冲突，进冲突中心选「使用云端」或「保留本机」，列表与统计立即刷新正确 | `[ ]` |
+| **R5.7** | AI 文字 + 语音 + 小票 OCR（需真密钥+白名单） | 后台给测试号开 AI 白名单后：输入 `昨天打车两百五，吃饭180，我付的` 准确识别 `250` 和 `180`；按住录音说完转写成功；拍一张小票/选相册账单图 OCR 成功进草稿队列；在管理后台看到今日用量上升，打开「全局熔断开关」后 App 提示维护中、关闭后恢复 | `[ ]` |
+
+### 3. 更新验证文档
+跑完后，把真机型号、系统版本和验收结果更新到：
+- 根目录 `android-verification/README.md`
+- `simon_ledger_flutter/docs/b2-smoke-evidence.md`
+
+然后在 `simon_ledger_flutter` 提交并推送文档更新（`docs: update physical android verification results`）。
+
+---
+
+## 任务 R6（正式上线 SOP）：严格按顺序部署，绝对不能颠倒
+
+> ⚠️ **发版顺序铁律**：`1. 数据库 SQL → 2. 后端 API → 3. 管理后台 → 4. Flutter Web → 5. 分发 Android APK`  
+> 新版代码依赖新数据库列，如果先发后端再改表，接口会直接报错！
+
+### 步骤 1：数据库备份与 SQL 迁移（极易踩坑！）
+
+1. **先做完整备份**（哪怕只改两个字段也必须先备份）：
+   ```bash
+   mysqldump -h <数据库地址> -u <用户名> -p --single-transaction simon_ledger > simon_ledger_backup_$(date +%F_%H%M).sql
+   ```
+2. **登录 MySQL 检查当前表结构到底执行到了哪一版**：
+   ```sql
+   USE simon_ledger;
+   SHOW COLUMNS FROM ledger;
+   SHOW COLUMNS FROM ledger_transaction;
+   ```
+3. **对照下表，缺哪个字段就按编号从低到高补跑哪份 SQL**（都在 `simon-ledger-api/sql/` 目录）：
+
+   | SQL 文件名 | 判断是否已执行（看 `SHOW COLUMNS` 结果） | 特殊注意事项 |
+   |---|---|---|
+   | `008_add_currency_rates_to_cny.sql` | `ledger` 表是否有 `currency_rates_to_cny` 列 | 无，没有就执行 |
+   | `009_add_transaction_date_precision.sql` | `ledger_transaction` 表是否有 `date_precision` 列 | **执行前先在只读查询中跑一遍 `sql/audit_bookkeeping_legacy_rows.sql`**，确认历史脏数据情况后再执行 `009` |
+   | `010_add_transaction_split_mode.sql` | `ledger_transaction` 表是否有 `split_mode` 列 | **重要！很多人容易只执行 `011` 漏掉 `010`，务必核对 `split_mode` 列是否存在！** |
+   | `011_add_ledger_categories.sql` | `ledger` 表是否有 `custom_categories` 列 | 没有就执行 |
+
+4. 再执行一次 `SHOW COLUMNS FROM ledger;` 和 `SHOW COLUMNS FROM ledger_transaction;`，确认上述 4 个字段全部存在。
+
+---
+
+### 步骤 2：部署后端 `simon-ledger-api`
+
+1. 核对生产 `application-prod.yml` 与容器环境变量：
+   - `LEDGER_AUTH_TRUSTED_PROXIES`：如 API 在 Docker 中且由宿主机 Nginx 转发，务必加上 Nginx / Docker 网桥网段（例如 `127.0.0.1/32,::1/128,172.16.0.0/12`）。
+   - `DEEPSEEK_API_KEY`、`TENCENT_ASR_SECRET_ID`、`TENCENT_ASR_SECRET_KEY`（如 OCR 用独立密钥则加 `TENCENT_OCR_SECRET_ID`、`TENCENT_OCR_SECRET_KEY`）。
+   - 核对生产入口 Nginx 对 API 的反代配置包含 `proxy_set_header X-Real-IP $remote_addr;`。
+2. 构建并部署后端镜像/Jar（使用 `--spring.profiles.active=prod` 启动）。
+3. **上线后立即验收**：
+   ```bash
+   curl -sS https://ledger-api.simon996.com/api/health
+   ```
+   确认返回正常，MySQL、Redis 及健康状态均无报错。
+
+---
+
+### 步骤 3：部署管理后台 `simon-ledger-admin`
+
+1. 先本地跑一遍门禁检查：
+   ```bash
+   cd simon-ledger-admin
+   npm run lint && npm test && npm run build
+   ```
+2. 确认无误后使用根目录脚本部署（注意查看脚本开头变量是否符合当前服务器配置）：
+   ```bash
+   bash deploy_admin.sh
+   ```
+3. 浏览器打开管理后台登录验证：
+   - 用户列表可按「全部 / 已授权 AI / 未授权」筛选；
+   - 授权/撤销 AI 弹出二次确认框；
+   - `joinedCount` 显示准确；
+   - 仪表盘可见「AI 服务用量与熔断」卡片，审计日志中文动作与 IP 显示正常。
+
+---
+
+### 步骤 4：部署 Flutter Web
+
+1. 在 `simon_ledger_flutter` 构建发布包并打包构建镜像（使用仓库内 `Dockerfile` 和 `nginx.conf`）：
+   ```bash
+   cd simon_ledger_flutter
+   flutter build web --release
+   ```
+2. 部署容器后，**务必用两条 `curl -I` 命令验收关键配置**：
+   ```bash
+   # 1. 验证核心入口文件禁止缓存（响应头必须看到 Cache-Control: no-cache, no-store, must-revalidate）
+   curl -I https://ledger.simon996.com/flutter_bootstrap.js
+   curl -I https://ledger.simon996.com/index.html
+
+   # 2. 验证 Android App Links 文件直出 200 JSON（绝不能返回 301/302 或 404）
+   curl -i https://ledger.simon996.com/.well-known/assetlinks.json
+   ```
+   核对 `assetlinks.json` 里的 `sha256_cert_fingerprints` 与正式 APK 签名证书指纹一致（可用 `keytool -list -v -keystore <你的keystore文件>` 核对）。
+
+---
+
+### 步骤 5：分发 Android 正式 APK
+
+1. 使用任务 `R5` 构建好的**不带自定义局域网 `API_BASE_URL` 的正式签名包** `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`。
+2. 装到手机上做最后 2 分钟联网回归：
+   - 打开 App 查看「我的」或关于信息确认版本号正确；
+   - 在微信或浏览器里点击一条 `https://ledger.simon996.com/invite/{code}` 邀请链接，验证能直接唤起 Simon Ledger App 打开邀请确认页；
+   - 用正式账号登录、新建一条云端测试流水并删除，确认线上 API 读写无报错。
+
+---
+
+## 应急止血与回滚备忘
+
+- **如果发现有人异常狂刷 AI 额度**：立刻登录管理后台 → 打开「AI 服务熔断开关」，1 秒内全局暂停 AI 接口，不影响正常手工记账。
+- **如果用户反馈 Web 打开还是旧页面**：先跑 `curl -I https://ledger.simon996.com/flutter_bootstrap.js` 检查最外层域名 Nginx（如果有再套一层反代）是否覆盖加了缓存头。
+- **如果新版 API 出现严重线上故障**：可以直接切回上一版后端镜像；本次新增的 `010`（`split_mode` 默认 `'EQUAL'`）和 `011`（`custom_categories` 可空 `NULL`）均为向后兼容列，老版 API 仍能正常运行（但已写入非均摊或共享分类的新数据需等修复版重新上线后生效）。

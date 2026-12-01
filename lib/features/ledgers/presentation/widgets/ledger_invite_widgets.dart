@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/config/avatar_config.dart';
 import '../../../../core/di/providers.dart';
@@ -183,10 +184,37 @@ class _LedgerInviteShareSheetState
       ),
       const SizedBox(height: 8),
       _InviteCopyActions(
+        onShare: () => _systemShare(invite, text),
         onCopyCode: () => _copy(context, invite.code, invite.code, '邀请码已复制'),
         onCopyText: () => _copy(context, invite.code, text, '邀请文本已复制'),
       ),
     ];
+  }
+
+  Future<void> _systemShare(
+    LedgerInvite invite,
+    String text,
+  ) async {
+    final box = context.findRenderObject();
+    final origin = box is RenderBox
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: text,
+          title: '邀请加入 ${invite.ledgerName}',
+          subject: 'Simon Ledger 邀请链接',
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AppNotice.error(
+        context,
+        FriendlyError.message(error, fallback: '系统分享失败，请复制链接后重试。'),
+      );
+    }
   }
 
   List<Widget> _buildConfigView(BuildContext context, ColorScheme colorScheme) {
@@ -438,10 +466,12 @@ class _LedgerInviteShareSheetState
 
 class _InviteCopyActions extends StatelessWidget {
   const _InviteCopyActions({
+    required this.onShare,
     required this.onCopyCode,
     required this.onCopyText,
   });
 
+  final VoidCallback onShare;
   final VoidCallback onCopyCode;
   final VoidCallback onCopyText;
 
@@ -454,6 +484,16 @@ class _InviteCopyActions extends StatelessWidget {
       minimumSize: const Size(0, 44),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final shareButton = Tooltip(
+      message: '系统分享邀请链接',
+      child: OutlinedButton.icon(
+        key: const ValueKey('invite-system-share'),
+        style: buttonStyle,
+        onPressed: onShare,
+        icon: const Icon(Icons.ios_share_rounded, size: 18),
+        label: const _NoWrapButtonLabel('系统分享'),
+      ),
     );
     final codeButton = OutlinedButton.icon(
       style: buttonStyle,
@@ -473,11 +513,19 @@ class _InviteCopyActions extends StatelessWidget {
         if (constraints.maxWidth < 300) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [codeButton, const SizedBox(height: 8), textButton],
+            children: [
+              shareButton,
+              const SizedBox(height: 8),
+              codeButton,
+              const SizedBox(height: 8),
+              textButton,
+            ],
           );
         }
         return Row(
           children: [
+            Expanded(child: shareButton),
+            const SizedBox(width: 8),
             Expanded(child: codeButton),
             const SizedBox(width: 8),
             Expanded(child: textButton),

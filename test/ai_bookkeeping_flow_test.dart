@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/local_data_scope.dart';
 import 'package:simon_ledger_flutter/core/models/ai_draft.dart';
@@ -16,6 +17,7 @@ import 'package:simon_ledger_flutter/core/network/api_exception.dart';
 import 'package:simon_ledger_flutter/core/repositories/ai_bookkeeping_repository.dart';
 import 'package:simon_ledger_flutter/core/services/ai_draft_queue.dart';
 import 'package:simon_ledger_flutter/core/services/ai_audio_recorder.dart';
+import 'package:simon_ledger_flutter/core/services/ai_receipt_image.dart';
 import 'package:simon_ledger_flutter/core/widgets/app_components.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/ai_bookkeeping_flow.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/ai_draft_review.dart';
@@ -25,6 +27,8 @@ class FakeRepository extends AiBookkeepingRepository {
 
   int parseCalls = 0;
   int transcribeCalls = 0;
+  int imageCalls = 0;
+  Uint8List? lastImage;
   List<String>? lastExpenseCategories;
   List<String>? lastIncomeCategories;
 
@@ -32,6 +36,33 @@ class FakeRepository extends AiBookkeepingRepository {
   Future<String> transcribe(String ledgerUuid, Uint8List pcm) async {
     transcribeCalls++;
     return '早餐花了十八元';
+  }
+
+  @override
+  Future<List<AiDraft>> parseImage(
+    String ledgerUuid,
+    Uint8List image,
+    String zone, {
+    List<String>? expenseCategories,
+    List<String>? incomeCategories,
+  }) async {
+    imageCalls++;
+    lastImage = Uint8List.fromList(image);
+    lastExpenseCategories = expenseCategories;
+    lastIncomeCategories = incomeCategories;
+    return [
+      const AiDraft(
+        sourceText: '便利店小票',
+        type: 0,
+        amount: 100,
+        currencyCode: 'CNY',
+        personUuids: [],
+        unresolvedNames: [],
+        schemaVersion: 2,
+        paymentMode: 'shared_wallet',
+        participantScope: 'ALL',
+      ),
+    ];
   }
 
   @override
@@ -99,6 +130,21 @@ class FailOnceTranscriptionRepository extends FakeRepository {
       throw const ApiException(code: 503001, message: '语音识别暂不可用');
     }
     return super.transcribe(ledgerUuid, audio);
+  }
+}
+
+class FakeReceiptPicker implements AiReceiptImagePicker {
+  FakeReceiptPicker(this.bytes);
+
+  final Uint8List bytes;
+  int calls = 0;
+  AiReceiptImageSource? lastSource;
+
+  @override
+  Future<Uint8List?> pick(AiReceiptImageSource source) async {
+    calls++;
+    lastSource = source;
+    return Uint8List.fromList(bytes);
   }
 }
 
@@ -514,6 +560,55 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('今日剩余：文字 28/30'), findsOneWidget);
+  });
+
+  testWidgets('receipt image is compressed and enters draft review', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = FakeRepository();
+    final picker = FakeReceiptPicker(
+      Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 8))),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiBookkeepingFlow(
+            ledger: Ledger()
+              ..uuid = 'ledger-1'
+              ..name = '共享账本'
+              ..baseCurrencyCode = 'CNY',
+            people: const [],
+            queue: AiDraftQueue(
+              scope: const LocalDataScope.account('alice'),
+              loadTransactions: (_) async => [],
+            ),
+            repository: repository,
+            imagePicker: picker,
+            canParse: false,
+            canParseImage: true,
+            remainingImage: 3,
+            imageDailyLimit: 5,
+            onSave: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('今日剩余：图片 3/5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ai-receipt-gallery')));
+    await tester.pumpAndSettle();
+    expect(find.text('识别小票图片'), findsOneWidget);
+    await tester.tap(find.text('同意并继续'));
+    await tester.pumpAndSettle();
+
+    expect(picker.calls, 1);
+    expect(picker.lastSource, AiReceiptImageSource.gallery);
+    expect(repository.imageCalls, 1);
+    expect(repository.lastImage, isNotNull);
+    expect(repository.lastImage!.length, lessThanOrEqualTo(1000000));
+    expect(find.text('今日剩余：图片 2/5'), findsOneWidget);
   });
 
   testWidgets('keeps a failed recording and retries the same bytes', (

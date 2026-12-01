@@ -1164,6 +1164,9 @@ class DatabaseService {
       ..currencyRatesToCny = Ledger.decodeCurrencyRates(
         json['currencyRatesToCny'],
       )
+      ..customCategories = Ledger.decodeCustomCategories(
+        json['customCategories'],
+      )
       ..personUuids = (json['personUuids'] as List<dynamic>? ?? [])
           .map((value) => value.toString())
           .toList()
@@ -1193,6 +1196,7 @@ class DatabaseService {
       'baseCurrencyCode': ledger.baseCurrencyCode,
       'exchangeRateToCNY': ledger.exchangeRateToCNY,
       'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
+      'customCategories': ledger.customCategories,
       'personUuids': ledger.personUuids,
       'sortOrder': ledger.sortOrder,
       'isDeleted': ledger.isDeleted,

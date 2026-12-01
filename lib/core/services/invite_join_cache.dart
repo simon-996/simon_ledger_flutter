@@ -48,6 +48,9 @@ class InviteJoinCache {
             ..baseCurrencyCode = remoteLedger.baseCurrencyCode
             ..exchangeRateToCNY = remoteLedger.exchangeRateToCny
             ..currencyRatesToCny = Map.of(remoteLedger.currencyRatesToCny)
+            ..customCategories = Ledger.decodeCustomCategories(
+              remoteLedger.customCategories,
+            )
             ..version = remoteLedger.version;
         }
         ledger

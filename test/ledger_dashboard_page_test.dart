@@ -345,4 +345,69 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('settlement uses ledger person UUIDs instead of linked accounts', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'settle-ledger'
+      ..name = '结清测试'
+      ..baseCurrencyCode = 'CNY'
+      ..personUuids = ['person-alice', 'person-bob'];
+    await database.saveLedger(ledger);
+    await database.savePerson(
+      Person()
+        ..uuid = 'person-alice'
+        ..name = 'Alice'
+        ..linkedUserUuid = 'user-alice',
+    );
+    await database.savePerson(
+      Person()
+        ..uuid = 'person-bob'
+        ..name = 'Bob'
+        ..linkedUserUuid = 'user-bob',
+    );
+    await database.saveTransaction(
+      TransactionRecord()
+        ..uuid = 'advance-1'
+        ..ledgerUuid = ledger.uuid
+        ..type = 0
+        ..amount = 211
+        ..currencyCode = 'CNY'
+        ..category = '交通'
+        ..note = ''
+        ..payerPersonUuid = 'person-bob'
+        ..personUuids = ['person-alice']
+        ..createdAt = DateTime(2026, 12, 1, 10),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: LedgerDashboardPage(ledger: ledger),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('已结清'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settlement-confirm')));
+    await tester.pumpAndSettle();
+
+    final settlement = (await database.getTransactionsForLedger(ledger.uuid))
+        .firstWhere((transaction) => transaction.type == 2);
+    expect(settlement.payerPersonUuid, 'person-alice');
+    expect(settlement.personUuids, ['person-bob']);
+    expect(tester.takeException(), isNull);
+  });
 }

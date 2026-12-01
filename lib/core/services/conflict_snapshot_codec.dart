@@ -46,6 +46,7 @@ class ConflictSnapshotCodec {
       'baseCurrencyCode': value.baseCurrencyCode,
       'exchangeRateToCny': value.exchangeRateToCNY,
       'currencyRatesToCny': value.effectiveCurrencyRatesToCny,
+      'customCategories': value.customCategories,
       'version': value.version,
       'role': value.role,
       'memberCount': value.memberCount,
@@ -113,6 +114,8 @@ class ConflictSnapshotCodec {
         'exchangeRateToCny': snapshot['exchangeRateToCny'],
         if (snapshot.containsKey('currencyRatesToCny'))
           'currencyRatesToCny': snapshot['currencyRatesToCny'],
+        if (snapshot.containsKey('customCategories'))
+          'customCategories': snapshot['customCategories'],
         'version': version,
       },
       ConflictEntityType.member => {
@@ -247,6 +250,9 @@ class ConflictSnapshotCodec {
       ..currencyRatesToCny = snapshot.containsKey('currencyRatesToCny')
           ? Ledger.decodeCurrencyRates(snapshot['currencyRatesToCny'])
           : ledger.currencyRatesToCny
+      ..customCategories = snapshot.containsKey('customCategories')
+          ? Ledger.decodeCustomCategories(snapshot['customCategories'])
+          : ledger.customCategories
       ..version = _version(record, snapshot, ledger.version)
       ..role = _nullableText(snapshot, 'role', ledger.role)
       ..memberCount = _integer(snapshot['memberCount'], ledger.memberCount)

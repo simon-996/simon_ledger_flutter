@@ -787,12 +787,12 @@ class _LedgerCard extends StatelessWidget {
     final cardColor = isBusy
         ? Color.alphaBlend(
             colorScheme.primary.withValues(alpha: 0.09),
-            AppPalette.surface,
+            colorScheme.surface,
           )
         : null;
     final borderColor = isBusy
         ? colorScheme.primary.withValues(alpha: 0.30)
-        : Colors.white.withValues(alpha: 0.64);
+        : colorScheme.outlineVariant.withValues(alpha: 0.64);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -807,8 +807,8 @@ class _LedgerCard extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Colors.white.withValues(alpha: 0.92),
-                    Colors.white.withValues(alpha: 0.76),
+                    colorScheme.surface.withValues(alpha: 0.92),
+                    colorScheme.surface.withValues(alpha: 0.76),
                   ],
                 )
               : null,
@@ -931,7 +931,7 @@ class _LedgerCard extends StatelessWidget {
                                 icon: const Icon(Icons.more_horiz_rounded),
                                 position: PopupMenuPosition.under,
                                 offset: const Offset(0, 8),
-                                color: AppPalette.surface,
+                                color: colorScheme.surface,
                                 surfaceTintColor: Colors.transparent,
                                 elevation: 8,
                                 clipBehavior: Clip.antiAlias,
@@ -1343,7 +1343,7 @@ class _LedgerInfoDialog extends StatelessWidget {
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      backgroundColor: AppPalette.surface,
+      backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(

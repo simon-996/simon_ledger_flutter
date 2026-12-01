@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +15,12 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/preferences/bookkeeping_preference.dart';
 import '../../../../core/preferences/last_selected_ledger_preference.dart';
+import '../../../../core/preferences/ledger_category_seed_preference.dart';
 import '../../../../core/preferences/transaction_category_preference.dart';
 import '../../../../core/services/ai_draft_queue.dart';
 import '../../../../core/services/ai_draft_readiness.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/amount_expression.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
@@ -24,7 +28,9 @@ import '../../../people_pool/presentation/widgets/person_edit_dialog.dart';
 import '../providers/transaction_provider.dart';
 import 'transaction_detail_sheet.dart';
 import 'transaction_form_components.dart';
+import 'transaction_amount_keypad.dart';
 import 'transaction_split_editor.dart';
+import 'category_manager_sheet.dart';
 import 'ai_bookkeeping_flow.dart';
 
 String _recentTransactionDateTime(DateTime dateTime, String datePrecision) {
@@ -80,9 +86,18 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   final _peopleAnchor = GlobalKey();
 
   String? get _amountError {
+    if (bookkeepingAmountHasOperator(_amountController.text)) {
+      final value = tryEvaluateBookkeepingAmount(_amountController.text);
+      if (value == null) return _validationActive ? '算式有误，请检查' : null;
+      return _validationActive ? transactionAmountError(value) : null;
+    }
     final amount = double.tryParse(_amountController.text);
     return _validationActive ? transactionAmountError(amount) : null;
   }
+
+  double? get _amountValue => tryEvaluateBookkeepingAmount(
+    _amountController.text,
+  );
 
   String? get _peopleError {
     if (!_validationActive) return null;
@@ -116,7 +131,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
         }
         total += value;
       }
-      final amount = double.tryParse(_amountController.text);
+      final amount = _amountValue;
       if (amount == null || (total - amount).abs() >= 0.005) {
         return '分摊金额之和必须等于总金额';
       }
@@ -137,7 +152,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       _shareAmounts.removeWhere((id, _) => !_selectedPersonIds.contains(id));
       _shareRatios.removeWhere((id, _) => !_selectedPersonIds.contains(id));
       if (mode == 'EXACT') {
-        final amount = double.tryParse(_amountController.text);
+        final amount = _amountValue;
         if (amount != null && amount > 0) {
           _fillEqualAmountShares(amount, _selectedPersonIds.toList());
         }
@@ -170,7 +185,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       }
     } else if (_splitMode == 'EXACT' &&
         _shareAmounts.values.every((value) => value.trim().isEmpty)) {
-      final amount = double.tryParse(_amountController.text);
+      final amount = _amountValue;
       if (amount != null && amount > 0) {
         _fillEqualAmountShares(amount, _selectedPersonIds.toList());
       }
@@ -348,6 +363,34 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     if (persist) {
       _persistDraft();
     }
+    unawaited(_seedLegacyCategories(ledger));
+  }
+
+  Future<void> _seedLegacyCategories(Ledger ledger) async {
+    if (await LedgerCategorySeedPreference.isSeeded(ledger.uuid)) return;
+    final localExpense = _localCustomCategories(0);
+    final localIncome = _localCustomCategories(1);
+    final ledgerExpense = ledger.customCategoriesFor(0);
+    final ledgerIncome = ledger.customCategoriesFor(1);
+    final needsExpense = ledgerExpense.isEmpty && localExpense.isNotEmpty;
+    final needsIncome = ledgerIncome.isEmpty && localIncome.isNotEmpty;
+    if (needsExpense) ledger.replaceCustomCategories(0, localExpense);
+    if (needsIncome) ledger.replaceCustomCategories(1, localIncome);
+    if (needsExpense || needsIncome) {
+      try {
+        await ref.read(ledgerRepositoryProvider).saveLedger(ledger);
+      } catch (_) {
+        // Keep the flag unset so the migration retries next time this ledger
+        // is selected instead of silently losing the existing categories.
+        return;
+      }
+    }
+    await LedgerCategorySeedPreference.markSeeded(ledger.uuid);
+    if (!mounted || _selectedLedgerUuid != ledger.uuid) return;
+    setState(() {
+      _selectedCategory = _categoryOrDefault(_selectedCategory);
+    });
+    _persistDraft();
   }
 
   bool get _hasUnsavedEntry =>
@@ -393,9 +436,31 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     });
   }
 
-  List<String> get _currentCategories {
-    if (_transactionType == 2) return const ['结清'];
-    return _transactionType == 0 ? _expenseCategories : _incomeCategories;
+  List<String> get _currentCategories => _categoriesFor(_transactionType);
+
+  List<String> _categoriesFor(int transactionType) {
+    if (transactionType == 2) return const ['结清'];
+    final defaults = transactionType == 1
+        ? TransactionCategoryPreference.defaultIncomeCategories
+        : TransactionCategoryPreference.defaultExpenseCategories;
+    final ledger = _selectedLedger;
+    final ledgerCustom = ledger?.customCategoriesFor(transactionType) ?? const [];
+    final local = transactionType == 1 ? _incomeCategories : _expenseCategories;
+    // Cloud/local ledgers own their category list once one exists. Account-level
+    // customs remain the source for "no ledger yet" and as the seed for the
+    // first category added to a ledger.
+    final custom = ledger != null
+        ? ledgerCustom
+        : local.where((name) => !defaults.contains(name)).toList();
+    return Ledger.normalizeCategoryNames([...defaults, ...custom]);
+  }
+
+  List<String> _localCustomCategories(int transactionType) {
+    final defaults = transactionType == 1
+        ? TransactionCategoryPreference.defaultIncomeCategories
+        : TransactionCategoryPreference.defaultExpenseCategories;
+    final local = transactionType == 1 ? _incomeCategories : _expenseCategories;
+    return local.where((name) => !defaults.contains(name)).toList();
   }
 
   Future<void> _addCurrentCategory() async {
@@ -411,6 +476,15 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       transactionType: transactionType,
       category: category,
     );
+    final ledger = _selectedLedger;
+    if (ledger != null) {
+      final existing = ledger.customCategoriesFor(transactionType);
+      final seed = existing.isNotEmpty
+          ? existing
+          : _localCustomCategories(transactionType);
+      ledger.replaceCustomCategories(transactionType, [...seed, category]);
+      await ref.read(ledgerRepositoryProvider).saveLedger(ledger);
+    }
     if (!mounted) return;
     setState(() {
       _expenseCategories = categories.expense;
@@ -421,6 +495,43 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     });
     _persistDraft();
     AppNotice.success(context, '已添加分类');
+  }
+
+  Future<void> _manageCurrentCategories() async {
+    final transactionType = _transactionType;
+    if (transactionType == 2) return;
+    final ledger = _selectedLedger;
+    final initial = ledger != null
+        ? ledger.customCategoriesFor(transactionType)
+        : _localCustomCategories(transactionType);
+    final updated = await showTransactionCategoryManagerSheet(
+      context: context,
+      customCategories: initial,
+      isIncome: transactionType == 1,
+      ledgerName: ledger?.name,
+    );
+    if (updated == null || !mounted) return;
+
+    if (ledger != null) {
+      ledger.replaceCustomCategories(transactionType, updated);
+      await ref.read(ledgerRepositoryProvider).saveLedger(ledger);
+    } else {
+      await TransactionCategoryPreference.setCustomCategories(
+        transactionType: transactionType,
+        categories: updated,
+      );
+    }
+    final categories = await TransactionCategoryPreference.read();
+    if (!mounted) return;
+    setState(() {
+      _expenseCategories = categories.expense;
+      _incomeCategories = categories.income;
+      if (_transactionType == transactionType) {
+        _selectedCategory = _categoryOrDefault(_selectedCategory);
+      }
+    });
+    _persistDraft();
+    AppNotice.success(context, '分类已更新');
   }
 
   String _categoryOrDefault(String? category) {
@@ -572,11 +683,20 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     );
   }
 
-  void _saveTransaction(List<Person> peoplePool) async {
+  void _saveTransaction(List<Person> peoplePool, {bool saveAndNext = false}) async {
     if (_savingTransaction) return;
 
     setState(() => _validationActive = true);
-    final amount = double.tryParse(_amountController.text);
+    final amount = _amountValue;
+    if (amount != null) {
+      final evaluated = amount.toStringAsFixed(2);
+      if (bookkeepingAmountHasOperator(_amountController.text)) {
+        _amountController.value = TextEditingValue(
+          text: evaluated,
+          selection: TextSelection.collapsed(offset: evaluated.length),
+        );
+      }
+    }
     if (_amountError != null) {
       revealTransactionField(_amountAnchor, focus: _amountFocusNode);
       return;
@@ -693,7 +813,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       _shareAmounts.clear();
       _shareRatios.clear();
     });
-    FocusScope.of(context).unfocus();
+    if (saveAndNext) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _amountFocusNode.requestFocus();
+      });
+    } else {
+      FocusScope.of(context).unfocus();
+    }
   }
 
   Future<bool> _isTransactionSavedLocally(TransactionRecord record) async {
@@ -713,10 +839,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     Ledger ledger, {
     required bool canParse,
     required bool canTranscribe,
+    required bool canParseImage,
     required int draftSchemaVersion,
     required int remainingParse,
     required int remainingTranscribe,
+    required int remainingImage,
     required int dailyLimit,
+    required int imageDailyLimit,
   }) async {
     final List<Person> people;
     try {
@@ -753,10 +882,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
             repository: ref.read(aiBookkeepingRepositoryProvider),
             canParse: canParse,
             canTranscribe: canTranscribe,
+            canParseImage: canParseImage,
             draftSchemaVersion: draftSchemaVersion,
             remainingParse: remainingParse,
             remainingTranscribe: remainingTranscribe,
+            remainingImage: remainingImage,
             dailyLimit: dailyLimit,
+            imageDailyLimit: imageDailyLimit,
             onCreatePerson: (name) => _createAiPerson(ledger, name),
             onSave: (item, draft) => _saveAiDraft(ledger, item, draft),
           ),
@@ -992,12 +1124,17 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                               canParse: aiCapability?.textAvailable == true,
                               canTranscribe:
                                   aiCapability?.voiceAvailable == true,
+                              canParseImage:
+                                  aiCapability?.imageAvailable == true,
                               draftSchemaVersion:
                                   aiCapability?.draftSchemaVersion ?? 1,
                               remainingParse: aiCapability?.remainingParse ?? 0,
                               remainingTranscribe:
                                   aiCapability?.remainingTranscribe ?? 0,
+                              remainingImage: aiCapability?.remainingImage ?? 0,
                               dailyLimit: aiCapability?.dailyLimit ?? 0,
+                              imageDailyLimit:
+                                  aiCapability?.imageDailyLimit ?? 0,
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined),
                             label: Text(
@@ -1081,6 +1218,16 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                         'category-header-$_transactionType',
                                       ),
                                       title: '分类',
+                                      trailing: IconButton(
+                                        key: const ValueKey('category-manage'),
+                                        tooltip: '管理自定义分类',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: _manageCurrentCategories,
+                                        icon: const Icon(
+                                          Icons.tune_rounded,
+                                          size: 19,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 12),
@@ -1415,9 +1562,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                                   .toList(),
                                               amounts: _shareAmounts,
                                               ratios: _shareRatios,
-                                              totalAmount: double.tryParse(
-                                                _amountController.text,
-                                              ),
+                                              totalAmount: _amountValue,
                                               currencyCode:
                                                   _selectedCurrency ?? 'CNY',
                                               enabled: !_savingTransaction,
@@ -1443,9 +1588,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                               TransactionSplitSummary(
                                                 ledger: selectedLedger,
                                                 type: _transactionType,
-                                                amount: double.tryParse(
-                                                  _amountController.text,
-                                                ),
+                                                amount: _amountValue,
                                                 currency:
                                                     _selectedCurrency ?? 'CNY',
                                                 participantCount:
@@ -1580,14 +1723,40 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                               loadingLabel: '保存中',
                             )
                           : peopleAsyncValue.maybeWhen(
-                              data: (peoplePool) => TransactionSaveButton(
-                                key: const ValueKey('save-enabled'),
-                                onPressed: _savingTransaction
-                                    ? null
-                                    : () => _saveTransaction(peoplePool),
-                                loading: _savingTransaction,
-                                readyLabel: '保存记账',
-                                loadingLabel: '保存中',
+                              data: (peoplePool) => Row(
+                                children: [
+                                  Expanded(
+                                    child: TransactionSaveButton(
+                                      key: const ValueKey('save-enabled'),
+                                      onPressed: _savingTransaction
+                                          ? null
+                                          : () => _saveTransaction(peoplePool),
+                                      loading: _savingTransaction,
+                                      readyLabel: '保存记账',
+                                      loadingLabel: '保存中',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Tooltip(
+                                    message: '保存再记一笔',
+                                    child: OutlinedButton(
+                                      key: const ValueKey('save-and-next'),
+                                      onPressed: _savingTransaction
+                                          ? null
+                                          : () => _saveTransaction(
+                                              peoplePool,
+                                              saveAndNext: true,
+                                            ),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(0, 48),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                      ),
+                                      child: const Text('再记一笔'),
+                                    ),
+                                  ),
+                                ],
                               ),
                               orElse: () => const TransactionSaveButton(
                                 key: ValueKey('save-loading'),
@@ -1611,8 +1780,13 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   ThemeData _bookkeepingAccentTheme(BuildContext context) {
     final baseTheme = Theme.of(context);
     final baseScheme = baseTheme.colorScheme;
-    final accent = transactionAccentColor(context, _transactionType);
-    final onAccent = transactionOnAccentColor(context, _transactionType);
+    final isDark = baseTheme.brightness == Brightness.dark;
+    final accent = isDark && _transactionType == 0
+        ? baseScheme.primary
+        : transactionAccentColor(context, _transactionType);
+    final onAccent = isDark && _transactionType == 0
+        ? baseScheme.onPrimary
+        : transactionOnAccentColor(context, _transactionType);
     final colorScheme = baseScheme.copyWith(
       primary: accent,
       onPrimary: onAccent,
@@ -1669,13 +1843,15 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
   }
 
   void _limitAmountPrecision(String value) {
-    if (!value.contains('.')) return;
-    final parts = value.split('.');
-    if (parts.length <= 1 || parts[1].length <= 2) return;
-
-    _amountController.text = '${parts[0]}.${parts[1].substring(0, 2)}';
-    _amountController.selection = TextSelection.fromPosition(
-      TextPosition(offset: _amountController.text.length),
+    final limited = value.replaceAllMapped(RegExp(r'\d+\.\d+'), (match) {
+      final parts = match.group(0)!.split('.');
+      if (parts.length != 2 || parts[1].length <= 2) return match.group(0)!;
+      return '${parts[0]}.${parts[1].substring(0, 2)}';
+    });
+    if (limited == value) return;
+    _amountController.value = TextEditingValue(
+      text: limited,
+      selection: TextSelection.fromPosition(TextPosition(offset: limited.length)),
     );
   }
 
@@ -1775,7 +1951,7 @@ class _SettlementPeopleSection extends StatelessWidget {
   }
 }
 
-class _BookkeepingAmountPanel extends StatelessWidget {
+class _BookkeepingAmountPanel extends StatefulWidget {
   const _BookkeepingAmountPanel({
     super.key,
     this.errorText,
@@ -1802,6 +1978,14 @@ class _BookkeepingAmountPanel extends StatelessWidget {
   final ValueChanged<String> onAmountChanged;
 
   @override
+  State<_BookkeepingAmountPanel> createState() =>
+      _BookkeepingAmountPanelState();
+}
+
+class _BookkeepingAmountPanelState extends State<_BookkeepingAmountPanel> {
+  bool _keypadVisible = false;
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -1820,32 +2004,32 @@ class _BookkeepingAmountPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TransactionTypeSelector(
-              selectedType: selectedType,
-              onChanged: onTypeChanged,
+              selectedType: widget.selectedType,
+              onChanged: widget.onTypeChanged,
             ),
             const SizedBox(height: 16),
             Builder(
               builder: (context) {
                 final amountField = SizedBox(
-                  height: errorText == null
+                  height: widget.errorText == null
                       ? transactionAmountControlHeight
                       : 118,
                   child: TextField(
                     key: const ValueKey('bookkeeping-amount-input'),
-                    enabled: enabled,
-                    controller: amountController,
-                    focusNode: amountFocusNode,
+                    enabled: widget.enabled,
+                    controller: widget.amountController,
+                    focusNode: widget.amountFocusNode,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontSize: currencies.length <= 1 ? 34 : 26,
+                      fontSize: widget.currencies.length <= 1 ? 34 : 26,
                       height: 1.05,
                       fontWeight: AppTheme.emphasisWeight,
                     ),
                     decoration: InputDecoration(
                       labelText: '金额',
-                      errorText: errorText,
+                      errorText: widget.errorText,
                       errorMaxLines: 3,
                       hintText: '0.00',
                       hintStyle: Theme.of(context).textTheme.titleMedium
@@ -1855,19 +2039,33 @@ class _BookkeepingAmountPanel extends StatelessWidget {
                             ),
                             fontWeight: FontWeight.w700,
                           ),
-                      prefixText: currencies.length <= 1
+                      prefixText: widget.currencies.length <= 1
                           ? null
-                          : '$selectedCurrency ',
+                          : '${widget.selectedCurrency} ',
                       prefixStyle: Theme.of(context).textTheme.labelLarge
                           ?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             fontWeight: AppTheme.emphasisWeight,
                           ),
+                      suffixIcon: IconButton(
+                        key: const ValueKey('bookkeeping-keypad-toggle'),
+                        tooltip: _keypadVisible ? '收起计算器' : '打开计算器',
+                        icon: Icon(
+                          _keypadVisible
+                              ? Icons.keyboard_hide_outlined
+                              : Icons.calculate_outlined,
+                        ),
+                        onPressed: widget.enabled
+                            ? () => setState(
+                                () => _keypadVisible = !_keypadVisible,
+                              )
+                            : null,
+                      ),
                     ),
-                    onChanged: onAmountChanged,
+                    onChanged: widget.onAmountChanged,
                   ),
                 );
-                if (currencies.length <= 1) return amountField;
+                if (widget.currencies.length <= 1) return amountField;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1876,15 +2074,43 @@ class _BookkeepingAmountPanel extends StatelessWidget {
                     Expanded(
                       flex: 3,
                       child: CurrencySelector(
-                        currencies: currencies,
-                        selectedCurrency: selectedCurrency,
-                        onChanged: onCurrencyChanged,
+                        currencies: widget.currencies,
+                        selectedCurrency: widget.selectedCurrency,
+                        onChanged: widget.onCurrencyChanged,
                       ),
                     ),
                   ],
                 );
               },
             ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: widget.amountController,
+              builder: (context, value, _) {
+                final preview = bookkeepingExpressionPreview(value.text);
+                if (preview == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    preview,
+                    key: const ValueKey('bookkeeping-expression-preview'),
+                    textAlign: TextAlign.right,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (_keypadVisible) ...[
+              const SizedBox(height: 12),
+              BookkeepingAmountKeypad(
+                controller: widget.amountController,
+                focusNode: widget.amountFocusNode,
+                enabled: widget.enabled,
+                showPreview: false,
+              ),
+            ],
           ],
         ),
       ),

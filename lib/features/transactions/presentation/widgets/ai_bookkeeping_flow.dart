@@ -17,6 +17,7 @@ import '../../../../core/services/ai_draft_queue.dart';
 import '../../../../core/services/ai_draft_readiness.dart';
 import '../../../../core/services/ai_draft_identity_mapper.dart';
 import '../../../../core/services/ai_audio_recorder.dart';
+import '../../../../core/services/ai_receipt_image.dart';
 import '../../../../core/widgets/app_components.dart';
 import 'ai_draft_overview.dart';
 import 'ai_draft_review.dart';
@@ -51,11 +52,15 @@ class AiBookkeepingFlow extends StatefulWidget {
     required this.onSave,
     this.canParse = true,
     this.canTranscribe = false,
+    this.canParseImage = false,
     this.draftSchemaVersion = 1,
     this.remainingParse = 0,
     this.remainingTranscribe = 0,
+    this.remainingImage = 0,
     this.dailyLimit = 0,
+    this.imageDailyLimit = 0,
     this.recorder,
+    this.imagePicker,
     this.onCreatePerson,
   });
 
@@ -66,11 +71,15 @@ class AiBookkeepingFlow extends StatefulWidget {
   final Future<void> Function(AiDraftItem item, AiDraft draft) onSave;
   final bool canParse;
   final bool canTranscribe;
+  final bool canParseImage;
   final int draftSchemaVersion;
   final int remainingParse;
   final int remainingTranscribe;
+  final int remainingImage;
   final int dailyLimit;
+  final int imageDailyLimit;
   final AiAudioRecorder? recorder;
+  final AiReceiptImagePicker? imagePicker;
   final Future<Person?> Function(String name)? onCreatePerson;
 
   @override
@@ -96,11 +105,13 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   late final AiAudioRecorder _recorder;
   bool _recording = false;
   bool _voiceBusy = false;
+  bool _receiptBusy = false;
   int _recordingSeconds = 0;
   String? _recordingHint;
   Uint8List? _retryAudio;
   late int _remainingParse;
   late int _remainingTranscribe;
+  late int _remainingImage;
   final List<Person> _createdPeople = [];
   Timer? _recordingTicker;
   Future<void> _pendingEdit = Future<void>.value();
@@ -122,6 +133,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     _recorder = widget.recorder ?? AiAudioRecorder();
     _remainingParse = widget.remainingParse;
     _remainingTranscribe = widget.remainingTranscribe;
+    _remainingImage = widget.remainingImage;
     _restore();
   }
 
@@ -207,8 +219,95 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     return true;
   }
 
+  Future<bool> _confirmImageDisclosure() async {
+    final prefs = await SharedPreferences.getInstance();
+    final key =
+        'ai_bookkeeping_disclosure.v2.${widget.queue.scope.storageKey}.image';
+    if (prefs.getBool(key) == true) return true;
+    if (!mounted) return false;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('识别小票图片'),
+        content: const Text(
+          '小票图片会发送给第三方 OCR 服务提取文字，再交给 AI 解析。图片仅用于本次识别，不保存到服务器。识别结果只生成草稿，请核对金额、币种、人员和分类后确认。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('同意并继续'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return false;
+    await prefs.setBool(key, true);
+    return true;
+  }
+
+  Future<void> _pickReceipt(AiReceiptImageSource source) async {
+    if (_busy || _voiceBusy || _receiptBusy || _recording ||
+        !widget.canParseImage) {
+      return;
+    }
+    if (!await _confirmImageDisclosure()) return;
+    if (!mounted) return;
+    setState(() {
+      _receiptBusy = true;
+      _error = null;
+    });
+    Uint8List? prepared;
+    try {
+      final picker = widget.imagePicker ?? PlatformAiReceiptImagePicker();
+      final raw = await picker.pick(source);
+      if (raw == null) return;
+      prepared = prepareAiReceiptImage(raw);
+      raw.fillRange(0, raw.length, 0);
+      final categories = await TransactionCategoryPreference.read();
+      final drafts = await widget.repository.parseImage(
+        widget.ledger.remoteSyncUuid,
+        prepared,
+        currentAiTimeZone(),
+        expenseCategories: categories.expense,
+        incomeCategories: categories.income,
+      );
+      final items = await widget.queue.add(
+        widget.ledger.uuid,
+        drafts
+            .map((draft) => normalizeAiDraftPeople(draft, _activePeople))
+            .toList(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _activeUuid = items.firstOrNull?.uuid;
+        _detailField = null;
+        _expenseCategories = categories.expense;
+        _incomeCategories = categories.income;
+        _remainingImage = _remainingImage > 0 ? _remainingImage - 1 : 0;
+      });
+      AppNotice.success(context, '已识别 ${items.length} 笔待复核草稿');
+    } on AiReceiptImageException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error =
+              '${aiBookkeepingErrorMessage(error, fallback: '小票识别失败')}；图片未保存',
+        );
+      }
+    } finally {
+      prepared?.fillRange(0, prepared.length, 0);
+      if (mounted) setState(() => _receiptBusy = false);
+    }
+  }
+
   Future<void> _startRecording() async {
-    if (_busy || _voiceBusy || _recording || !widget.canTranscribe) return;
+    if (_busy || _voiceBusy || _receiptBusy || _recording || !widget.canTranscribe) return;
     _clearRetryAudio();
     try {
       final allowed = await _recorder.start(
@@ -398,7 +497,9 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   }
 
   Future<void> _parse() async {
-    if (_busy || _voiceBusy || _recording || !widget.canParse) return;
+    if (_busy || _voiceBusy || _receiptBusy || _recording || !widget.canParse) {
+      return;
+    }
     final input = _text.text.trim();
     if (input.isEmpty || input.runes.length > 1000) {
       setState(() => _error = '请输入 1 到 1000 字的记账描述');
@@ -571,7 +672,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       .toList();
 
   Future<void> _confirmAll() async {
-    if (_busy || _voiceBusy || _items.isEmpty) return;
+    if (_busy || _voiceBusy || _receiptBusy || _items.isEmpty) return;
     final ready = _readyItems;
     if (ready.isEmpty) {
       setState(() => _error = '当前没有可直接确认的草稿，请先补充待确认信息');
@@ -659,7 +760,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   }
 
   Future<void> _requestClose() async {
-    if (_closing || _busy || _voiceBusy) return;
+    if (_closing || _busy || _voiceBusy || _receiptBusy) return;
     _closing = true;
     try {
       if (_recording) await _cancelRecording();
@@ -770,6 +871,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     final quotaParts = <String>[
       if (widget.canParse) '文字 $_remainingParse/${widget.dailyLimit}',
       if (widget.canTranscribe) '语音 $_remainingTranscribe/${widget.dailyLimit}',
+      if (widget.canParseImage) '图片 $_remainingImage/${widget.imageDailyLimit}',
     ];
     return PopScope(
       canPop: _allowPop,
@@ -792,14 +894,16 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                   ),
                   IconButton(
                     tooltip: '关闭 AI 记账',
-                    onPressed: _busy || _voiceBusy ? null : _requestClose,
+                    onPressed: _busy || _voiceBusy || _receiptBusy
+                        ? null
+                        : _requestClose,
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
             ),
-            if (widget.dailyLimit > 0 &&
-                (widget.canParse || widget.canTranscribe))
+            if ((widget.canParse || widget.canTranscribe || widget.canParseImage) &&
+                (widget.dailyLimit > 0 || widget.imageDailyLimit > 0))
               Padding(
                 key: const ValueKey('ai-quota-remaining'),
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
@@ -863,6 +967,46 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      if (widget.canParseImage) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('ai-receipt-camera'),
+                                onPressed: _busy || _voiceBusy || _receiptBusy
+                                    ? null
+                                    : () => _pickReceipt(
+                                          AiReceiptImageSource.camera,
+                                        ),
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: const Text('拍小票'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('ai-receipt-gallery'),
+                                onPressed: _busy || _voiceBusy || _receiptBusy
+                                    ? null
+                                    : () => _pickReceipt(
+                                          AiReceiptImageSource.gallery,
+                                        ),
+                                icon: const Icon(Icons.photo_library_outlined),
+                                label: const Text('相册选图'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_receiptBusy) ...[
+                          const SizedBox(height: 8),
+                          const LinearProgressIndicator(
+                            key: ValueKey('ai-receipt-busy'),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text('正在识别小票，图片不会保存…'),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
                       if (widget.canTranscribe) ...[
                         if (_recording) ...[
                           Text(
@@ -936,7 +1080,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                       ],
                       if (widget.canParse)
                         FilledButton(
-                          onPressed: _busy || _voiceBusy || _recording
+                          onPressed: _busy || _voiceBusy || _receiptBusy || _recording
                               ? null
                               : _parse,
                           child: Text(_busy ? '解析中…' : '生成草稿'),

@@ -495,7 +495,13 @@ void main() {
     expect(decoration.color, isNull);
     expect(decoration.gradient, isNotNull);
     expect(borderRadius.topLeft.x, 28);
-    expect(border.top.color, Colors.white.withValues(alpha: 0.64));
+    final context = tester.element(
+      find.byKey(const ValueKey('ledger-card-surface-apple-ledger')),
+    );
+    expect(
+      border.top.color,
+      Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.64),
+    );
     expect(decoration.boxShadow, isNotEmpty);
   });
 

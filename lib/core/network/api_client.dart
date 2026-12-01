@@ -82,13 +82,18 @@ class ApiClient {
     String path, {
     required Uint8List data,
     String contentType = 'application/octet-stream',
+    Map<String, dynamic>? queryParameters,
     T Function(Object? json)? fromJson,
   }) {
     return _request(
       () => _dio.post<Object?>(
         path,
         data: data,
-        options: Options(contentType: contentType),
+        queryParameters: queryParameters,
+        options: Options(
+          contentType: contentType,
+          listFormat: ListFormat.multi,
+        ),
       ),
       fromJson: fromJson,
     );

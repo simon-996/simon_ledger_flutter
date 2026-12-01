@@ -221,6 +221,7 @@ class RemoteLedgerRepository implements LedgerRepository {
                 ..baseCurrencyCode = cloud.baseCurrencyCode
                 ..exchangeRateToCNY = cloud.exchangeRateToCNY
                 ..currencyRatesToCny = Map.of(cloud.currencyRatesToCny)
+                ..customCategories = _copyCategories(cloud.customCategories)
                 ..version = cloud.version
                 ..role = cloud.role
                 ..members = cloud.members
@@ -277,13 +278,37 @@ class RemoteLedgerRepository implements LedgerRepository {
       left.length == right.length &&
       left.entries.every((entry) => right[entry.key] == entry.value);
 
+  static Map<String, List<String>> _copyCategories(
+    Map<String, List<String>> categories,
+  ) => {
+    for (final type in const ['expense', 'income'])
+      type: List<String>.of(categories[type] ?? const []),
+  };
+
+  static bool _sameCategories(
+    Map<String, List<String>> left,
+    Map<String, List<String>> right,
+  ) {
+    for (final type in const ['expense', 'income']) {
+      final a = left[type] ?? const <String>[];
+      final b = right[type] ?? const <String>[];
+      if (a.length != b.length) return false;
+      for (var index = 0; index < a.length; index++) {
+        if (a[index] != b[index]) return false;
+      }
+    }
+    return true;
+  }
+
   Future<void> _pushRemoteLedgerUpdate(Ledger ledger) async {
     final submittedRates = Map.of(ledger.currencyRatesToCny);
+    final submittedCategories = _copyCategories(ledger.customCategories);
     final data = {
       'name': ledger.name,
       'baseCurrencyCode': ledger.baseCurrencyCode,
       'exchangeRateToCny': ledger.exchangeRateToCNY,
       'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
+      'customCategories': submittedCategories,
       'version': ledger.version,
     };
     try {
@@ -305,10 +330,12 @@ class RemoteLedgerRepository implements LedgerRepository {
             latest.baseCurrencyCode != data['baseCurrencyCode'] ||
             latest.exchangeRateToCNY != data['exchangeRateToCny'] ||
             !_sameRates(latest.currencyRatesToCny, submittedRates) ||
+            !_sameCategories(latest.customCategories, submittedCategories) ||
             latest.isDeleted;
         await _db.saveLedger(
           latest
             ..version = saved.version
+            ..customCategories = _copyCategories(saved.customCategories)
             ..pendingSync = changed
             ..syncError = null,
         );
@@ -325,6 +352,7 @@ class RemoteLedgerRepository implements LedgerRepository {
             latest.baseCurrencyCode != data['baseCurrencyCode'] ||
             latest.exchangeRateToCNY != data['exchangeRateToCny'] ||
             !_sameRates(latest.currencyRatesToCny, submittedRates) ||
+            !_sameCategories(latest.customCategories, submittedCategories) ||
             latest.isDeleted;
         ledger = latest;
         if (changed) {
@@ -453,6 +481,7 @@ class RemoteLedgerRepository implements LedgerRepository {
         'baseCurrencyCode': ledger.baseCurrencyCode,
         'exchangeRateToCny': ledger.exchangeRateToCNY,
         'currencyRatesToCny': ledger.effectiveCurrencyRatesToCny,
+        'customCategories': ledger.customCategories,
         'people': people.map(_personToJson).toList(),
       },
       idempotencyKey: ledger.uuid,
@@ -521,6 +550,7 @@ class RemoteLedgerRepository implements LedgerRepository {
     final submittedBase = ledger.baseCurrencyCode;
     final submittedRate = ledger.exchangeRateToCNY;
     final submittedRates = Map.of(ledger.currencyRatesToCny);
+    final submittedCategories = _copyCategories(ledger.customCategories);
     await CacheSession.ensureCurrent();
     final created = await _createLedgerWithPeopleRemote(ledger, people);
     await _db.exclusive(() async {
@@ -532,6 +562,7 @@ class RemoteLedgerRepository implements LedgerRepository {
           latest.name != submittedName ||
           latest.baseCurrencyCode != submittedBase ||
           latest.exchangeRateToCNY != submittedRate ||
+          !_sameCategories(latest.customCategories, submittedCategories) ||
           latest.isDeleted ||
           latest.currencyRatesToCny.length != submittedRates.length ||
           latest.currencyRatesToCny.entries.any(
@@ -843,6 +874,9 @@ class RemoteLedgerRepository implements LedgerRepository {
           (map['exchangeRateToCny'] as num?)?.toDouble() ?? 1.0
       ..currencyRatesToCny = Ledger.decodeCurrencyRates(
         map['currencyRatesToCny'],
+      )
+      ..customCategories = Ledger.decodeCustomCategories(
+        map['customCategories'],
       )
       ..cloudPolicy = LedgerCloudPolicy.cloudManaged
       ..role = map['role']?.toString()

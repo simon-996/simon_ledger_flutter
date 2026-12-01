@@ -41,7 +41,7 @@ class LongImageCapture {
       MediaQuery(
         data: MediaQuery.of(context),
         child: Material(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Directionality(
             textDirection: Directionality.of(context),
             child: widget,
