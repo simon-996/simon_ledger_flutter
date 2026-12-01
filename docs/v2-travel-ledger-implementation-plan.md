@@ -13,9 +13,10 @@
   - `T1.4`（`simon-ledger-api` 提交 `c96efb9` + `simon_ledger_flutter` 提交 `4f177a2`）：境外时区 UTC+14 实时记账、过期/禁用邀请脱敏、退群成员改资料防污染旧账本、500 异常堆栈日志、Redis 登录/注册/后台登录限流、幂等表每日定时清理、客户端邀请幂等键去时间戳（注：`IdempotencyServiceImpl` 同 Key 请求体 SHA-256 摘要校验未纳入本批，可按需补强）。
   - `T1.3`（`simon-ledger-api` 提交 `0c57712` + `simon_ledger_flutter` 提交 `f567e3e`）：拼音/同音字/1 编辑距离人名匹配、中文口语金额与日期、多币种与自定义币种、共享日期/付款人上下文、AI 分区编辑不再静默卡死、自定义分类即时回传与 blocker 中文映射。
   - `T1.5`（`simon_ledger_flutter` 提交 `25a609c`）：登录用户新建账本默认「云端同步 + 本机缓存」，关闭开关可建纯本机账本；本地优先落盘后立即刷新列表，并后台调用 `syncCoordinator.syncLedger` 上传，断网保持「待同步」。
+  - `T1.6`（`simon_ledger_flutter` 提交 `3eed480`）：落地「方案 A · 冷静靛蓝」全部 Token 与深色底稿，`AppLiquidLens` 透明水晶透镜覆盖底栏、侧栏、收支/付款/币种/分类选中态；`AppSectionCard` 改为 0.74→0.54 白玻璃并支持高对比模式；`Scaffold extendBody` 与四主 Tab 底部留白统一；宽屏隐藏 FAB、账本列表改为双列并内嵌「新建账本」；AI 摘要与问题卡卡片化；偏好 Key 按账号 UUID 隔离；全局术语统一为「个人垫付 / 参与人 / 本机账本 / 均摊 / 待核对 / 多端同步」。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
-  - Milestone 1 剩余：`T1.6 → T1.7 → T1.8`
+  - Milestone 1 剩余：`T1.7 → T1.8`
   - Milestone 2：`T2.1 → T2.2 → T2.3 → T2.4 → T2.5`
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
@@ -332,10 +333,10 @@
   - 跑 `flutter test test/app_theme_test.dart test/app_floating_tab_bar_test.dart test/ui_populated_layout_test.dart test/ui_shell_ux_test.dart` 并按新色值更新相关断言。
   - **真机/模拟器肉眼走查 6 张图**：分别截图检查（1）记账页支出/收入态（确认支出数字为墨炭黑 `#181B24`、主按钮为冷静靛蓝 `#2F54EB`、分段开关与分类选中为透明高光水晶透镜）；（2）滑动内容真正穿透悬浮玻璃底栏产生模糊效果，选中 Tab 仅文字图标变靛蓝 + 周围透明水晶亮边，无实心浅蓝糊底；（3）账本列表横屏/宽屏无 FAB 遮挡；（4）统计页卡片对称整齐；（5）我的页面滚到底部「退出登录」完全露出不被底栏盖住；（6）开启手机系统字体放大 1.3x 检查无文字溢出 `RenderFlex overflow`。
 - **怎么样才算做好（DoD）**：
-  - [ ] 全局交互主色统一为 `#2F54EB`，所有支出金额统一为 `#181B24`，收入为 `#0E8A6D`，与按钮彻底区分。
-  - [ ] 首页 TabBar 与全局分段/筛选选中态全部切换为「透明水晶透镜 + 仅文字图标变色」，`extendBody: true` 下内容穿透底栏可见真实磨砂模糊，Android / Web 均无闪烁卡顿。
-  - [ ] `docs/ui-direction.md` 与主题测试同步更新完毕，`flutter analyze`、`flutter test` 全通过，1.3x 大字号及横屏宽屏零溢出、零遮挡。
-  - [ ] 全端中文术语完全符合第 `0.4` 节词表。
+  - [x] 全局交互主色统一为 `#2F54EB`，所有支出金额统一为 `#181B24`，收入为 `#0E8A6D`，与按钮彻底区分。
+  - [x] 首页 TabBar 与全局分段/筛选选中态全部切换为「透明水晶透镜 + 仅文字图标变色」，`extendBody: true` 下内容穿透底栏可见真实磨砂模糊，Android / Web 均无闪烁卡顿。
+  - [x] `docs/ui-direction.md` 与主题测试同步更新完毕，`flutter analyze`、`flutter test` 全通过，1.3x 大字号及横屏宽屏零溢出、零遮挡。
+  - [x] 全端中文术语完全符合第 `0.4` 节词表。
 
 ---
 
