@@ -23,11 +23,12 @@
   - `T2.5`（`simon-ledger-api` 提交 `61243e5` + `simon_ledger_flutter` 提交 `9c4354a` + `simon-ledger-admin` 提交 `7ea2da8`）：App 内支持改密与带影响预览、接手人选择和密码二次验身的云端账号注销；后台新增 AI 今日用量/Top 10/白名单统计、全局熔断开关、AI 授权筛选与 DeepSeek/腾讯 ASR 密钥健康检查。
   - `T3.1`（`simon-ledger-api` 提交 `8656a4d` + `simon_ledger_flutter` 提交 `1e9889e`）：AI 失败自动退还文字/语音额度并展示今日剩余；录音改为 AAC 压缩上传，支持失败保留原录音与「重试转写」、实时音量条和 50 秒提醒；草稿支持「一键确认全部已就绪」按 `operationId` 幂等批量入账；`PERSON_NOT_FOUND` 可在 AI 复核内新建参与人并加入账本。
   - `T3.2`（`simon-ledger-api` 提交 `6327d75` + `simon_ledger_flutter` 提交 `13f511c`）：新增小票图片解析接口，使用腾讯 OCR 提取文字后复用现有 v2 语义管道；图片只在请求内存中处理、3 MB 以上返回 413、日志不记录图片或 OCR 原文；客户端支持拍照/相册选图并在上传前压缩至长边 1280px、体积 1 MB 内，解析结果进入既有复核队列。
+  - `T3.3`（`simon_ledger_flutter` 提交 `f2e0fcc`）：新增内置计算器金额键盘与实时算式预览，支持四则运算、括号、全角符号和「保存再记一笔」；账本详情新增 UTF-8 BOM CSV 导出（Web 浏览器下载 / 移动端系统分享），列结构与分摊额按界面口径生成；长图生成后新增「发给好友（系统分享）」与「保存到相册」，邀请弹窗新增「系统分享邀请链接」。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
   - Milestone 1 剩余：无
   - Milestone 2：无
-  - Milestone 3：`T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
+  - Milestone 3：`T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
   1. `simon_ledger_flutter/nginx.conf`：当前对所有 `.js` 强缓存 30 天，会导致 Flutter Web 发新版后浏览器长期加载旧版 `flutter_bootstrap.js` / `main.dart.js`，需将 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache`。
   2. `simon-ledger-api` `AuthRateLimiter.java`：避免无条件信任可伪造的 `X-Forwarded-For` 首值（结合入口 Nginx 覆盖 `X-Real-IP` 或 Spring `server.forward-headers-strategy` 安全取值）。
@@ -629,8 +630,8 @@
      - 分享长图生成后支持直接 **「发给好友（系统分享）」** 和 **「保存到相册」** 两个动作，省去进相册找图；
      - 邀请弹窗增加 **「系统分享邀请链接」** 按钮。
 - **验收标准（DoD）**：
-  - [ ] 记账时输入 `120+45.5*2` 能精确算出 `211.00` 并保存；无除零崩溃、结果 ≤ 0 有友好提示。
-  - [ ] 导出的 CSV 用 Windows Excel / macOS Numbers 打开中文零乱码，金额与界面完全对得上。
+  - [x] 记账时输入 `120+45.5*2` 能精确算出 `211.00` 并保存；无除零崩溃、结果 ≤ 0 有友好提示。
+  - [x] 导出的 CSV 用 Windows Excel / macOS Numbers 打开中文零乱码，金额与界面完全对得上。
 
 ---
 
