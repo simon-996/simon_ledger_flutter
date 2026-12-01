@@ -43,6 +43,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   late final PageController _pageController;
   late final ValueNotifier<double> _pageProgress;
   int _bookkeepingRevision = 0;
+  String? _requestedBookkeepingLedgerUuid;
   int _pageMotionToken = 0;
   bool _pageMotionLocked = false;
   bool _checkingOnboarding = false;
@@ -332,6 +333,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             key: ValueKey(_bookkeepingRevision),
             ledgers: ledgers,
             isActive: _currentIndex == 0,
+            requestedLedgerUuid: _requestedBookkeepingLedgerUuid,
             onCreateLedger: () => _openCreateLedger(returnToBookkeeping: true),
             onOpenLedger: _openLedger,
             bottomNavigationReserve: wide
@@ -576,8 +578,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openLedger(Ledger ledger) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => LedgerDashboardPage(ledger: ledger)),
+      MaterialPageRoute(
+        builder: (_) => LedgerDashboardPage(
+          ledger: ledger,
+          onRecord: () => _recordLedger(ledger),
+        ),
+      ),
     );
+  }
+
+  void _recordLedger(Ledger ledger) {
+    Navigator.of(context).pop();
+    setState(() {
+      _currentIndex = 0;
+      _requestedBookkeepingLedgerUuid = ledger.uuid;
+      _bookkeepingRevision++;
+    });
   }
 
   Future<void> _openConflictCenter() async {

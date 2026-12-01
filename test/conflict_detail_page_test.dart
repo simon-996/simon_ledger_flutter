@@ -77,7 +77,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.widgetWithText(FilledButton, '保留本机版本'));
+    await tester.tap(find.widgetWithText(FilledButton, '继续删除'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '确认删除'), findsOneWidget);
     expect(find.text('确定'), findsNothing);

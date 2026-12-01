@@ -12,9 +12,24 @@ import 'package:simon_ledger_flutter/core/models/local_profile.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
+import 'package:simon_ledger_flutter/core/widgets/currency_widgets.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/bookkeeping_tab.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/edit_transaction_sheet.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/transaction_form_components.dart';
+
+Future<void> selectCurrency(WidgetTester tester, String code) async {
+  final option = find.byKey(ValueKey('currency-option-$code'));
+  if (option.evaluate().isNotEmpty) {
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    return;
+  }
+  await tester.tap(find.byKey(const ValueKey('currency-picker')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(currencyDisplayLabel(code)).last);
+  await tester.pumpAndSettle();
+}
 
 Future<Ledger> fixture(DatabaseService database) async {
   final ledger = Ledger()
@@ -411,7 +426,7 @@ void main() {
       ledger.exchangeRateToCNY = 7.2;
       await database.saveLedger(ledger);
       await mount(tester, database, BookkeepingTab(ledgers: [ledger]));
-      await tester.tap(find.byKey(const ValueKey('currency-option-USD')));
+      await selectCurrency(tester, 'USD');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('bookkeeping-amount-input')),
@@ -432,10 +447,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('总额 USD 50.00'), findsOneWidget);
       expect(find.text('每人 ≈ CNY 180.00'), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('currency-option-CNY')),
-      );
-      await tester.tap(find.byKey(const ValueKey('currency-option-CNY')));
+      await selectCurrency(tester, 'CNY');
       await tester.pumpAndSettle();
       expect(find.text('总额 CNY 50.00'), findsOneWidget);
       expect(find.text('每人 ≈ USD 3.47'), findsOneWidget);

@@ -1,7 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database_service.dart';
+import '../models/conflict_record.dart';
 import '../network/token_store.dart';
+import '../preferences/local_profile_store.dart';
 import 'conflict_store.dart';
 
 enum SyncFailureType { ledger, person, transaction }
@@ -25,6 +27,8 @@ class SyncOverview {
     required this.transactionPendingCount,
     required this.failedCount,
     required this.localOnlyLedgerCount,
+    this.profilePendingCount = 0,
+    this.queuedConflictCount = 0,
     this.conflictCount = 0,
     this.conflictsByLedger = const {},
     List<SyncFailureItem>? failures,
@@ -36,6 +40,8 @@ class SyncOverview {
   final int transactionPendingCount;
   final int failedCount;
   final int localOnlyLedgerCount;
+  final int profilePendingCount;
+  final int queuedConflictCount;
   final int conflictCount;
   final Map<String, int> conflictsByLedger;
   final List<SyncFailureItem>? _failures;
@@ -44,7 +50,11 @@ class SyncOverview {
   List<SyncFailureItem> get failures => _failures ?? const [];
 
   int get pendingCount =>
-      ledgerPendingCount + personPendingCount + transactionPendingCount;
+      ledgerPendingCount +
+      personPendingCount +
+      transactionPendingCount +
+      profilePendingCount +
+      queuedConflictCount;
 }
 
 class SyncOverviewService {
@@ -72,11 +82,15 @@ class SyncOverviewService {
       includeDeleted: true,
     );
     final accountUuid = await _tokenStore?.readAccountUuid();
+    final profile = await LocalProfileStore(scope: _database.scope).read();
     final conflicts = accountUuid == null || accountUuid.isEmpty
         ? const []
         : await (_conflictStore ?? ConflictStore()).readAll(
             accountUuid: accountUuid,
           );
+    final queuedConflictCount = conflicts
+        .where((conflict) => conflict.state == ConflictState.queuedLocal)
+        .length;
     final conflictsByLedger = <String, int>{};
     for (final conflict in conflicts) {
       final ledgerUuid = conflict.ledgerUuid;
@@ -143,6 +157,8 @@ class SyncOverviewService {
       localOnlyLedgerCount: ledgers
           .where((ledger) => ledger.isLocalOnly)
           .length,
+      profilePendingCount: profile.pendingSync ? 1 : 0,
+      queuedConflictCount: queuedConflictCount,
       failedCount: failures.length,
       conflictCount: conflicts.length,
       conflictsByLedger: conflictsByLedger,

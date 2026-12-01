@@ -230,24 +230,73 @@ class ConflictCoordinator {
     final accountUuid = await _activeAccountUuid();
     if (accountUuid == null || !await CacheSession.isCurrent()) return false;
 
-    await _store.upsert(
-      ConflictRecord(
-        id: _newId(payload),
-        accountUuid: accountUuid,
-        entityType: payload.entityType,
-        ledgerUuid: ledgerUuid,
-        localUuid: localUuid,
-        remoteUuid: payload.entityUuid,
-        operation: operation,
-        baseVersion: payload.submittedVersion,
-        remoteVersion: payload.remoteVersion,
-        localSnapshot: Map<String, Object?>.from(localSnapshot),
-        remoteSnapshot: Map<String, Object?>.from(payload.remoteSnapshot),
-        remoteDeleted: payload.remoteDeleted,
-        detectedAt: DateTime.now(),
-      ),
+    final record = ConflictRecord(
+      id: _newId(payload),
+      accountUuid: accountUuid,
+      entityType: payload.entityType,
+      ledgerUuid: ledgerUuid,
+      localUuid: localUuid,
+      remoteUuid: payload.entityUuid,
+      operation: operation,
+      baseVersion: payload.submittedVersion,
+      remoteVersion: payload.remoteVersion,
+      localSnapshot: Map<String, Object?>.from(localSnapshot),
+      remoteSnapshot: Map<String, Object?>.from(payload.remoteSnapshot),
+      remoteDeleted: payload.remoteDeleted,
+      detectedAt: DateTime.now(),
     );
+    await _store.upsert(record);
+
+    // A stale version with byte-identical business fields needs no human
+    // decision. Adopt the remote version silently so users only see conflicts
+    // that actually change data.
+    if (operation != ConflictOperation.delete &&
+        !payload.remoteDeleted &&
+        _sameBusinessFields(localSnapshot, payload.remoteSnapshot)) {
+      try {
+        final stored = await _store.findById(
+          record.id,
+          accountUuid: accountUuid,
+        );
+        if (stored != null) {
+          await _codec.applyRemote(stored);
+          await _store.remove(record.id, accountUuid: accountUuid);
+          return false;
+        }
+      } catch (_) {
+        // Fall through to the normal manual path; the conflict is persisted.
+      }
+    }
     return true;
+  }
+
+  bool _sameBusinessFields(
+    Map<String, Object?> local,
+    Map<String, Object?> remote,
+  ) {
+    final keys = <String>{...local.keys, ...remote.keys}
+      ..removeAll({'version', 'uuid', 'entityUuid'});
+    for (final key in keys) {
+      if (!local.containsKey(key) || !remote.containsKey(key)) return false;
+      if (_canonicalValue(local[key]) != _canonicalValue(remote[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  String _canonicalValue(Object? value) {
+    if (value is Iterable<dynamic>) {
+      return value.map(_canonicalValue).join('\u001f');
+    }
+    if (value is Map) {
+      final entries = value.entries.toList()
+        ..sort((left, right) => '$left'.compareTo('$right'));
+      return entries
+          .map((entry) => '${entry.key}=${_canonicalValue(entry.value)}')
+          .join('\u001f');
+    }
+    return value?.toString() ?? '';
   }
 
   Future<void> useRemote(String id) async {

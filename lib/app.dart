@@ -4,13 +4,13 @@ import 'package:app_links/app_links.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/providers.dart';
 import 'core/network/friendly_error.dart';
 import 'core/services/invite_link_service.dart';
+import 'core/services/profile_sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_components.dart';
 import 'core/widgets/app_glass.dart';
@@ -35,10 +35,8 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
   StreamSubscription<Uri>? _linkSubscription;
   final _navigatorKey = GlobalKey<NavigatorState>();
   bool _syncing = false;
-  bool _checkingClipboard = false;
   bool _handlingSessionExpiry = false;
   String? _lastOpenedInviteCode;
-  String? _lastPromptedClipboardCode;
   DateTime? _lastSyncErrorNoticeAt;
 
   @override
@@ -60,7 +58,6 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncPending();
-      _checkClipboardInvite();
     });
   }
 
@@ -76,7 +73,6 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncPending();
-      _checkClipboardInvite();
     }
   }
 
@@ -107,47 +103,22 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
     });
   }
 
-  Future<void> _checkClipboardInvite() async {
-    if (kIsWeb || _checkingClipboard) return;
-    if (defaultTargetPlatform != TargetPlatform.android &&
-        defaultTargetPlatform != TargetPlatform.iOS) {
-      return;
-    }
-    _checkingClipboard = true;
-    try {
-      final data = await Clipboard.getData(Clipboard.kTextPlain);
-      final code = InviteLinks.codeFromText(data?.text ?? '');
-      if (code == null ||
-          code == _lastPromptedClipboardCode ||
-          InviteClipboardMemory.consumeIgnored(code)) {
-        return;
-      }
-      _lastPromptedClipboardCode = code;
-      final context = _navigatorKey.currentContext;
-      if (context == null || !context.mounted) return;
-      AppNotice.info(
-        context,
-        '检测到账本邀请',
-        actionLabel: '查看',
-        onAction: () => _openInvite(code),
-      );
-    } catch (_) {
-      // Clipboard access can be denied by the operating system.
-    } finally {
-      _checkingClipboard = false;
-    }
-  }
-
   Future<void> _syncPending() async {
     if (_syncing) return;
     _syncing = true;
     try {
       final token = await ref.read(authTokenProvider.future);
       if (token == null || !token.isValid) return;
+      final profileSync = await ref
+          .read(profileSyncServiceProvider)
+          .syncPendingProfile();
       final result = await ref
           .read(syncCoordinatorProvider)
           .syncAllPendingResult();
       if (!mounted) return;
+      final profileChanged =
+          profileSync.status == ProfileSyncStatus.synced ||
+          profileSync.status == ProfileSyncStatus.conflict;
       if (result.hasError && _shouldShowSyncErrorNotice()) {
         AppNotice.error(
           context,
@@ -159,7 +130,7 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
           onAction: () => _syncPending(),
         );
       }
-      if (!result.changed) return;
+      if (!result.changed && !profileChanged) return;
       ref.invalidate(localProfileProvider);
       ref.invalidate(currentUserProvider);
       ref.invalidate(ledgerProvider);

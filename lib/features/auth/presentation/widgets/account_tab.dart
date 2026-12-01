@@ -114,10 +114,12 @@ class _AccountActionsSection extends ConsumerWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final pendingCount =
+        ref.read(syncOverviewProvider).value?.pendingCount ?? 0;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (context) => const _LogoutConfirmSheet(),
+      builder: (context) => _LogoutConfirmSheet(pendingCount: pendingCount),
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -136,7 +138,9 @@ class _AccountActionsSection extends ConsumerWidget {
 }
 
 class _LogoutConfirmSheet extends StatelessWidget {
-  const _LogoutConfirmSheet();
+  const _LogoutConfirmSheet({required this.pendingCount});
+
+  final int pendingCount;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +166,39 @@ class _LogoutConfirmSheet extends StatelessWidget {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
+            if (pendingCount > 0) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const ValueKey('logout-pending-warning'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer.withValues(alpha: 0.28),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.sync_problem_rounded,
+                      size: 18,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '还有 $pendingCount 项数据未同步。退出后需重新登录并联网才能继续上传。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             Row(
               children: [
@@ -1497,6 +1534,11 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
           final pendingCount = candidates
               .where((item) => !item.imported)
               .length;
+          if (snapshot.connectionState != ConnectionState.waiting &&
+              !snapshot.hasError &&
+              pendingCount == 0) {
+            return const SizedBox.shrink();
+          }
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

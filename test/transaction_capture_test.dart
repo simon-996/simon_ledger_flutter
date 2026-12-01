@@ -235,7 +235,10 @@ void main() {
           width: width,
         );
         expect(find.byType(BookkeepingTab), findsOneWidget);
-        expect(find.text('¥ CNY · 人民币'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('bookkeeping-amount-input')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('home-navigation-rail')),
           width > 720 ? findsOneWidget : findsNothing,

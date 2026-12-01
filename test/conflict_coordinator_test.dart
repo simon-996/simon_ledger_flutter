@@ -64,6 +64,26 @@ void main() {
     );
   });
 
+  test('silently adopts a newer version with identical business fields', () async {
+    final captured = await coordinator.capture(
+      error: _conflictError(
+        remoteVersion: 4,
+        remoteSnapshot: const {
+          'uuid': 'transaction-remote',
+          'amount': 20.0,
+          'version': 4,
+        },
+      ),
+      operation: ConflictOperation.update,
+      ledgerUuid: 'ledger-local',
+      localUuid: 'transaction-local',
+      localSnapshot: const {'amount': 20.0, 'version': 2},
+    );
+
+    expect(captured, isFalse);
+    expect(await store.readAll(accountUuid: 'account-a'), isEmpty);
+  });
+
   test('capture persists only a structured optimistic conflict', () async {
     final captured = await coordinator.capture(
       error: _conflictError(remoteVersion: 4),

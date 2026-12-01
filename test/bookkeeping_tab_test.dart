@@ -217,7 +217,7 @@ void main() {
   });
 
   testWidgets(
-    'bookkeeping amount input autofocuses with a tight keyboard bar',
+    'bookkeeping amount input does not autofocus and fits the keyboard bar',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -252,8 +252,18 @@ void main() {
         const ValueKey('bookkeeping-amount-input'),
       );
       expect(amountInput, findsOneWidget);
-      expect(tester.widget<TextField>(amountInput).focusNode?.hasFocus, isTrue);
-      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester.widget<TextField>(amountInput).focusNode?.hasFocus,
+        isFalse,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(amountInput);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(amountInput).focusNode?.hasFocus,
+        isTrue,
+      );
 
       final mediaQuery = MediaQuery.of(
         tester.element(find.byType(BookkeepingTab)),
@@ -318,6 +328,8 @@ void main() {
     await tester.tap(find.text('撤销'));
     await tester.pumpAndSettle();
     expect(await database.getTransactionsForLedger(ledger.uuid), isEmpty);
+    expect(find.text('12.50'), findsOneWidget);
+    expect(_saveButtonScheme(tester).primary, AppColors.light.expense);
 
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();

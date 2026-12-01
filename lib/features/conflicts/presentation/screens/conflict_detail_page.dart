@@ -89,6 +89,9 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
       ),
       bottomNavigationBar: ConflictResolutionActions(
         busy: _busy,
+        keepLocalLabel: _record.operation == ConflictOperation.delete
+            ? '继续删除'
+            : '保留本机版本',
         onUseRemote: _useRemote,
         onKeepLocal: _keepLocal,
       ),
@@ -379,11 +382,13 @@ class ConflictResolutionActions extends StatelessWidget {
     required this.busy,
     required this.onUseRemote,
     required this.onKeepLocal,
+    this.keepLocalLabel = '保留本机版本',
   });
 
   final bool busy;
   final VoidCallback onUseRemote;
   final VoidCallback onKeepLocal;
+  final String keepLocalLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -426,7 +431,7 @@ class ConflictResolutionActions extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.phone_iphone_rounded),
-                  label: Text(busy ? '正在处理' : '保留本机版本'),
+                  label: Text(busy ? '正在处理' : keepLocalLabel),
                 ),
               ],
             ),
@@ -798,9 +803,9 @@ String _displayValue(
   }
   if (key == 'status') {
     return switch (value.toString().trim().toLowerCase()) {
-      'active' => '正常',
+      '1' || 'active' => '正常',
+      '2' || 'disabled' => '已禁用',
       'invited' => '待加入',
-      'disabled' => '已停用',
       _ => value.toString(),
     };
   }

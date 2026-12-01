@@ -13,7 +13,10 @@ import '../../../../core/network/friendly_error.dart';
 import '../../../../core/preferences/statistics_preference.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/transaction_date.dart';
+import '../../../ledgers/presentation/providers/ledger_provider.dart';
+import '../../../ledgers/presentation/providers/ledger_stats_provider.dart';
 import '../../../ledgers/presentation/screens/ledger_dashboard_page.dart';
+import '../../../ledgers/presentation/widgets/create_ledger_sheet.dart';
 import 'transaction_date_controls.dart';
 import 'statistics_date_preference.dart';
 import '../../../../core/widgets/app_components.dart';
@@ -208,6 +211,41 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
     TimeFilter.all => null,
   };
 
+  Future<void> _updateRates(Ledger ledger) async {
+    final result = await showModalBottomSheet<CreateLedgerResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => CreateLedgerSheet(existingLedger: ledger),
+    );
+    if (result == null || !mounted) return;
+    final oldRates = Map<String, double>.from(
+      ledger.currencyRatesToCny,
+    );
+    final oldRate = ledger.exchangeRateToCNY;
+    ledger
+      ..baseCurrencyCode = result.baseCurrencyCode
+      ..exchangeRateToCNY = result.exchangeRateToCNY
+      ..currencyRatesToCny = Map.of(result.currencyRatesToCny);
+    try {
+      await ref.read(ledgerProvider.notifier).updateLedger(ledger);
+      ref.invalidate(transactionProvider(ledger.uuid));
+      ref.invalidate(ledgerStatsProvider);
+      if (!mounted) return;
+      AppNotice.success(context, '汇率已更新，统计已重算');
+    } catch (error) {
+      ledger
+        ..currencyRatesToCny = oldRates
+        ..exchangeRateToCNY = oldRate;
+      if (!mounted) return;
+      AppNotice.error(
+        context,
+        FriendlyError.message(error, fallback: '保存汇率失败，请稍后重试。'),
+      );
+    }
+  }
+
   void _resetFilters() {
     setState(() {
       _timeFilter = TimeFilter.month;
@@ -356,6 +394,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                   icon: Icons.currency_exchange_rounded,
                   title: '需要补充汇率',
                   message: '在账本设置里补充 ${missingRates.join('、')} 汇率。',
+                  action: FilledButton.icon(
+                    key: const ValueKey('statistics-update-rates'),
+                    onPressed: () => _updateRates(currentLedger),
+                    icon: const Icon(Icons.currency_exchange_rounded),
+                    label: const Text('更新汇率'),
+                  ),
                 );
               }
               try {
@@ -444,7 +488,11 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                       child: AppAnimatedEntry(
                         delay: const Duration(milliseconds: 70),
                         child: _SummaryChartCard(
-                          title: '总${_transactionType == 0 ? "支出" : "收入"}',
+                          title: switch (_transactionType) {
+                            0 => '总支出',
+                            1 => '总收入',
+                            _ => '总结清',
+                          },
                           scope: scope,
                           comparison: previous == null
                               ? '全部时间不做上期比较'
@@ -454,7 +502,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                               ? _DailyTrend(
                                   groups: dailyGroups,
                                   range: range,
-                                  isExpense: _transactionType == 0,
+                                  transactionType: _transactionType,
                                   currency: _displayCurrency,
                                 )
                               : null,
@@ -1021,17 +1069,17 @@ class _DailyTrend extends StatelessWidget {
   const _DailyTrend({
     required this.groups,
     required this.range,
-    required this.isExpense,
+    required this.transactionType,
     required this.currency,
   });
   final List<TransactionDayGroup> groups;
   final TransactionDateRange? range;
-  final bool isExpense;
+  final int transactionType;
   final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final accent = transactionAccentColor(context, isExpense ? 0 : 1);
+    final accent = transactionAccentColor(context, transactionType);
     final colorScheme = Theme.of(context).colorScheme;
     final today = transactionDay(DateTime.now());
     final rangeEnd = range?.end ?? (groups.isEmpty ? today : groups.first.date);
@@ -1056,18 +1104,40 @@ class _DailyTrend extends StatelessWidget {
     }
     final amounts = {
       for (final group in groups)
-        group.date: isExpense ? group.expense : group.income,
+        group.date: transactionType == 0 ? group.expense : group.income,
     };
     final values = [for (final date in dates) amounts[date] ?? 0.0];
+    final monthTotals = <DateTime, double>{};
+    for (var i = 0; i < dates.length; i++) {
+      final month = DateTime(dates[i].year, dates[i].month);
+      monthTotals[month] = (monthTotals[month] ?? 0) + values[i];
+    }
+    final months = monthTotals.keys.toList()
+      ..sort((a, b) => a.compareTo(b));
+    final monthValues = [for (final month in months) monthTotals[month]!];
+    final maxMonth = monthValues.fold<double>(0, (max, value) {
+      return value > max ? value : max;
+    });
+    final axisMax = maxMonth <= 0 ? 1.0 : maxMonth * 1.15;
+    final axisInterval = axisMax / 4;
+    String axisLabel(double value) {
+      if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}万';
+      if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
+      return value.toStringAsFixed(0);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '每日${isExpense ? "支出" : "收入"}趋势 · $currency',
+          '月度${switch (transactionType) {
+            0 => '支出',
+            1 => '收入',
+            _ => '结清',
+          }}趋势 · $currency',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         Text(
-          '截至 ${end.year}/${end.month}/${end.day}',
+          '按月份聚合 · 截至 ${end.year}/${end.month}/${end.day}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (groups.any((group) => group.date.isAfter(today)))
@@ -1079,18 +1149,19 @@ class _DailyTrend extends StatelessWidget {
           Text('显示所选范围的最近366天', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 12),
         Semantics(
-          label: '每日金额按日期从早到晚排列，空白日期计为零',
+          label: '月度金额按月份从早到晚排列，Y 轴显示金额刻度',
           child: SizedBox(
-            height: 120,
-            child: LineChart(
-              LineChartData(
-                minX: 0,
-                maxX: dates.length <= 1 ? 1 : (dates.length - 1).toDouble(),
-                minY: values.any((v) => v < 0) ? null : 0,
-                maxY: values.every((v) => v == 0) ? 1 : null,
+            height: 170,
+            child: BarChart(
+              BarChartData(
+                minY: 0,
+                maxY: axisMax,
+                alignment: BarChartAlignment.spaceAround,
                 borderData: FlBorderData(show: false),
                 gridData: FlGridData(
+                  show: true,
                   drawVerticalLine: false,
+                  horizontalInterval: axisInterval,
                   getDrawingHorizontalLine: (_) => FlLine(
                     color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                     strokeWidth: 1,
@@ -1103,27 +1174,34 @@ class _DailyTrend extends StatelessWidget {
                   rightTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
-                  leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 44,
+                      interval: axisInterval,
+                      getTitlesWidget: (value, meta) => Text(
+                        axisLabel(value),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 24,
-                      interval: ((dates.length - 1) / 3)
-                          .ceil()
-                          .clamp(1, 122)
-                          .toDouble(),
+                      reservedSize: 26,
+                      interval: (months.length / 4).ceil().clamp(1, 24).toDouble(),
                       getTitlesWidget: (value, meta) {
                         final index = value.toInt();
-                        if (index < 0 || index >= dates.length) {
+                        if (index < 0 || index >= months.length) {
                           return const SizedBox.shrink();
                         }
-                        final day = dates[index];
+                        final month = months[index];
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            '${day.month}/${day.day}',
+                            '${month.month}月',
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                         );
@@ -1131,34 +1209,31 @@ class _DailyTrend extends StatelessWidget {
                     ),
                   ),
                 ),
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipItems: (spots) => spots.map((spot) {
-                      final day =
-                          dates[spot.x.toInt().clamp(0, dates.length - 1)];
-                      return LineTooltipItem(
-                        '${day.year}/${day.month}/${day.day}\n${formatMoney(currency, spot.y)}',
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final month = months[group.x];
+                      return BarTooltipItem(
+                        '${month.year}/${month.month}\n${formatMoney(currency, rod.toY)}',
                         TextStyle(color: colorScheme.onSurface, fontSize: 12),
                       );
-                    }).toList(),
+                    },
                     getTooltipColor: (_) => colorScheme.surfaceContainerHigh,
                   ),
                 ),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: [
-                      for (var i = 0; i < values.length; i++)
-                        FlSpot(i.toDouble(), values[i]),
-                    ],
-                    color: accent,
-                    barWidth: 2,
-                    isCurved: false,
-                    dotData: FlDotData(show: dates.length == 1),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: accent.withValues(alpha: 0.08),
+                barGroups: [
+                  for (var i = 0; i < monthValues.length; i++)
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: monthValues[i],
+                          color: accent,
+                          width: 14,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ],
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1356,134 +1431,109 @@ class _StatsFilterPanel extends StatelessWidget {
       TimeFilter.month => '${calendarMonth.year}年${calendarMonth.month}月 · 整月',
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: onLedgerTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: colorScheme.outlineVariant),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: onLedgerTap,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colorScheme.outlineVariant),
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          ledger.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: AppTheme.emphasisWeight),
+                        Expanded(
+                          child: Text(
+                            ledger.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  fontWeight: AppTheme.emphasisWeight,
+                                ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _ResponsiveControls(
-            first: _StatsControlGroup(
-              label: '收支类型',
-              child: SegmentedButton<int>(
+              const SizedBox(width: 8),
+              SegmentedButton<int>(
                 showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 segments: const [
-                  ButtonSegment(
-                    value: 0,
-                    icon: Icon(Icons.remove_rounded),
-                    label: Text('支出'),
-                  ),
-                  ButtonSegment(
-                    value: 1,
-                    icon: Icon(Icons.add_rounded),
-                    label: Text('收入'),
-                  ),
+                  ButtonSegment(value: 0, label: Text('支出')),
+                  ButtonSegment(value: 1, label: Text('收入')),
+                  ButtonSegment(value: 2, label: Text('结清')),
                 ],
                 selected: {transactionType},
                 onSelectionChanged: (selection) =>
                     onTypeChanged(selection.first),
               ),
-            ),
-            second: _StatsControlGroup(
-              label: '时间范围',
-              child: _TimeFilterChips(
-                selected: timeFilter,
-                monthIsCurrent:
-                    calendarMonth.year == DateTime.now().year &&
-                    calendarMonth.month == DateTime.now().month,
-                onChanged: onTimeChanged,
+              IconButton(
+                tooltip: '重置筛选 · $rangeLabel',
+                onPressed: onReset,
+                icon: const Icon(Icons.restart_alt_rounded),
               ),
-            ),
-          ),
-          TransactionDateControls(
-            month: calendarMonth,
-            yearMode: timeFilter == TimeFilter.year,
-            customRange: timeFilter == TimeFilter.custom ? customRange : null,
-            showPeriodNavigation:
-                timeFilter == TimeFilter.month ||
-                timeFilter == TimeFilter.year ||
-                timeFilter == TimeFilter.custom,
-            onMonthChanged: onMonthChanged,
-            onCustomChanged: onCustomChanged,
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '统计范围 · $rangeLabel',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              TextButton(onPressed: onReset, child: const Text('重置')),
             ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            key: const ValueKey('statistics-filter-scroll'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _TimeFilterChips(
+                  selected: timeFilter,
+                  monthIsCurrent:
+                      calendarMonth.year == DateTime.now().year &&
+                      calendarMonth.month == DateTime.now().month,
+                  onChanged: onTimeChanged,
+                ),
+                const SizedBox(width: 8),
+                TransactionDateControls(
+                  month: calendarMonth,
+                  yearMode: timeFilter == TimeFilter.year,
+                  customRange: timeFilter == TimeFilter.custom
+                      ? customRange
+                      : null,
+                  showPeriodNavigation:
+                      timeFilter == TimeFilter.month ||
+                      timeFilter == TimeFilter.year ||
+                      timeFilter == TimeFilter.custom,
+                  onMonthChanged: onMonthChanged,
+                  onCustomChanged: onCustomChanged,
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StatsControlGroup extends StatelessWidget {
-  const _StatsControlGroup({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            fontWeight: AppTheme.headingWeight,
-          ),
         ),
-        const SizedBox(height: 8),
-        child,
-      ],
+      ),
     );
   }
 }
@@ -1509,26 +1559,23 @@ class _TimeFilterChips extends StatelessWidget {
     ];
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (var index = 0; index < items.length; index++) ...[
           if (index > 0) const SizedBox(width: 6),
-          Expanded(
-            child: ChoiceChip(
-              showCheckmark: false,
-              labelPadding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              label: Center(
-                child: Text(
-                  items[index].$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              selected:
-                  selected == items[index].$1 &&
-                  (selected != TimeFilter.month || monthIsCurrent),
-              onSelected: (_) => onChanged(items[index].$1),
+          ChoiceChip(
+            showCheckmark: false,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            visualDensity: VisualDensity.compact,
+            label: Text(
+              items[index].$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+            selected:
+                selected == items[index].$1 &&
+                (selected != TimeFilter.month || monthIsCurrent),
+            onSelected: (_) => onChanged(items[index].$1),
           ),
         ],
       ],
@@ -1589,36 +1636,6 @@ class _LedgerPickerTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ResponsiveControls extends StatelessWidget {
-  const _ResponsiveControls({required this.first, required this.second});
-
-  final Widget first;
-  final Widget second;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 430) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [first, const SizedBox(height: 12), second],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(child: first),
-            const SizedBox(width: 12),
-            Expanded(child: second),
-          ],
-        );
-      },
     );
   }
 }

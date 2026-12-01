@@ -306,6 +306,7 @@ class CurrencySelector extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (currencies.length > 4 ||
+            constraints.maxWidth < 150 ||
             (currencies.length > 2 &&
                 constraints.maxWidth < currencies.length * 88)) {
           return OutlinedButton.icon(

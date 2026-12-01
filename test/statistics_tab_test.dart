@@ -211,8 +211,7 @@ void main() {
 
       expect(find.text('正在准备统计'), findsNothing);
       expect(find.text('旅行账本'), findsOneWidget);
-      expect(find.text('收支类型'), findsOneWidget);
-      expect(find.text('时间范围'), findsOneWidget);
+      expect(find.byKey(const ValueKey('statistics-filter-scroll')), findsOneWidget);
       expect(find.text('近7天'), findsOneWidget);
       expect(find.text('本月'), findsOneWidget);
       expect(find.text('本年'), findsOneWidget);

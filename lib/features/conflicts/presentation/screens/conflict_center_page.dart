@@ -50,28 +50,97 @@ class ConflictCenterPage extends ConsumerWidget {
                   data: (value) => value,
                   orElse: () => const <String, String>{},
                 );
-            return ConflictCenterContent(
-              records: records,
-              ledgerNames: names,
-              onRecordTap:
-                  onRecordTap ??
-                  (record) {
-                    Navigator.of(context)
-                        .push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => ConflictDetailPage(record: record),
-                          ),
-                        )
-                        .then((_) {
-                          ref.invalidate(conflictRecordsProvider);
-                          ref.invalidate(syncOverviewProvider);
-                        });
-                  },
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.pagePadding,
+                    10,
+                    AppTheme.pagePadding,
+                    0,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('conflict-use-all-remote'),
+                      onPressed: () => _useAllRemote(context, ref, records),
+                      icon: const Icon(Icons.cloud_done_outlined),
+                      label: const Text('全部以多端为准'),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ConflictCenterContent(
+                    records: records,
+                    ledgerNames: names,
+                    onRecordTap:
+                        onRecordTap ??
+                        (record) {
+                          Navigator.of(context)
+                              .push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ConflictDetailPage(record: record),
+                                ),
+                              )
+                              .then((_) {
+                                ref.invalidate(conflictRecordsProvider);
+                                ref.invalidate(syncOverviewProvider);
+                              });
+                        },
+                  ),
+                ),
+              ],
             );
           },
         ),
       ),
     );
+  }
+}
+
+Future<void> _useAllRemote(
+  BuildContext context,
+  WidgetRef ref,
+  List<ConflictRecord> records,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('全部以多端为准？'),
+      content: Text(
+        '将把 ${records.length} 项待核对数据全部采用多端版本，本机版本会被覆盖。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('全部采用'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  var failed = 0;
+  final coordinator = ref.read(conflictCoordinatorProvider);
+  for (final record in records) {
+    try {
+      await coordinator.useRemote(record.id);
+    } catch (_) {
+      failed++;
+    }
+  }
+  ref.invalidate(conflictRecordsProvider);
+  ref.invalidate(syncOverviewProvider);
+  if (!context.mounted) return;
+  if (failed == 0) {
+    AppNotice.success(context, '已全部采用多端版本');
+  } else {
+    AppNotice.error(context, '$failed 项处理失败，请逐项重试');
   }
 }
 

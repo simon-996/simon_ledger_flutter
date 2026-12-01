@@ -18,11 +18,15 @@ import '../../../../core/widgets/currency_widgets.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
+import '../providers/ledger_provider.dart';
 import '../providers/ledger_stats_provider.dart';
+import '../widgets/ledger_invite_widgets.dart';
 import '../widgets/long_image_capture.dart';
 import '../widgets/share_ledger_image_widget.dart';
 
 enum _DetailTransactionTypeFilter { all, expense, income }
+
+enum _LedgerMenuAction { invite, image }
 
 enum _DetailTimeFilter { all, week, month, year, custom }
 
@@ -32,6 +36,7 @@ class LedgerDashboardPage extends ConsumerStatefulWidget {
   const LedgerDashboardPage({
     super.key,
     required this.ledger,
+    this.onRecord,
     this.initialCategory,
     this.initialTransactionType,
     this.initialDateRange,
@@ -39,6 +44,7 @@ class LedgerDashboardPage extends ConsumerStatefulWidget {
   });
 
   final Ledger ledger;
+  final VoidCallback? onRecord;
   final String? initialCategory;
   final int? initialTransactionType;
   final TransactionDateRange? initialDateRange;
@@ -60,6 +66,16 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   String _displayCurrency = 'CNY';
   TransactionDateRange? _dateRange;
 
+  Ledger get _currentLedger {
+    final ledgers = ref.read(ledgerProvider).value;
+    if (ledgers != null) {
+      for (final ledger in ledgers) {
+        if (ledger.uuid == widget.ledger.uuid) return ledger;
+      }
+    }
+    return widget.ledger;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -79,9 +95,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     try {
       final changed = await ref.read(syncCoordinatorProvider).syncAllPending();
       if (!changed || !mounted) return;
-      ref.invalidate(transactionProvider(widget.ledger.uuid));
+      ref.invalidate(transactionProvider(_currentLedger.uuid));
       ref.invalidate(
-        personProvider(includeDeleted: true, ledgerUuid: widget.ledger.uuid),
+        personProvider(includeDeleted: true, ledgerUuid: _currentLedger.uuid),
       );
       ref.invalidate(ledgerStatsProvider);
       ref.invalidate(syncOverviewProvider);
@@ -96,14 +112,49 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     super.dispose();
   }
 
-  void _toggleFilterSelection(String uuid) {
+  void _toggleFilterSelection(
+    String uuid,
+    List<TransactionRecord> transactions,
+  ) {
+    final adding = !_selectedFilterPersonUuids.contains(uuid);
+    if (adding) {
+      final hasRecords = transactions.any(
+        (transaction) =>
+            !transaction.isDeleted &&
+            (transaction.personUuids.contains(uuid) ||
+                transaction.payerPersonUuid == uuid),
+      );
+      if (!hasRecords) {
+        AppNotice.info(context, '该成员在账本暂无记录');
+      }
+    }
     setState(() {
-      if (_selectedFilterPersonUuids.contains(uuid)) {
-        _selectedFilterPersonUuids.remove(uuid);
-      } else {
+      if (adding) {
         _selectedFilterPersonUuids.add(uuid);
+      } else {
+        _selectedFilterPersonUuids.remove(uuid);
       }
     });
+  }
+
+  Future<void> _shareLedgerInvite() async {
+    try {
+      final invite = await ref
+          .read(inviteRepositoryProvider)
+          .getCurrentInvite(_currentLedger.remoteSyncUuid);
+      if (!mounted) return;
+      await showLedgerInviteShareSheet(
+        context: context,
+        ledgerUuid: _currentLedger.remoteSyncUuid,
+        initialInvite: invite,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AppNotice.error(
+        context,
+        FriendlyError.message(error, fallback: '暂时无法生成邀请，请稍后重试。'),
+      );
+    }
   }
 
   Future<void> _showShareOptions(
@@ -116,13 +167,13 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     );
     try {
       for (final transaction in transactions) {
-        transactionAmountInCny(transaction, widget.ledger);
+        transactionAmountInCny(transaction, _currentLedger);
       }
     } on FormatException catch (error) {
       AppNotice.info(context, error.message);
       return;
     }
-    final currencyOptions = supportedCurrenciesForLedger(widget.ledger);
+    final currencyOptions = supportedCurrenciesForLedger(_currentLedger);
     var shareCurrency = currencyOptions.contains(_displayCurrency)
         ? _displayCurrency
         : 'CNY';
@@ -266,7 +317,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
         final imageBytes = await LongImageCapture.capture(
           context,
           ShareLedgerImageWidget(
-            ledger: widget.ledger,
+            ledger: _currentLedger,
             transactions: pages[i],
             summaryTransactions: transactions,
             peoplePool: peoplePool,
@@ -331,55 +382,85 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(ledgerProvider);
     final transactionsAsyncValue = ref.watch(
-      transactionProvider(widget.ledger.uuid),
+      transactionProvider(_currentLedger.uuid),
     );
     final peopleAsyncValue = ref.watch(
-      personProvider(includeDeleted: true, ledgerUuid: widget.ledger.uuid),
+      personProvider(includeDeleted: true, ledgerUuid: _currentLedger.uuid),
     );
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        leadingWidth: 96,
+        leadingWidth: 144,
         leading: Navigator.of(context).canPop()
             ? const Align(alignment: Alignment.centerLeft, child: BackButton())
             : const SizedBox.shrink(),
-        title: _LedgerAppBarTitle(ledger: widget.ledger),
+        title: _LedgerAppBarTitle(ledger: _currentLedger),
         actions: [
-          SizedBox(
-            width: 48,
-            child: peopleAsyncValue.when(
-              data: (peoplePool) => transactionsAsyncValue.when(
-                data: (transactions) => _isGeneratingImage
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Center(
-                          child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+          IconButton(
+            key: const ValueKey('ledger-record-button'),
+            tooltip: '记一笔',
+            icon: const Icon(Icons.add_rounded),
+            onPressed: widget.onRecord,
+          ),
+          peopleAsyncValue.when(
+            data: (peoplePool) => transactionsAsyncValue.when(
+              data: (transactions) => _isGeneratingImage
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  : PopupMenuButton<_LedgerMenuAction>(
+                      key: const ValueKey('ledger-share-menu'),
+                      tooltip: '分享',
+                      icon: const Icon(Icons.share_outlined),
+                      onSelected: (action) {
+                        if (action == _LedgerMenuAction.invite) {
+                          _shareLedgerInvite();
+                        } else {
+                          _showShareOptions(transactions, peoplePool);
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (_currentLedger.canInviteMembers)
+                          const PopupMenuItem(
+                            value: _LedgerMenuAction.invite,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.group_add_outlined),
+                              title: Text('邀请同行伙伴'),
+                              subtitle: Text('仅多端账本可用'),
+                            ),
+                          ),
+                        const PopupMenuItem(
+                          value: _LedgerMenuAction.image,
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.image_outlined),
+                            title: Text('生成对账长图'),
                           ),
                         ),
-                      )
-                    : IconButton(
-                        tooltip: '分享账本图片',
-                        icon: const Icon(Icons.share),
-                        onPressed: () =>
-                            _showShareOptions(transactions, peoplePool),
-                      ),
-                loading: () => const SizedBox(),
-                error: (err, st) => const SizedBox(),
-              ),
+                      ],
+                    ),
               loading: () => const SizedBox(),
               error: (err, st) => const SizedBox(),
             ),
+            loading: () => const SizedBox(),
+            error: (err, st) => const SizedBox(),
           ),
           IconButton(
             tooltip: '刷新',
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              ref.invalidate(transactionProvider(widget.ledger.uuid));
+              ref.invalidate(transactionProvider(_currentLedger.uuid));
             },
           ),
         ],
@@ -396,7 +477,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           message: FriendlyError.message(err, fallback: '暂时无法加载流水，请检查网络后重试。'),
         ),
         data: (transactions) {
-          final displayCurrencies = supportedCurrenciesForLedger(widget.ledger);
+          final displayCurrencies = supportedCurrenciesForLedger(_currentLedger);
           if (!displayCurrencies.contains(_displayCurrency)) {
             _displayCurrency = 'CNY';
           }
@@ -410,7 +491,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             try {
               amounts[transaction.uuid] = transactionAmountForDisplay(
                 transaction,
-                widget.ledger,
+                _currentLedger,
                 _displayCurrency,
               );
             } on FormatException catch (error) {
@@ -630,7 +711,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                             isSelected: _selectedFilterPersonUuids.contains(
                               p.uuid,
                             ),
-                            onTap: () => _toggleFilterSelection(p.uuid),
+                            onTap: () =>
+                                _toggleFilterSelection(p.uuid, transactions),
                           ),
                         );
                       },
@@ -832,7 +914,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                 convertedAmount:
                                     formatTransactionConvertedAmount(
                                       t,
-                                      widget.ledger,
+                                      _currentLedger,
                                     ),
                                 isExpense: t.type == 0,
                                 syncStatus: _syncStatusFor(t),
@@ -848,7 +930,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                             TransactionDetailSheet(
                                               transaction: t,
                                               peoplePool: peoplePool,
-                                              ledger: widget.ledger,
+                                              ledger: _currentLedger,
                                             ),
                                       );
                                   if (deleted == true && context.mounted) {
@@ -1005,11 +1087,11 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
   bool get _hasActiveFilters => _activeFilterCount > 0;
 
   String? _shareRateSummary(String displayCurrency) {
-    final base = widget.ledger.baseCurrencyCode.trim().toUpperCase();
+    final base = _currentLedger.baseCurrencyCode.trim().toUpperCase();
     if ((base.isEmpty || base == 'CNY') && displayCurrency == 'CNY') {
       return null;
     }
-    final rate = widget.ledger.exchangeRateToCNY;
+    final rate = _currentLedger.exchangeRateToCNY;
     if (!rate.isFinite || rate <= 0) return null;
     return '账本参考汇率：1 ${base.isEmpty ? 'CNY' : base} = ${rate.toStringAsFixed(4)} CNY'
         ' · 汇总币种 $displayCurrency';
@@ -1072,7 +1154,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       ids.add(canonicalPersonUuidFor(personMap[uuid], uuid));
     }
 
-    for (final uuid in widget.ledger.personUuids) {
+    for (final uuid in _currentLedger.personUuids) {
       add(uuid);
     }
     for (final transaction in transactions) {

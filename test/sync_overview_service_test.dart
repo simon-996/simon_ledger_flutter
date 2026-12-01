@@ -3,9 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/conflict_record.dart';
+import 'package:simon_ledger_flutter/core/models/local_profile.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/network/token_store.dart';
+import 'package:simon_ledger_flutter/core/preferences/local_profile_store.dart';
 import 'package:simon_ledger_flutter/core/services/sync_overview_service.dart';
 import 'package:simon_ledger_flutter/core/services/conflict_store.dart';
 
@@ -53,12 +55,16 @@ void main() {
         ..syncError = 'offline',
     );
 
+    await LocalProfileStore(scope: database.scope).save(
+      LocalProfile.defaultProfile.copyWith(pendingSync: true),
+    );
     final overview = await SyncOverviewService(database).read();
 
     expect(overview.ledgerPendingCount, 1);
     expect(overview.personPendingCount, 1);
     expect(overview.transactionPendingCount, 1);
-    expect(overview.pendingCount, 3);
+    expect(overview.profilePendingCount, 1);
+    expect(overview.pendingCount, 4);
     expect(overview.failedCount, 1);
     expect(overview.failures.single.type, SyncFailureType.transaction);
     expect(overview.failures.single.title, '流水 · 餐饮');
