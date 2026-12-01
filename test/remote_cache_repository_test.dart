@@ -221,6 +221,56 @@ void main() {
   );
 
   test(
+    'cloud-synced create stores an account pending ledger before upload',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final tokenStore = TokenStore();
+      await tokenStore.saveAccountUuid('account-a');
+      final database = DatabaseService(
+        scope: LocalDataScope.account('account-a'),
+      );
+      final apiClient = _LedgerCreateApiClient();
+      final repository = RemoteLedgerRepository(
+        apiClient: apiClient,
+        database: database,
+        tokenStore: tokenStore,
+      );
+
+      final created = await repository.createLedgerWithPeople(
+        Ledger()
+          ..uuid = 'cloud-ledger-1'
+          ..name = '云端账本'
+          ..baseCurrencyCode = 'CNY'
+          ..exchangeRateToCNY = 1,
+        [
+          Person()
+            ..uuid = 'cloud-person-1'
+            ..name = '本人'
+            ..avatar = '😎',
+        ],
+        syncToCloud: true,
+      );
+
+      expect(apiClient.postPaths, isEmpty);
+      expect(created.ledger.localAccountUuid, 'account-a');
+      expect(created.ledger.cloudPolicy, LedgerCloudPolicy.uploadRequested);
+      expect(created.ledger.pendingSync, isTrue);
+      expect(created.ledger.claimPending, isFalse);
+      final cachedPeople = await database.getAllPeople();
+      expect(cachedPeople.single.localAccountUuid, 'account-a');
+      expect(cachedPeople.single.pendingLedgerUuid, 'cloud-ledger-1');
+
+      await repository.syncPendingWrites(ledgerUuid: 'cloud-ledger-1');
+
+      final synced = (await database.getAllLedgers()).single;
+      expect(synced.cloudPolicy, LedgerCloudPolicy.cloudManaged);
+      expect(synced.pendingSync, isFalse);
+      expect(synced.syncedRemoteUuid, _remoteLedgerUuid);
+      expect(apiClient.postPaths, ['/api/ledgers/with-people']);
+    },
+  );
+
+  test(
     'explicit claim moves a guest ledger into the account sync scope',
     () async {
       SharedPreferences.setMockInitialValues({});

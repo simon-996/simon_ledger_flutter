@@ -601,6 +601,97 @@ void main() {
     expect(result!.people.single.avatar, '😎');
     expect(result!.people.single.linkedUserUuid, 'account-1');
   });
+
+  testWidgets('signed-in new ledger shows the cloud sync switch by default', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'auth_token_name': 'satoken',
+      'auth_token_value': 'token',
+      'auth_account_uuid': 'account-1',
+    });
+    CreateLedgerResult? result;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authTokenProvider.overrideWith(
+            (ref) async => const AuthToken(name: 'satoken', value: 'token'),
+          ),
+          currentUserProvider.overrideWith(
+            (ref) async => const AuthUser(
+              uuid: 'account-1',
+              nickname: 'Simon',
+              avatar: '😎',
+            ),
+          ),
+          localProfileProvider.overrideWith(
+            (ref) async => LocalProfile.defaultProfile,
+          ),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () async {
+                  result = await showModalBottomSheet<CreateLedgerResult>(
+                    context: context,
+                    builder: (context) => const CreateLedgerSheet(),
+                  );
+                },
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.tap(find.text('打开'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final syncSwitch = find.byKey(
+      const ValueKey('ledger-sync-to-cloud-toggle'),
+    );
+    expect(syncSwitch, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(syncSwitch).value, isTrue);
+    expect(find.text('可多端同步并邀请同行伙伴'), findsOneWidget);
+
+    final ledgerNameField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == '账本名称',
+    );
+    await tester.enterText(ledgerNameField, '云端账本');
+    await tester.pump();
+    await tester.tap(find.text('创建账本'));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.syncToCloud, isTrue);
+  });
+
+  testWidgets('signed-out new ledger hides the cloud sync switch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(DatabaseService()),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CreateLedgerSheet())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      find.byKey(const ValueKey('ledger-sync-to-cloud-toggle')),
+      findsNothing,
+    );
+  });
 }
 
 Finder _rateFieldFinder() =>

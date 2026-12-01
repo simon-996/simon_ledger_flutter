@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -431,7 +433,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (isCloudMode) {
         await ref
             .read(ledgerProvider.notifier)
-            .addLedgerWithPeople(newLedger, result.people);
+            .addLedgerWithPeople(
+              newLedger,
+              result.people,
+              syncToCloud: result.syncToCloud,
+            );
+        if (result.syncToCloud) {
+          unawaited(_syncNewCloudLedger(newLedger.uuid));
+        }
       } else {
         final personRepository = ref.read(personRepositoryProvider);
         for (final person in result.people) {
@@ -457,6 +466,20 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     } catch (e) {
       _showWriteError(e);
+    }
+  }
+
+  Future<void> _syncNewCloudLedger(String ledgerUuid) async {
+    try {
+      await ref.read(syncCoordinatorProvider).syncLedger(ledgerUuid);
+    } catch (_) {
+      // Keep the local pending ledger; the sync center retries later.
+    } finally {
+      if (mounted) {
+        ref.invalidate(ledgerProvider);
+        ref.invalidate(cachedPeopleProvider);
+        ref.invalidate(personProvider);
+      }
     }
   }
 

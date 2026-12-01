@@ -38,8 +38,9 @@ abstract class LedgerRepository {
 
   Future<CreatedLedgerWithPeople> createLedgerWithPeople(
     Ledger ledger,
-    List<Person> people,
-  );
+    List<Person> people, {
+    bool syncToCloud = false,
+  });
 
   Future<void> deleteLedger(String uuid);
 
@@ -72,8 +73,9 @@ class LocalLedgerRepository implements LedgerRepository {
   @override
   Future<CreatedLedgerWithPeople> createLedgerWithPeople(
     Ledger ledger,
-    List<Person> people,
-  ) async {
+    List<Person> people, {
+    bool syncToCloud = false,
+  }) async {
     for (final person in people) {
       await _db.savePerson(person);
     }
@@ -349,9 +351,44 @@ class RemoteLedgerRepository implements LedgerRepository {
   @override
   Future<CreatedLedgerWithPeople> createLedgerWithPeople(
     Ledger ledger,
-    List<Person> people,
-  ) async {
+    List<Person> people, {
+    bool syncToCloud = false,
+  }) async {
     return CacheSession.run(() async {
+      if (syncToCloud) {
+        final accountUuid =
+            await _tokenStore?.readAccountUuid() ?? _db.scope.accountUuid;
+        if (accountUuid == null || accountUuid.isEmpty) {
+          throw StateError('请先登录后再同步账本。');
+        }
+        final accountPeople = people
+            .map(
+              (person) => Person()
+                ..uuid = person.uuid
+                ..version = person.version
+                ..name = person.name
+                ..avatar = person.avatar
+                ..isLocalSelf = person.representsLocalSelf
+                ..linkedUserUuid = person.linkedUserUuid
+                ..pendingLedgerUuid = ledger.uuid
+                ..localAccountUuid = accountUuid,
+            )
+            .toList();
+        for (final person in accountPeople) {
+          await _db.savePerson(person);
+        }
+        ledger
+          ..personUuids = accountPeople.map((person) => person.uuid).toList()
+          ..localAccountUuid = accountUuid
+          ..cloudPolicy = LedgerCloudPolicy.uploadRequested
+          ..pendingSync = true
+          ..claimPending = false
+          ..syncedRemoteUuid = null
+          ..syncError = null;
+        await _db.saveLedger(ledger);
+        return CreatedLedgerWithPeople(ledger: ledger, people: accountPeople);
+      }
+
       final guestPeople = people
           .map(
             (person) => Person()

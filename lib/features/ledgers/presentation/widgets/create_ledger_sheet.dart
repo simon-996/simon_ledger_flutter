@@ -37,6 +37,7 @@ class CreateLedgerResult {
     required this.personIds,
     required this.people,
     required this.includeSelf,
+    this.syncToCloud = false,
   });
 
   final String name;
@@ -46,6 +47,7 @@ class CreateLedgerResult {
   final List<String> personIds;
   final List<Person> people;
   final bool includeSelf;
+  final bool syncToCloud;
 }
 
 class CreateLedgerSheet extends ConsumerStatefulWidget {
@@ -78,6 +80,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   List<Person> _latestPeoplePool = const [];
   bool _draftSelfDeselected = false;
   bool _submitting = false;
+  bool _syncToCloud = true;
 
   @override
   void initState() {
@@ -519,6 +522,15 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
+                            if (widget.existingLedger == null &&
+                                isCloudMode) ...[
+                              const SizedBox(height: 14),
+                              _SyncToCloudSwitch(
+                                value: _syncToCloud,
+                                onChanged: (value) =>
+                                    setState(() => _syncToCloud = value),
+                              ),
+                            ],
                             for (final entry
                                 in _retainedRateControllers.entries)
                               if (entry.key != _baseCurrencyCode) ...[
@@ -715,6 +727,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
         personIds: _selectedPersonIds.toList(),
         people: people,
         includeSelf: _shouldIncludeSelfFallback,
+        syncToCloud: _isDraftPeopleMode && _syncToCloud,
       ),
     );
   }
@@ -1275,6 +1288,47 @@ class _SubmitButton extends StatelessWidget {
                 )
               : const Icon(Icons.check_rounded),
           label: Text(label),
+        ),
+      ),
+    );
+  }
+}
+
+class _SyncToCloudSwitch extends StatelessWidget {
+  const _SyncToCloudSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: colorScheme.primary.withValues(alpha: 0.06),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.12)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: const ValueKey('ledger-sync-to-cloud-toggle'),
+        contentPadding: const EdgeInsets.only(left: 12, right: 4),
+        dense: true,
+        value: value,
+        onChanged: onChanged,
+        controlAffinity: ListTileControlAffinity.trailing,
+        title: Text(
+          '同步到云端',
+          style: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: AppTheme.headingWeight),
+        ),
+        subtitle: Text(
+          value ? '可多端同步并邀请同行伙伴' : '仅保存在当前设备，不上传云端',
+          maxLines: 2,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ),
     );

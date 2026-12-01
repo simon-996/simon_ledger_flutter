@@ -43,11 +43,19 @@ class LedgerNotifier extends _$LedgerNotifier {
     state = AsyncValue.data(_upsertLedger(currentLedgers, ledger));
   }
 
-  Future<void> addLedgerWithPeople(Ledger ledger, List<Person> people) async {
+  Future<void> addLedgerWithPeople(
+    Ledger ledger,
+    List<Person> people, {
+    bool syncToCloud = false,
+  }) async {
     final repository = ref.read(ledgerRepositoryProvider);
     final currentLedgers = state.value ?? [];
     ledger.sortOrder = _nextSortOrder(currentLedgers);
-    final created = await repository.createLedgerWithPeople(ledger, people);
+    final created = await repository.createLedgerWithPeople(
+      ledger,
+      people,
+      syncToCloud: syncToCloud,
+    );
     ref.invalidate(cachedPeopleProvider);
     state = AsyncValue.data(_upsertLedger(currentLedgers, created.ledger));
   }

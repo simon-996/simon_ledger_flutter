@@ -415,8 +415,9 @@ class _LedgerRepository implements LedgerRepository {
   @override
   Future<CreatedLedgerWithPeople> createLedgerWithPeople(
     Ledger ledger,
-    List<Person> people,
-  ) async {
+    List<Person> people, {
+    bool syncToCloud = false,
+  }) async {
     return CreatedLedgerWithPeople(ledger: ledger, people: people);
   }
 
