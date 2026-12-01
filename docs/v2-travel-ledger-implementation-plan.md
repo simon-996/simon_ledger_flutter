@@ -1,7 +1,26 @@
 # Simon Ledger v2.0「短期旅行多人账本」实施计划与新人开发手册
 
 > **写给接手开发的同学**：  
-> 本文档是一份**可直接照单施工的落地手册**。即使你第一次接触这个项目，只要按顺序读完「第 0 章：10 分钟上手与开发铁律」，再逐条领取「Milestone 1 → 2 → 3」里的任务卡，就能明确知道：**改哪些文件 → 具体怎么写 → 怎么跑测试 → 达到什么标准才算做好**。
+> 本文档是一份**可直接照单施工的落地手册**。即使你第一次接触这个项目，只要按顺序读完「当前实施进度总览」和「第 0 章：10 分钟上手与开发铁律」，再逐条领取未完成的任务卡，就能明确知道：**改哪些文件 → 具体怎么写 → 怎么跑测试 → 达到什么标准才算做好**。
+
+---
+
+## 当前实施进度总览（截至 2026-12-01）
+
+- **已完成并合入 `master`**：
+  - `T1.1`（`simon_ledger_flutter` 提交 `4f177a2`）：手机端删/退账本入口与去双 Toast、修改资料保留 `remoteVersion`、未登录点邀请链接登录后自动返回、冲突解决后刷新相关 Provider、删除流水等待结果并提示反馈（注：`create_ledger_sheet.dart` 编辑模式底部的额外危险删除入口未加，可在后续按需补充）。
+  - `T1.2`（`simon_ledger_flutter` 提交 `4f177a2`）：人员统计与余额 UUID 归一化防分裂；分享长图补齐币种切换、筛选/汇率说明、代付结算清单及多页续页精简抬头。
+  - `T1.4`（`simon-ledger-api` 提交 `c96efb9` + `simon_ledger_flutter` 提交 `4f177a2`）：境外时区 UTC+14 实时记账、过期/禁用邀请脱敏、退群成员改资料防污染旧账本、500 异常堆栈日志、Redis 登录/注册/后台登录限流、幂等表每日定时清理、客户端邀请幂等键去时间戳（注：`IdempotencyServiceImpl` 同 Key 请求体 SHA-256 摘要校验未纳入本批，可按需补强）。
+  - `T1.3`（`simon-ledger-api` 提交 `0c57712` + `simon_ledger_flutter` 提交 `f567e3e`）：拼音/同音字/1 编辑距离人名匹配、中文口语金额与日期、多币种与自定义币种、共享日期/付款人上下文、AI 分区编辑不再静默卡死、自定义分类即时回传与 blocker 中文映射。
+  - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
+- **待继续完成（按顺序）**：
+  - Milestone 1 剩余：`T1.5 → T1.6 → T1.7 → T1.8`
+  - Milestone 2：`T2.1 → T2.2 → T2.3 → T2.4 → T2.5`
+  - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
+- **上线前额外修补项（审查新增，发版前务必完成）**：
+  1. `simon_ledger_flutter/nginx.conf`：当前对所有 `.js` 强缓存 30 天，会导致 Flutter Web 发新版后浏览器长期加载旧版 `flutter_bootstrap.js` / `main.dart.js`，需将 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache`。
+  2. `simon-ledger-api` `AuthRateLimiter.java`：避免无条件信任可伪造的 `X-Forwarded-For` 首值（结合入口 Nginx 覆盖 `X-Real-IP` 或 Spring `server.forward-headers-strategy` 安全取值）。
+  3. 清理 `simon-ledger-admin` 下未跟踪的 `admin.tar.gz` 与旧 worktree `.worktrees/ai-bookkeeping`；上线前在物理 Android 真机完成附录 B.2 冒烟测试并更新根目录 `android-verification/README.md`（当前仅在模拟器验证过）。
 
 ---
 
@@ -101,7 +120,7 @@
 
 ---
 
-### 任务 T1.1：修复手机端无法删/退账本 + 4 处客户端 P0 断层
+### 任务 T1.1：修复手机端无法删/退账本 + 4 处客户端 P0 断层（已完成，已合入 master：`4f177a2`）
 
 - **涉及仓库**：`simon_ledger_flutter`
 - **为什么做**：目前代码里藏着 5 个会直接卡死用户的严重缺陷，必须第一时间修掉。
@@ -133,15 +152,15 @@
     - 在 `test/conflict_provider_refresh_test.dart` 补验：选择「使用云端版本」后 `ledgerProvider` 与 `transactionProvider` 自动重新读取最新值。
   - **手工自测**：用手机/模拟器（390px 宽）验证能删除本机账本；登录状态下连续修改 3 次昵称，不能出现 409 冲突提示；断网/模拟 500 时删除流水能看到明确错误提示。
 - **怎么样才算做好（DoD）**：
-  - [ ] 窄屏（<760px）所有账本均可通过卡片菜单删除或退出，且无双 Toast。
-  - [ ] 连续修改资料 3 次零 409 冲突。
-  - [ ] 未登录打开邀请链接 → 点登录 → 登录成功后自动回到邀请确认页并可一键加入。
-  - [ ] 冲突解决返回后，账本列表、流水明细、统计页立即展示最新结果无需重启 App。
-  - [ ] `flutter analyze --no-fatal-infos` 0 issues，`flutter test` 全通过。
+  - [x] 窄屏（<760px）所有账本均可通过卡片菜单删除或退出，且无双 Toast。（注：`create_ledger_sheet.dart` 编辑模式底部额外入口未加，仅保留列表卡片菜单入口）
+  - [x] 连续修改资料 3 次零 409 冲突。
+  - [x] 未登录打开邀请链接 → 点登录 → 登录成功后自动回到邀请确认页并可一键加入。
+  - [x] 冲突解决返回后，账本列表、流水明细、统计页立即展示最新结果无需重启 App。
+  - [x] `flutter analyze --no-fatal-infos` 0 issues，`flutter test` 全通过。
 
 ---
 
-### 任务 T1.2：修复人员余额 UUID 分裂 + 分享长图补齐“谁付给谁”结算清单
+### 任务 T1.2：修复人员余额 UUID 分裂 + 分享长图补齐“谁付给谁”结算清单（已完成，已合入 master：`4f177a2`）
 
 - **涉及仓库**：`simon_ledger_flutter`
 - **为什么做**：当前两个致命数据体验问题——①本地和云端 UUID 混用时同一个人的余额会裂成两张卡片；②分享弹窗写着“包含人员结算”，但导出的长图压根没画“谁给谁转多少钱”，群聊发图毫无对账价值。
@@ -165,13 +184,13 @@
   - **Widget 测试**：在 `test/share_ledger_image_widget_test.dart` 断言：①存在垫付数据时，长图 Widget 树中包含 `代付结算` 及 `A → B` 金额文本；②传入 `displayCurrency: 'JPY'` 时标题显示 `结余 (JPY)` 而非 `CNY`；③`pageIndex: 2` 不重复渲染总览大卡。
   - **手工自测**：造 3 人含代付的 25 条外币流水，导出“概览+流水”，去相册肉眼检查 2 张长图是否清晰美观、结算金额是否与页面完全一致。
 - **怎么样才算做好（DoD）**：
-  - [ ] 本地/远端 UUID 混用场景下，余额与结算 100% 合并准确、无 `0.00` 幽灵卡片。
-  - [ ] 分享长图完整包含「结余概览 + 人员结余 + 代付结算（A→B）+ 汇率/筛选说明 + 流水明细」。
-  - [ ] 导出支持 CNY（默认）和账本主币种切换；多页长图仅第 1 页含总览。
+  - [x] 本地/远端 UUID 混用场景下，余额与结算 100% 合并准确、无 `0.00` 幽灵卡片。
+  - [x] 分享长图完整包含「结余概览 + 人员结余 + 代付结算（A→B）+ 汇率/筛选说明 + 流水明细」。
+  - [x] 导出支持 CNY（默认）和账本主币种切换；多页长图仅第 1 页含总览。
 
 ---
 
-### 任务 T1.3：修复 AI v2 四大核心缺陷（拼音匹配、口语金额、多币种、前端分区卡死）
+### 任务 T1.3：修复 AI v2 四大核心缺陷（拼音匹配、口语金额、多币种、前端分区卡死）（已完成，已合入 master：`0c57712` / `f567e3e`）
 
 - **涉及仓库**：`simon-ledger-api` + `simon_ledger_flutter`
 - **为什么做**：目前后端默认下发 `draftSchemaVersion = 2`，但 v2 丢掉了 v1 的拼音人名匹配（导致语音错别字全挂）、把“两百五”算成 `205`、不支持多币种/自定义币种，且前端分区编辑点确认会静默卡死。
@@ -211,13 +230,13 @@
   - **前端 Widget 测试**（`flutter test`）：
     - 在 `test/ai_draft_review_regression_test.dart` 新增：从摘要页只点进「日期」分区，此时「付款方式」缺失，点「确认记账」必须自动展开付款方式区并提示，不能静默无响应；在 AI 中新增分类「奶茶」返回摘要页后草稿状态必须为 `可确认`。
 - **怎么样才算做好（DoD）**：
-  - [ ] 上述所有后端与前端新增单测全绿，`mvn test` 与 `flutter test` 全通过。
-  - [ ] 语音/文字输入含人名同音错字、“两百五”、“昨天打车30，吃饭50”、以及多币种账本外币消费均能正确产出可复核草稿。
-  - [ ] AI 分区编辑任何场景下点「确认记账」都不会静默卡死，且界面零英文内部字段名泄露。
+  - [x] 上述所有后端与前端新增单测全绿，`mvn test` 与 `flutter test` 全通过。
+  - [x] 语音/文字输入含人名同音错字、“两百五”、“昨天打车30，吃饭50”、以及多币种账本外币消费均能正确产出可复核草稿。
+  - [x] AI 分区编辑任何场景下点「确认记账」都不会静默卡死，且界面零英文内部字段名泄露。
 
 ---
 
-### 任务 T1.4：后端境外旅行时区修复 + 安全漏洞止血 + 500 堆栈日志修复
+### 任务 T1.4：后端境外旅行时区修复 + 安全漏洞止血 + 500 堆栈日志修复（已完成，已合入 master：`c96efb9` / `4f177a2`）
 
 - **涉及仓库**：`simon-ledger-api` + `simon_ledger_flutter`（1 处幂等键）
 - **为什么做**：日韩澳新（UTC+9 ~ UTC+13）是中国游客最热门目的地，现在后端按 `Asia/Shanghai` (UTC+8) 校验未来时间，导致在东京实时记账直接报 400！另外补齐 3 个线上安全与排障隐患。
@@ -243,9 +262,10 @@
   - 在 `AuthServiceConcurrencyTests` 补充用例：用户退出账本后调用 `PUT /api/auth/me`，断言旧账本的 `ledger_person` 与 `ledger_change_log` 均未被修改。
   - 跑 `mvn test` 全通过。
 - **怎么样才算做好（DoD）**：
-  - [ ] 东九区~东十四区实时记账全部成功，真实未来日期（如后天）仍被正确拦截。
-  - [ ] 失效邀请码零成员隐私泄露；退群成员更新资料零跨账本写入。
-  - [ ] 模拟未捕获异常时服务端日志完整打印 stack trace。
+  - [x] 东九区~东十四区实时记账全部成功，真实未来日期（如后天）仍被正确拦截。
+  - [x] 失效邀请码零成员隐私泄露；退群成员更新资料零跨账本写入。
+  - [x] 模拟未捕获异常时服务端日志完整打印 stack trace。
+  - [ ] 后续可选加固：`IdempotencyServiceImpl` 同 Key 请求体 SHA-256 摘要校验，以及 `AuthRateLimiter` 配合入口 Nginx 防止伪造 `X-Forwarded-For` 首值绕过限流。
 
 ---
 
@@ -653,6 +673,7 @@
 ## 附录 B：跨仓库上线顺序与端到端手工验收脚本
 
 ### B.1 生产/测试环境发布顺序（绝对不能颠倒！）
+0. **第 0 步（发版前检查）**：确认 `simon_ledger_flutter/nginx.conf` 对 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 配置为 `no-cache`；确认生产入口 Nginx 正确覆盖真实客户端 IP 请求头以支撑 `AuthRateLimiter`；清理 `simon-ledger-admin` 残留临时包与旧 worktree；完成物理 Android 真机冒烟测试。
 1. **第 1 步（数据库）**：备份目标库 → 按序执行新增 SQL（如 `010_add_transaction_split_mode.sql`）→ 确认表结构正常。
 2. **第 2 步（后端 API）**：部署 `simon-ledger-api` → 访问 `GET /api/health` 确认 MySQL、Redis 及新增接口健康。
 3. **第 3 步（管理后台）**：部署 `simon-ledger-admin` → 登录验证看板、用户 AI 筛选/授权二次确认、审计中文展示。
