@@ -13,6 +13,7 @@ import '../../../../core/services/sync_overview_service.dart';
 import '../../../../core/services/invite_link_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_floating_tab_bar.dart';
 import '../../../conflicts/presentation/screens/conflict_center_page.dart';
 import '../../../ledgers/presentation/providers/ledger_provider.dart';
 import '../../../ledgers/presentation/providers/ledger_stats_provider.dart';
@@ -61,8 +62,13 @@ class _SignedInPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final wide =
+        MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint;
+    final bottomPadding = wide
+        ? 24.0
+        : AppFloatingTabBar.occupiedHeight(context) + 16;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomPadding),
       children: [
         _UnifiedProfileCard(
           isSignedIn: true,
@@ -304,7 +310,7 @@ class AccountSyncCenterContent extends StatelessWidget {
             context,
           ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant)
         : Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.56),
+            color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w500,
           );
     final statusColor = hasFailures
@@ -517,7 +523,7 @@ class _ConflictCenterAction extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  count > 0 ? '冲突 $count' : '冲突记录',
+                  count > 0 ? '待核对 $count' : '待核对记录',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onTertiaryContainer,
                     fontWeight: FontWeight.w600,
@@ -931,8 +937,7 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant
-                                              .withValues(alpha: 0.58),
+                                          color: colorScheme.onSurfaceVariant,
                                           fontWeight: FontWeight.w500,
                                         ),
                                   ),
@@ -1052,7 +1057,7 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
       case ProfileSyncStatus.stale:
         break;
       case ProfileSyncStatus.conflict:
-        AppNotice.info(context, '检测到账户资料冲突，请到同步中心逐项处理');
+        AppNotice.info(context, '检测到账户资料待核对，请到多端同步中心逐项处理');
     }
   }
 }
@@ -1086,8 +1091,8 @@ class _ProfileSyncBanner extends StatelessWidget {
           Expanded(
             child: Text(
               errorText == null || errorText!.isEmpty
-                  ? '账户资料已在本地保存，尚未同步到云端。'
-                  : '账户资料已在本地保存，尚未同步到云端，${FriendlyError.syncMessage(errorText)}',
+                  ? '账户资料已在本机保存，尚未同步到多端。'
+                  : '账户资料已在本机保存，尚未同步到多端，${FriendlyError.syncMessage(errorText)}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onTertiaryContainer,
               ),
@@ -1497,7 +1502,7 @@ class _CloudImportCardState extends ConsumerState<_CloudImportCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSectionHeader(
-                title: '导入到云端',
+                title: '导入到多端',
                 trailing: IconButton(
                   tooltip: '刷新',
                   onPressed: _reload,
@@ -1724,9 +1729,14 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final wide =
+        MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint;
+    final bottomPadding = wide
+        ? 18.0
+        : AppFloatingTabBar.occupiedHeight(context) + 16;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomInset + 18),
+      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomInset + bottomPadding),
       children: [
         const _UnifiedProfileCard(isSignedIn: false),
         const SizedBox(height: 16),
@@ -2002,7 +2012,7 @@ class _AuthWelcomeSheet extends StatelessWidget {
             const SizedBox(height: 14),
             const _AuthWelcomeItem(
               title: '导入本地账本',
-              message: '把本机账本加入云端，已有记录不会丢失。',
+              message: '把本机账本加入多端，已有记录不会丢失。',
             ),
             const _AuthWelcomeItem(
               title: '加入共享账本',

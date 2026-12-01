@@ -81,11 +81,11 @@ void main() {
       (value) async => saved = true,
       field: 'category',
     );
-    expect(find.text('谁承担与谁付款'), findsNothing);
+    expect(find.text('谁分摊与谁付款'), findsNothing);
     await tester.tap(find.text('确认记账'));
     await tester.pumpAndSettle();
     expect(saved, isFalse);
-    expect(find.text('谁承担与谁付款'), findsOneWidget);
+    expect(find.text('谁分摊与谁付款'), findsOneWidget);
     expect(find.textContaining('请先补全「付款方式」'), findsOneWidget);
   });
 

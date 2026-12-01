@@ -616,7 +616,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                             else if (!canManagePeople)
                               _InfoStrip(
                                 icon: Icons.cloud_done_outlined,
-                                text: '云端账本创建后，可再次编辑账本人员。',
+                                text: '多端账本创建后，可再次编辑账本人员。',
                               )
                             else
                               peopleAsyncValue!.when(
@@ -1318,13 +1318,13 @@ class _SyncToCloudSwitch extends StatelessWidget {
         onChanged: onChanged,
         controlAffinity: ListTileControlAffinity.trailing,
         title: Text(
-          '同步到云端',
+          '同步到多端',
           style: Theme.of(
             context,
           ).textTheme.labelLarge?.copyWith(fontWeight: AppTheme.headingWeight),
         ),
         subtitle: Text(
-          value ? '可多端同步并邀请同行伙伴' : '仅保存在当前设备，不上传云端',
+          value ? '可多端同步并邀请同行伙伴' : '仅保存在当前设备，不上传多端',
           maxLines: 2,
           style: Theme.of(
             context,

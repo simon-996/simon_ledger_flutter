@@ -171,7 +171,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final hideNavigationForKeyboard = keyboardVisible && _currentIndex != 0;
     final conflictCount = ref.watch(conflictCountProvider);
-    final showLedgerFab =
+    final showLedgerFabCandidate =
         _currentIndex == 1 &&
         !hideNavigationForKeyboard &&
         ledgersAsyncValue.value?.isNotEmpty == true;
@@ -179,11 +179,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppTheme.navigationBreakpoint;
+        final showLedgerFab = showLedgerFabCandidate && !wide;
 
         return Scaffold(
           resizeToAvoidBottomInset: false,
+          extendBody: !wide,
           body: SafeArea(
             top: true,
+            bottom: wide,
             child: Row(
               children: [
                 if (wide)

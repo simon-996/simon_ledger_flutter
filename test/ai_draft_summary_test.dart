@@ -81,7 +81,7 @@ void main() {
     expect(find.text('2026-10-04'), findsOneWidget);
     expect(find.text('居住'), findsOneWidget);
     expect(find.text('李四垫付'), findsOneWidget);
-    expect(find.text('全体 2 人承担'), findsOneWidget);
+    expect(find.text('全体 2 人分摊'), findsOneWidget);
     expect(find.text('默认均摊 · 约 CNY 200.00/人'), findsOneWidget);
     expect(find.textContaining('住宿费用'), findsOneWidget);
     expect(find.textContaining('张三和李四昨天住宿'), findsNothing);
@@ -125,7 +125,7 @@ void main() {
         find.byKey(const ValueKey('ai-summary-issue-paymentMode')),
         findsOneWidget,
       );
-      expect(find.text('承担人员'), findsWidgets);
+      expect(find.text('分摊成员'), findsWidgets);
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, '确认记账'))

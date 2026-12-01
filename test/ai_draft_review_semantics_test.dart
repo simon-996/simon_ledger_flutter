@@ -161,8 +161,8 @@ void main() {
       );
       expect(grids.first.selectedIds, isEmpty);
       expect(grids.last.selectedId, 'local-person');
-      expect(find.text('请选择承担人'), findsOneWidget);
-      expect(find.textContaining('“陈欣”的承担人尚未确认'), findsOneWidget);
+      expect(find.text('请选择分摊成员'), findsOneWidget);
+      expect(find.textContaining('“陈欣”的分摊成员尚未确认'), findsOneWidget);
     },
   );
 
@@ -185,11 +185,11 @@ void main() {
     'unfinished review shows decisions instead of fabricated split values',
     (tester) async {
       await showReview(tester, draft());
-      expect(find.text('请选择承担人'), findsOneWidget);
+      expect(find.text('请选择分摊成员'), findsOneWidget);
       expect(find.text('付款方式待确认'), findsWidgets);
-      expect(find.textContaining('0 人承担'), findsNothing);
+      expect(find.textContaining('0 人分摊'), findsNothing);
       expect(find.textContaining('每人 CNY —'), findsNothing);
-      expect(find.textContaining('共同钱包付款'), findsNothing);
+      expect(find.textContaining('共同支出付款'), findsNothing);
     },
   );
 
@@ -205,8 +205,8 @@ void main() {
       await tester.tap(find.text('确认记账'));
       await tester.pumpAndSettle();
       expect(saved, isNull);
-      await tester.ensureVisible(find.text('共同钱包'));
-      await tester.tap(find.text('共同钱包'));
+      await tester.ensureVisible(find.text('共同支出'));
+      await tester.tap(find.text('共同支出'));
       await tester.tap(find.text('确认记账'));
       await tester.pumpAndSettle();
       expect(saved?.effectivePaymentMode, AiPaymentMode.sharedWallet);

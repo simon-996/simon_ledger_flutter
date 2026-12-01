@@ -76,14 +76,16 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: Text('${_entityLabel(_record.entityType)}冲突')),
-      body: ConflictDetailContent(
-        record: _record,
-        identityLabels: identityLabels,
-        showIdentical: _showIdentical,
-        onToggleIdentical: () {
-          setState(() => _showIdentical = !_showIdentical);
-        },
+      appBar: AppBar(title: Text('${_entityLabel(_record.entityType)}待核对')),
+      body: AppContentFrame(
+        child: ConflictDetailContent(
+          record: _record,
+          identityLabels: identityLabels,
+          showIdentical: _showIdentical,
+          onToggleIdentical: () {
+            setState(() => _showIdentical = !_showIdentical);
+          },
+        ),
       ),
       bottomNavigationBar: ConflictResolutionActions(
         busy: _busy,
@@ -97,9 +99,9 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
     if (_busy) return;
     if (_record.remoteDeleted) {
       final confirmed = await _confirmDestructive(
-        title: '使用云端删除结果？',
+        title: '使用多端删除结果？',
         message: '本机中的这条数据也会标记为已删除，之后不再参与记账和统计。',
-        actionLabel: '使用云端删除结果',
+        actionLabel: '使用多端删除结果',
       );
       if (!confirmed || !mounted) return;
     }
@@ -111,7 +113,7 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
       await action(_record.id);
       _invalidateConflictState();
       if (!mounted) return;
-      AppNotice.success(context, '已使用云端版本');
+      AppNotice.success(context, '已使用多端版本');
       await _advanceOrClose();
     } catch (error) {
       if (!mounted) return;
@@ -119,7 +121,7 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
       if (!mounted) return;
       AppNotice.error(
         context,
-        FriendlyError.message(error, fallback: '暂时无法使用云端版本，请稍后重试。'),
+        FriendlyError.message(error, fallback: '暂时无法使用多端版本，请稍后重试。'),
       );
       setState(() => _busy = false);
     }
@@ -166,7 +168,7 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
         await _reloadLatest();
         if (!mounted) return;
         setState(() => _busy = false);
-        AppNotice.info(context, '云端版本又有变化，请重新确认。');
+        AppNotice.info(context, '多端版本又有变化，请重新确认。');
       case ConflictResolutionOutcome.failed:
         await _reloadLatest();
         if (!mounted) return;
@@ -181,16 +183,16 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
   _DestructiveConfirmation? _keepLocalConfirmation() {
     if (_record.operation == ConflictOperation.delete) {
       return const _DestructiveConfirmation(
-        title: '继续删除云端数据？',
-        message: '云端已有更新。继续后会以最新云端版本再次提交删除。',
+        title: '继续删除多端数据？',
+        message: '多端已有更新。继续后会以最新多端版本再次提交删除。',
         actionLabel: '确认删除',
       );
     }
     if (_record.remoteDeleted) {
       return const _DestructiveConfirmation(
-        title: '恢复云端数据？',
-        message: '云端记录已删除。继续后会用本机内容覆盖删除状态并恢复该数据。',
-        actionLabel: '覆盖云端并恢复',
+        title: '恢复多端数据？',
+        message: '多端记录已删除。继续后会用本机内容覆盖删除状态并恢复该数据。',
+        actionLabel: '覆盖多端并恢复',
       );
     }
     return null;
@@ -336,7 +338,7 @@ class ConflictDetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (changed.isEmpty)
-          const AppSectionCard(child: Text('业务字段内容相同，但云端版本已经变化。仍需选择要采用的版本。'))
+          const AppSectionCard(child: Text('业务字段内容相同，但多端版本已经变化。仍需选择要采用的版本。'))
         else
           for (final field in changed) ...[
             _FieldComparisonCard(field: field, changed: true),
@@ -413,7 +415,7 @@ class ConflictResolutionActions extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: busy ? null : onUseRemote,
                   icon: const Icon(Icons.cloud_outlined),
-                  label: const Text('使用云端版本'),
+                  label: const Text('使用多端版本'),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
@@ -444,10 +446,10 @@ class _ConflictSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final message = record.remoteDeleted
-        ? '云端记录已经删除。你可以恢复本机内容，或让本机采用云端删除结果。'
+        ? '多端记录已经删除。你可以恢复本机内容，或让本机采用多端删除结果。'
         : record.operation == ConflictOperation.delete
-        ? '本机准备删除，但云端已有更新。请确认是继续删除，还是保留云端内容。'
-        : '本机和云端都发生了变化。请比较不同字段后，明确选择一个版本。';
+        ? '本机准备删除，但多端已有更新。请确认是继续删除，还是保留多端内容。'
+        : '本机和多端都发生了变化。请比较不同字段后，明确选择一个版本。';
     return AppSectionCard(
       color: colorScheme.primaryContainer.withValues(alpha: 0.36),
       borderColor: colorScheme.primary.withValues(alpha: 0.12),
@@ -564,7 +566,7 @@ class _FieldComparisonCard extends StatelessWidget {
           const SizedBox(height: 9),
           Divider(height: 1, color: colorScheme.outlineVariant),
           const SizedBox(height: 9),
-          _VersionValue(label: '云端版本', value: field.remoteValue),
+          _VersionValue(label: '多端版本', value: field.remoteValue),
         ],
       ),
     );

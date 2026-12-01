@@ -19,11 +19,11 @@ void main() {
     );
 
     expect(find.text('本机版本'), findsWidgets);
-    expect(find.text('云端版本'), findsWidgets);
+    expect(find.text('多端版本'), findsWidgets);
     expect(find.text('金额'), findsOneWidget);
     expect(find.text('备注'), findsNothing);
     expect(find.widgetWithText(FilledButton, '保留本机版本'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, '使用云端版本'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '使用多端版本'), findsOneWidget);
 
     await tester.tap(find.textContaining('查看相同字段'));
     await tester.pumpAndSettle();
@@ -95,13 +95,13 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, '保留本机版本'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, '覆盖云端并恢复'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '覆盖多端并恢复'), findsOneWidget);
 
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, '使用云端版本'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '使用多端版本'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, '使用云端删除结果'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '使用多端删除结果'), findsOneWidget);
   });
 
   testWidgets('queued local choice closes detail and records the decision', (
@@ -204,7 +204,7 @@ void main() {
 
     expect(find.byType(ConflictDetailPage), findsOneWidget);
     expect(find.text('35'), findsOneWidget);
-    expect(find.text('云端版本又有变化，请重新确认。'), findsOneWidget);
+    expect(find.text('多端版本又有变化，请重新确认。'), findsOneWidget);
     AppNotice.dismiss();
     await tester.pump();
   });

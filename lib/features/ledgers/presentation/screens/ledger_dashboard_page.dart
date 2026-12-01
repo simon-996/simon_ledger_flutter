@@ -384,7 +384,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           ),
         ],
       ),
-      body: transactionsAsyncValue.when(
+      body: AppContentFrame(
+        child: transactionsAsyncValue.when(
         loading: () => const AppLoadingState(
           title: '流水',
           icon: Icons.receipt_long_outlined,
@@ -866,6 +867,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
             },
           );
         },
+      ),
       ),
     );
   }

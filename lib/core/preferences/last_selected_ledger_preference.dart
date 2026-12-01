@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'preference_scope.dart';
+
 class LastSelectedLedgerPreference {
   const LastSelectedLedgerPreference._();
 
@@ -7,18 +9,19 @@ class LastSelectedLedgerPreference {
 
   static Future<String?> getUuid() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(key);
+    return prefs.getString(await PreferenceScope.key(key));
   }
 
   static Future<void> setUuid(String uuid) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, uuid);
+    await prefs.setString(await PreferenceScope.key(key), uuid);
   }
 
   static Future<void> clearIfMatches(String uuid) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getString(key) == uuid) {
-      await prefs.remove(key);
+    final scopedKey = await PreferenceScope.key(key);
+    if (prefs.getString(scopedKey) == uuid) {
+      await prefs.remove(scopedKey);
     }
   }
 }

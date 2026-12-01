@@ -18,56 +18,58 @@ class ConflictCenterPage extends ConsumerWidget {
     final recordsAsync = ref.watch(conflictRecordsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('冲突')),
-      body: recordsAsync.when(
-        loading: () => const AppLoadingState(
-          title: '冲突',
-          icon: Icons.compare_arrows_rounded,
-        ),
-        error: (error, stackTrace) => AppEmptyState(
-          icon: Icons.error_outline_rounded,
-          title: '读取失败',
-          message: FriendlyError.message(error, fallback: '本地数据仍然安全，请稍后重试。'),
-          action: OutlinedButton.icon(
-            onPressed: () => ref.invalidate(conflictRecordsProvider),
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('重试'),
+      appBar: AppBar(title: const Text('待核对')),
+      body: AppContentFrame(
+        child: recordsAsync.when(
+          loading: () => const AppLoadingState(
+            title: '待核对',
+            icon: Icons.compare_arrows_rounded,
           ),
-        ),
-        data: (records) {
-          if (records.isEmpty) {
-            return const AppEmptyState(
-              icon: Icons.cloud_done_outlined,
-              title: '没有待确认的数据',
-              message: '检测到版本差异时，会在这里逐项确认。',
-            );
-          }
-
-          final names = ref
-              .watch(conflictLedgerNamesProvider)
-              .maybeWhen(
-                data: (value) => value,
-                orElse: () => const <String, String>{},
+          error: (error, stackTrace) => AppEmptyState(
+            icon: Icons.error_outline_rounded,
+            title: '读取失败',
+            message: FriendlyError.message(error, fallback: '本地数据仍然安全，请稍后重试。'),
+            action: OutlinedButton.icon(
+              onPressed: () => ref.invalidate(conflictRecordsProvider),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('重试'),
+            ),
+          ),
+          data: (records) {
+            if (records.isEmpty) {
+              return const AppEmptyState(
+                icon: Icons.cloud_done_outlined,
+                title: '没有待确认的数据',
+                message: '检测到版本差异时，会在这里逐项确认。',
               );
-          return ConflictCenterContent(
-            records: records,
-            ledgerNames: names,
-            onRecordTap:
-                onRecordTap ??
-                (record) {
-                  Navigator.of(context)
-                      .push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => ConflictDetailPage(record: record),
-                        ),
-                      )
-                      .then((_) {
-                        ref.invalidate(conflictRecordsProvider);
-                        ref.invalidate(syncOverviewProvider);
-                      });
-                },
-          );
-        },
+            }
+
+            final names = ref
+                .watch(conflictLedgerNamesProvider)
+                .maybeWhen(
+                  data: (value) => value,
+                  orElse: () => const <String, String>{},
+                );
+            return ConflictCenterContent(
+              records: records,
+              ledgerNames: names,
+              onRecordTap:
+                  onRecordTap ??
+                  (record) {
+                    Navigator.of(context)
+                        .push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => ConflictDetailPage(record: record),
+                          ),
+                        )
+                        .then((_) {
+                          ref.invalidate(conflictRecordsProvider);
+                          ref.invalidate(syncOverviewProvider);
+                        });
+                  },
+            );
+          },
+        ),
       ),
     );
   }
@@ -111,7 +113,7 @@ class ConflictCenterContent extends StatelessWidget {
       ),
       children: [
         Text(
-          '逐项选择保留云端版本或本地版本。处理前不会覆盖你的本地数据。',
+          '逐项选择保留多端版本或本地版本。处理前不会覆盖你的本地数据。',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -329,9 +331,9 @@ IconData _entityIcon(ConflictEntityType type) {
 
 String _operationLabel(ConflictOperation operation) {
   return switch (operation) {
-    ConflictOperation.update => '编辑冲突',
-    ConflictOperation.delete => '删除冲突',
-    ConflictOperation.restore => '恢复冲突',
+    ConflictOperation.update => '编辑差异',
+    ConflictOperation.delete => '删除差异',
+    ConflictOperation.restore => '恢复差异',
   };
 }
 

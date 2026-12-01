@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:country_flags/country_flags.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_glass.dart';
 import 'package:simon_ledger_flutter/core/widgets/currency_widgets.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/transaction_form_components.dart';
 
@@ -268,9 +269,7 @@ void main() {
     expect(selected, 'GBP');
   });
 
-  testWidgets('transaction form options use tonal fills without borders', (
-    tester,
-  ) async {
+  testWidgets('transaction form options use crystal lenses', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -302,19 +301,18 @@ void main() {
       ),
     );
 
-    for (final key in const [
-      ValueKey('transaction-type-option-0'),
-      ValueKey('transaction-type-option-1'),
-      ValueKey('payment-mode-option-共同钱包'),
-      ValueKey('payment-mode-option-某人代付'),
-      ValueKey('currency-option-CNY'),
-      ValueKey('currency-option-USD'),
-      ValueKey('category-option-餐饮'),
-      ValueKey('category-option-交通'),
+    for (final (key, selected) in [
+      (ValueKey('transaction-type-option-0'), true),
+      (ValueKey('transaction-type-option-1'), false),
+      (ValueKey('payment-mode-option-共同支出'), true),
+      (ValueKey('payment-mode-option-个人垫付'), false),
+      (ValueKey('currency-option-CNY'), true),
+      (ValueKey('currency-option-USD'), false),
+      (ValueKey('category-option-餐饮'), true),
+      (ValueKey('category-option-交通'), false),
     ]) {
-      final option = tester.widget<AnimatedContainer>(find.byKey(key));
-      final decoration = option.decoration! as BoxDecoration;
-      expect(decoration.border, isNull);
+      final option = tester.widget<AppLiquidLens>(find.byKey(key));
+      expect(option.selected, selected, reason: '$key');
     }
   });
 

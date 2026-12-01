@@ -60,7 +60,7 @@ class TransactionSplitSummary extends StatelessWidget {
       if (ledger != null) ...supportedCurrenciesForLedger(ledger!),
     };
     final colors = Theme.of(context).colorScheme;
-    final payer = type == 1 ? '收入分配' : '${payerName ?? '共同钱包'}付款';
+    final payer = type == 1 ? '收入分配' : '${payerName ?? '共同支出'}付款';
     final valid = amount != null && amount!.isFinite && amount! > 0;
     final missingConversion =
         valid &&
@@ -89,13 +89,13 @@ class TransactionSplitSummary extends StatelessWidget {
                     ),
                   ),
               const SizedBox(height: 8),
-              if (participantCount == 0) Text(type == 1 ? '请选择收款人' : '请选择承担人'),
+              if (participantCount == 0) Text(type == 1 ? '请选择收款人' : '请选择分摊成员'),
               if (type == 0 && !paymentConfirmed) const Text('付款方式待确认'),
               if (!peopleConfirmed) const Text('人员待确认，确认后显示分摊金额'),
               if (peopleConfirmed &&
                   participantCount > 0 &&
                   (type == 1 || paymentConfirmed)) ...[
-                Text('$payer · $participantCount 人${type == 1 ? '收款' : '均分'}'),
+                Text('$payer · $participantCount 人${type == 1 ? '收款' : '均摊'}'),
                 if (total != null)
                   Text(
                     '每人 ${_hasShareRemainder(total, participantCount) ? '≈ ' : ''}$source ${(total / participantCount).toStringAsFixed(2)}',
@@ -115,7 +115,7 @@ class TransactionSplitSummary extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '$payer · $participantCount 人${type == 1 ? '收款' : '承担'}',
+              '$payer · $participantCount 人${type == 1 ? '收款' : '分摊'}',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),

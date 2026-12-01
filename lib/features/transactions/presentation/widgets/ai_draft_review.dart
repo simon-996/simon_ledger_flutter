@@ -105,8 +105,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
           (_unresolved.isNotEmpty || _pendingMatches.isNotEmpty)
       ? '请确认待识别人员'
       : null;
-  String? get _noteError =>
-      _validationActive && _note.text.trim().length > 512
+  String? get _noteError => _validationActive && _note.text.trim().length > 512
       ? '备注最多 512 个字符'
       : null;
 
@@ -130,7 +129,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
           _type == 0 &&
           (_paymentMode == 'UNKNOWN' ||
               (_paymentMode == 'PERSON_PAID' && _payer == null))
-      ? '请明确选择个人垫付或共同钱包，并确认付款人'
+      ? '请明确选择个人垫付或共同支出，并确认付款人'
       : null;
   String? get _dateError =>
       _validationActive &&
@@ -213,7 +212,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
       )) {
         _personMatches.add(
           AiPersonMatch(
-            sourceName: '原承担人',
+            sourceName: '原分摊成员',
             role: 'participant',
             personUuid: id,
           ),
@@ -417,7 +416,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
       'PAYER_UNSPECIFIED' => '请从当前账本人员中选择付款人。',
       'PERSON_AMBIGUOUS' => '「${source ?? '该姓名'}」对应多位人员，请选择正确角色。',
       'PERSON_NOT_FOUND' => '账本中找不到「${source ?? '该姓名'}」，请核对人员名单。',
-      'PARTICIPANTS_UNSPECIFIED' => '请明确选择这笔费用的承担人员。',
+      'PARTICIPANTS_UNSPECIFIED' => '请明确选择这笔费用的分摊成员。',
       'CATEGORY_UNMATCHED' => 'AI 的分类建议「${source ?? '未匹配'}」不在当前分类中。',
       'CURRENCY_UNSUPPORTED' => '这笔流水的币种尚不受当前账本支持。',
       'DATE_AMBIGUOUS' => '原文中的日期或时间不明确，请手动确认。',
@@ -439,8 +438,10 @@ class _AiDraftReviewState extends State<AiDraftReview> {
               candidateIds.isEmpty || candidateIds.contains(person.uuid),
         )
         .toList();
-    return Card(
+    return AppSectionCard(
       key: ValueKey('ai-issue-${issue.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -452,7 +453,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
               DropdownButtonFormField<String>(
                 key: ValueKey('ai-issue-choice-${issue.id}'),
                 decoration: InputDecoration(
-                  labelText: issue.field == 'payer' ? '选择付款人' : '选择不承担的人员',
+                  labelText: issue.field == 'payer' ? '选择付款人' : '选择不分摊的人员',
                 ),
                 items: candidates
                     .map(
@@ -909,7 +910,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                   ),
                 if (_showSection('people'))
                   _section(
-                    _type == 0 ? '谁承担与谁付款' : '谁收款',
+                    _type == 0 ? '谁分摊与谁付款' : '谁收款',
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -952,7 +953,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                               },
                             ),
                         if (_unresolved.isNotEmpty) ...[
-                          const Text('旧草稿没有记录人员身份，请先确认承担人或付款人。'),
+                          const Text('旧草稿没有记录人员身份，请先确认分摊成员或付款人。'),
                           const SizedBox(height: 8),
                           for (final name in [..._unresolved])
                             Padding(
@@ -970,7 +971,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                     items: [
                                       DropdownMenuItem(
                                         value: 'participant',
-                                        child: Text(_type == 1 ? '收款人' : '承担人'),
+                                        child: Text(
+                                          _type == 1 ? '收款人' : '分摊成员',
+                                        ),
                                       ),
                                       if (_type == 0)
                                         const DropdownMenuItem(
@@ -980,7 +983,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                       if (_type == 0)
                                         const DropdownMenuItem(
                                           value: 'both',
-                                          child: Text('同时承担和付款'),
+                                          child: Text('同时分摊和付款'),
                                         ),
                                     ],
                                     onChanged: widget.busy
@@ -1045,7 +1048,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                               onPressed: widget.busy
                                   ? null
                                   : _confirmParticipantSnapshot,
-                              child: const Text('按当前名单确认承担人员'),
+                              child: const Text('按当前名单确认分摊成员'),
                             ),
                           ),
                         AppPersonChoiceGrid(
@@ -1091,7 +1094,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                     : (_) => _selectPaymentMode('PERSON_PAID'),
                               ),
                               ChoiceChip(
-                                label: const Text('共同钱包'),
+                                label: const Text('共同支出'),
                                 selected: _paymentMode == 'SHARED_POOL',
                                 onSelected: widget.busy
                                     ? null
@@ -1102,7 +1105,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                           TransactionFieldError(message: _paymentError),
                           if (_paymentMode == 'PERSON_PAID') ...[
                             const SizedBox(height: 8),
-                            const Text('选择付款人；付款人不会自动加入承担人员。'),
+                            const Text('选择付款人；付款人不会自动加入分摊成员。'),
                             AppPersonChoiceGrid(
                               items: widget.people
                                   .map(
@@ -1144,7 +1147,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                       ?.name,
                           )
                         else if (_splitMode != 'EQUAL') ...[
-                          const Text('原文可能包含非等额分摊，不能按原方案直接记账。'),
+                          const Text('原文可能包含非均摊，不能按原方案直接记账。'),
                           const SizedBox(height: 8),
                           OutlinedButton(
                             onPressed: widget.busy
@@ -1157,7 +1160,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                     });
                                     _changed();
                                   },
-                            child: const Text('我确认改为等额分摊'),
+                            child: const Text('我确认改为均摊'),
                           ),
                         ],
                       ],

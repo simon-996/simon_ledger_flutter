@@ -7,6 +7,7 @@ import '../models/ledger.dart';
 import '../models/person.dart';
 import '../network/friendly_error.dart';
 import '../theme/app_theme.dart';
+import 'app_glass.dart';
 
 class AppMotion {
   static const Duration micro = Duration(milliseconds: 100);
@@ -25,6 +26,31 @@ class AppMotion {
 
   /// The softer blob feel used by the floating navigation.
   static const Curve liquid = Cubic(0.18, 1, 0.28, 1);
+}
+
+class AppContentFrame extends StatelessWidget {
+  const AppContentFrame({
+    super.key,
+    required this.child,
+    this.maxWidth = AppTheme.contentMaxWidth,
+  });
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: SizedBox(
+          width: double.infinity,
+          height: double.infinity,
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class AppPressable extends StatefulWidget {
@@ -855,30 +881,34 @@ class AppSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final radius = AppTheme.radiusLarge;
 
     return RepaintBoundary(
       child: AnimatedContainer(
         duration: AppMotion.normal,
         curve: AppMotion.standard,
         margin: margin,
-        padding: padding,
         decoration: BoxDecoration(
           color: color,
           gradient: color == null
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.84),
-                    Colors.white.withValues(alpha: 0.66),
-                  ],
+                  colors: highContrast
+                      ? [
+                          AppPalette.surface.withValues(alpha: 0.94),
+                          AppPalette.surface.withValues(alpha: 0.94),
+                        ]
+                      : [
+                          AppPalette.surface.withValues(alpha: 0.74),
+                          AppPalette.surface.withValues(alpha: 0.54),
+                        ],
                 )
               : null,
-          borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+          borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color:
-                borderColor ??
-                Colors.white.withValues(alpha: 0.64),
+            color: borderColor ?? AppColors.of(context).cardBorder,
             width: 0.8,
           ),
           boxShadow: [
@@ -896,7 +926,21 @@ class AppSectionCard extends StatelessWidget {
             ),
           ],
         ),
-        child: child,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: AppSpecularRimPainter(borderRadius: radius),
+                  ),
+                ),
+              ),
+              Padding(padding: padding, child: child),
+            ],
+          ),
+        ),
       ),
     );
   }

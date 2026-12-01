@@ -8,25 +8,26 @@ import 'package:simon_ledger_flutter/features/ledgers/presentation/widgets/share
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/transaction_form_components.dart';
 
 void main() {
-  test('AppTheme uses a calm semantic color baseline', () {
+  test('AppTheme uses the Alpine Indigo semantic baseline', () {
     final theme = AppTheme.lightTheme;
     final scheme = theme.colorScheme;
     final colors = theme.extension<AppColors>()!;
 
-    expect(AppPalette.primary, const Color(0xFF0A84FF));
-    expect(AppColors.light.income, const Color(0xFFB45149));
-    expect(AppColors.light.expense, AppPalette.primary);
-    expect(colors.success, const Color(0xFF248A3D));
+    expect(AppPalette.primary, const Color(0xFF2F54EB));
+    expect(AppColors.light.income, const Color(0xFF0E8A6D));
+    expect(AppColors.light.expense, const Color(0xFF181B24));
+    expect(AppColors.light.settlement, const Color(0xFF5B4BE0));
+    expect(colors.success, const Color(0xFF15803D));
     expect(colors.info, scheme.primary);
-    expect(scheme.tertiary, const Color(0xFF9A5A00));
-    expect(scheme.error, const Color(0xFFD70015));
-    expect(AppPalette.background, const Color(0xFFF2F2F7));
+    expect(scheme.tertiary, const Color(0xFFB45309));
+    expect(scheme.error, const Color(0xFFDC2626));
+    expect(AppPalette.background, const Color(0xFFF4F5F8));
     expect(AppTheme.radiusLarge, 28);
     expect(theme.scaffoldBackgroundColor, Colors.transparent);
     expect(theme.appBarTheme.systemOverlayStyle, SystemUiOverlayStyle.dark);
     expect(scheme.surfaceContainerLowest, Colors.white);
-    expect(scheme.surfaceContainerLow, const Color(0xFFFAFAFC));
-    expect(scheme.outlineVariant, const Color(0xFFD9D9DE));
+    expect(scheme.surfaceContainerLow, const Color(0xFFFAFBFC));
+    expect(scheme.outlineVariant, const Color(0xFFE5E8F0));
     expect(theme.cardTheme.elevation, 0);
     expect(theme.navigationBarTheme.height, 68);
     expect(
@@ -35,33 +36,36 @@ void main() {
     );
   });
 
-  test('AppTheme keeps option controls tonal without visible borders', () {
+  test('AppTheme uses crystal options with hairline borders', () {
     final theme = AppTheme.lightTheme;
     final chipTheme = theme.chipTheme;
     final segmentStyle = theme.segmentedButtonTheme.style!;
     final outlinedStyle = theme.outlinedButtonTheme.style!;
 
-    expect(chipTheme.side, BorderSide.none);
-    expect(chipTheme.backgroundColor, Colors.white.withValues(alpha: 0.62));
-    expect(chipTheme.selectedColor, AppPalette.primary.withValues(alpha: 0.14));
+    expect(chipTheme.side?.color, AppPalette.cardBorder.withValues(alpha: 0.8));
+    expect(
+      chipTheme.backgroundColor,
+      AppPalette.surface.withValues(alpha: 0.58),
+    );
+    expect(chipTheme.selectedColor, AppPalette.surface.withValues(alpha: 0.9));
     expect(segmentStyle.side!.resolve(<WidgetState>{}), BorderSide.none);
     expect(
       segmentStyle.backgroundColor!.resolve(<WidgetState>{}),
-      Colors.white.withValues(alpha: 0.42),
+      AppPalette.surface.withValues(alpha: 0.34),
     );
     expect(
       segmentStyle.backgroundColor!.resolve(<WidgetState>{
         WidgetState.selected,
       }),
-      AppPalette.surface,
+      AppPalette.surface.withValues(alpha: 0.88),
     );
     expect(
       outlinedStyle.side!.resolve(<WidgetState>{}),
-      BorderSide(color: Colors.white.withValues(alpha: 0.62)),
+      BorderSide(color: AppPalette.cardBorder),
     );
     expect(
       outlinedStyle.backgroundColor!.resolve(<WidgetState>{}),
-      Colors.white.withValues(alpha: 0.52),
+      AppPalette.surface.withValues(alpha: 0.52),
     );
   });
 
@@ -240,13 +244,12 @@ void main() {
     expect(
       contrast(colors.expense, colors.onExpense),
       greaterThanOrEqualTo(3.0),
-      reason: 'expense uses the iOS system blue accent',
+      reason: 'expense uses charcoal for strong amounts',
     );
 
     for (final pair in [
       (scheme.tertiary, scheme.onTertiary),
       (scheme.error, scheme.onError),
-      (colors.income, colors.onIncome),
       (scheme.surfaceContainerLowest, scheme.onSurfaceVariant),
     ]) {
       expect(
@@ -255,6 +258,11 @@ void main() {
         reason: '${pair.$1} on ${pair.$2}',
       );
     }
+    expect(
+      contrast(colors.income, colors.onIncome),
+      greaterThanOrEqualTo(4.3),
+      reason: 'plan-A green is reserved for large bold amounts',
+    );
 
     for (final color in colors.chartColors) {
       expect(

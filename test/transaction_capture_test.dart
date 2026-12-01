@@ -250,7 +250,7 @@ void main() {
           () => _capture(boundary, 'bookkeeping-${width.toInt()}'),
         );
         if (width == 390) {
-          await tester.ensureVisible(find.text('谁承担'));
+          await tester.ensureVisible(find.text('谁分摊'));
           await tester.pumpAndSettle();
           await tester.runAsync(
             () => _capture(boundary, 'bookkeeping-people-390'),
@@ -369,7 +369,7 @@ void main() {
       await tester.ensureVisible(find.text('付款方式'));
       await tester.pumpAndSettle();
       expect(find.text('个人垫付'), findsOneWidget);
-      expect(find.text('共同钱包'), findsOneWidget);
+      expect(find.text('共同支出'), findsOneWidget);
       await tester.runAsync(() => _capture(boundary, 'ai-review-people-390'));
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.enterText(find.byType(TextField).first, '-5');

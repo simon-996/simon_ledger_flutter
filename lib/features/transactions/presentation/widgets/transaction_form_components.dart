@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../../../core/widgets/currency_widgets.dart';
 
 export 'transaction_split_summary.dart';
@@ -79,37 +80,33 @@ class _TransactionTypeButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: AnimatedContainer(
+      child: AppLiquidLens(
         key: ValueKey('transaction-type-option-$value'),
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        height: 48,
-        decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.12)
-              : colorScheme.surfaceContainerHigh.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: selected ? null : () => onChanged(value),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: selected ? accent : mutedColor),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: selected ? accent : mutedColor,
-                    fontWeight: selected
-                        ? AppTheme.emphasisWeight
-                        : FontWeight.w500,
+        selected: selected,
+        borderRadius: 12,
+        child: SizedBox(
+          height: 48,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: selected ? null : () => onChanged(value),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: selected ? accent : mutedColor),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: selected ? accent : mutedColor,
+                      fontWeight: selected
+                          ? AppTheme.emphasisWeight
+                          : FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -143,7 +140,7 @@ class PaymentModePanel extends StatelessWidget {
               child: _PaymentModeOption(
                 selected: !paidByPerson,
                 icon: Icons.account_balance_wallet_outlined,
-                label: '共同钱包',
+                label: '共同支出',
                 onTap: () {
                   if (paidByPerson) onChanged(false);
                 },
@@ -154,7 +151,7 @@ class PaymentModePanel extends StatelessWidget {
               child: _PaymentModeOption(
                 selected: paidByPerson,
                 icon: Icons.person_outline_rounded,
-                label: '某人代付',
+                label: '个人垫付',
                 onTap: () {
                   if (!paidByPerson) onChanged(true);
                 },
@@ -199,46 +196,42 @@ class _PaymentModeOption extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: AnimatedContainer(
+      child: AppLiquidLens(
         key: ValueKey('payment-mode-option-$label'),
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        height: 44,
-        decoration: BoxDecoration(
-          color: selected
-              ? colorScheme.primary.withValues(alpha: 0.12)
-              : colorScheme.surfaceContainerHigh.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: selected ? colorScheme.primary : mutedColor,
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: selected ? colorScheme.primary : mutedColor,
-                      fontWeight: selected
-                          ? AppTheme.emphasisWeight
-                          : FontWeight.w500,
+        selected: selected,
+        borderRadius: 12,
+        child: SizedBox(
+          height: 44,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: selected ? colorScheme.primary : mutedColor,
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: selected ? colorScheme.primary : mutedColor,
+                        fontWeight: selected
+                            ? AppTheme.emphasisWeight
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -424,78 +417,75 @@ class _CurrencyQuickItem extends StatelessWidget {
           selected: selected,
           label: currencyDisplayLabel(currency),
           child: ExcludeSemantics(
-            child: AnimatedContainer(
-              key: ValueKey('currency-option-$label'),
+            child: SizedBox(
               width: fillWidth ? double.infinity : null,
-              duration: AppMotion.fast,
-              curve: AppMotion.standard,
-              decoration: BoxDecoration(
-                color: selected
-                    ? colorScheme.primary.withValues(alpha: 0.12)
-                    : colorScheme.surfaceContainerHigh.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: onTap,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: fillWidth ? 8 : 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: fillWidth
-                          ? MainAxisSize.max
-                          : MainAxisSize.min,
-                      mainAxisAlignment: fillWidth
-                          ? MainAxisAlignment.center
-                          : MainAxisAlignment.start,
-                      children: [
-                        if (!compact) ...[
-                          CurrencyFlag(code: currency, width: 18),
-                          const SizedBox(width: 6),
-                        ],
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                compact
-                                    ? label
-                                    : '${currencySymbol(label)} $label'.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      color: selected
-                                          ? colorScheme.primary
-                                          : mutedColor,
-                                      fontWeight: selected
-                                          ? AppTheme.emphasisWeight
-                                          : FontWeight.w500,
-                                    ),
-                              ),
-                              Text(
-                                compact ? currencySymbol(label) : displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: selected
-                                          ? colorScheme.onSurfaceVariant
-                                          : mutedColor,
-                                      fontWeight: selected
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
-                              ),
-                            ],
+              child: AppLiquidLens(
+                key: ValueKey('currency-option-$label'),
+                selected: selected,
+                borderRadius: 12,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onTap,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: fillWidth ? 8 : 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: fillWidth
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
+                        mainAxisAlignment: fillWidth
+                            ? MainAxisAlignment.center
+                            : MainAxisAlignment.start,
+                        children: [
+                          if (!compact) ...[
+                            CurrencyFlag(code: currency, width: 18),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  compact
+                                      ? label
+                                      : '${currencySymbol(label)} $label'
+                                            .trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: selected
+                                            ? colorScheme.primary
+                                            : mutedColor,
+                                        fontWeight: selected
+                                            ? AppTheme.emphasisWeight
+                                            : FontWeight.w500,
+                                      ),
+                                ),
+                                Text(
+                                  compact ? currencySymbol(label) : displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: selected
+                                            ? colorScheme.onSurfaceVariant
+                                            : mutedColor,
+                                        fontWeight: selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                      ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -765,40 +755,40 @@ class _CategoryQuickItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: AnimatedContainer(
+      child: AppLiquidLens(
         key: ValueKey('category-option-$category'),
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.12)
-              : colorScheme.surfaceContainerHigh.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: selected ? accent : mutedColor),
-                  const SizedBox(width: 6),
-                  Text(
-                    category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: selected ? accent : mutedColor,
-                      fontWeight: selected
-                          ? AppTheme.emphasisWeight
-                          : FontWeight.w500,
+        selected: selected,
+        borderRadius: 12,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 18, color: selected ? accent : mutedColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: selected ? accent : mutedColor,
+                        fontWeight: selected
+                            ? AppTheme.emphasisWeight
+                            : FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

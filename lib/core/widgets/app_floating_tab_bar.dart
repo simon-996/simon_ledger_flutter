@@ -11,10 +11,15 @@ import 'app_glass.dart';
 
 @immutable
 class AppTabDestination {
-  const AppTabDestination({required this.icon, required this.label});
+  const AppTabDestination({
+    required this.icon,
+    required this.label,
+    this.badgeCount = 0,
+  });
 
   final IconData icon;
   final String label;
+  final int badgeCount;
 }
 
 /// The iOS 26-style floating tab bar. Four equal-width cells keep their
@@ -52,7 +57,6 @@ class AppFloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : AppMotion.slow;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return IgnorePointer(
       ignoring: !visible,
@@ -77,7 +81,10 @@ class AppFloatingTabBar extends StatelessWidget {
                     // separate glass capsule behind it. Animating item widths
                     // made the row briefly wider than its viewport and shifted
                     // the icon/text centers during every tab change.
-                    final barWidth = math.min(266.0, constraints.maxWidth);
+                    final barWidth = math.min(
+                      312.0,
+                      math.max(0.0, constraints.maxWidth - 24),
+                    );
                     final contentWidth = barWidth - 10;
                     final itemWidth = contentWidth / destinations.length;
                     final capsuleWidth = itemWidth + 8;
@@ -86,33 +93,10 @@ class AppFloatingTabBar extends StatelessWidget {
                         .clamp(0.0, destinations.length - 1)
                         .toDouble();
                     final capsule = IgnorePointer(
-                      child: DecoratedBox(
+                      child: AppLiquidLens(
                         key: const ValueKey('floating-tab-selection'),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              colorScheme.primary.withValues(alpha: 0.24),
-                              colorScheme.primary.withValues(alpha: 0.10),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.58),
-                            width: 0.8,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: colorScheme.primary.withValues(
-                                alpha: 0.18,
-                              ),
-                              blurRadius: 18,
-                              spreadRadius: -6,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
+                        borderRadius: 28,
+                        child: const SizedBox.expand(),
                       ),
                     );
                     final items = Row(
@@ -234,12 +218,37 @@ class _FloatingTabItem extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(
-                  destination.icon,
-                  size: 20,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant.withValues(alpha: 0.88),
+                SizedBox(
+                  width: 26,
+                  height: 22,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        destination.icon,
+                        size: 20,
+                        color: selected
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.88,
+                              ),
+                      ),
+                      if (destination.badgeCount > 0)
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: AppPalette.error,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 2),
                 AnimatedDefaultTextStyle(
@@ -249,7 +258,7 @@ class _FloatingTabItem extends StatelessWidget {
                     color: selected
                         ? colorScheme.primary
                         : colorScheme.onSurfaceVariant,
-                    fontSize: 10.5,
+                    fontSize: 11.5,
                     height: 1,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: -0.1,
@@ -288,13 +297,13 @@ class AppGlassSidebar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+      padding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
       child: AppGlassSurface(
-        borderRadius: 34,
-        padding: const EdgeInsets.fromLTRB(9, 16, 9, 16),
+        borderRadius: 28,
+        padding: const EdgeInsets.fromLTRB(7, 14, 7, 14),
         blurSigma: 28,
         child: SizedBox(
-          width: 84,
+          width: 54,
           child: Column(
             children: [
               Container(
@@ -370,8 +379,6 @@ class _SidebarTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced ? Duration.zero : AppMotion.normal;
 
     return Semantics(
       button: true,
@@ -383,45 +390,37 @@ class _SidebarTabItem extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: duration,
-            curve: AppMotion.emphasized,
-            width: 68,
-            height: 56,
-            decoration: selected
-                ? BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      width: 0.8,
-                    ),
-                  )
-                : null,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  destination.icon,
-                  size: 21,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  destination.label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          child: AppLiquidLens(
+            selected: selected,
+            borderRadius: 20,
+            child: SizedBox(
+              width: 54,
+              height: 52,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    destination.icon,
+                    size: 21,
                     color: selected
                         ? colorScheme.primary
                         : colorScheme.onSurfaceVariant,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    destination.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

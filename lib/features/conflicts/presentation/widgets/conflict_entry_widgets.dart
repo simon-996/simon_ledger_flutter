@@ -95,7 +95,7 @@ class LedgerConflictChip extends StatelessWidget {
           ),
         ),
         child: Text(
-          '冲突 $count 项',
+          '待核对 $count 项',
           maxLines: 1,
           softWrap: false,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(

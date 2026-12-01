@@ -3,43 +3,51 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Raw color values live here; widgets consume ColorScheme or AppColors.
+///
+/// Palette A · Alpine Indigo. Interaction color is deliberately separated
+/// from the dark charcoal expense amount so buttons never masquerade as money.
 abstract final class AppPalette {
-  // iOS system blue, used sparingly for selection and primary actions.
-  static const primary = Color(0xFF0A84FF);
+  static const primary = Color(0xFF2F54EB);
   static const onPrimary = Color(0xFFFFFFFF);
-  static const primaryContainer = Color(0xFFE8F3FF);
-  static const onPrimaryContainer = Color(0xFF0A3A66);
-  static const secondary = Color(0xFF6E6E73);
-  static const warning = Color(0xFF9A5A00);
-  static const warningContainer = Color(0xFFFFF2D9);
-  static const onWarningContainer = Color(0xFF5A3800);
-  static const error = Color(0xFFD70015);
-  static const errorContainer = Color(0xFFFFE8E8);
-  static const onErrorContainer = Color(0xFF69000B);
-  static const income = Color(0xFFB45149);
-  static const expense = primary;
-  static const success = Color(0xFF248A3D);
-  static const background = Color(0xFFF2F2F7);
+  static const primaryContainer = Color(0xFFEEF2FF);
+  static const onPrimaryContainer = Color(0xFF1D39A8);
+  static const secondary = Color(0xFF5C6475);
+  static const warning = Color(0xFFB45309);
+  static const warningContainer = Color(0xFFFEF3C7);
+  static const onWarningContainer = Color(0xFF78350F);
+  static const error = Color(0xFFDC2626);
+  static const errorContainer = Color(0xFFFEE2E2);
+  static const onErrorContainer = Color(0xFF7F1D1D);
+  static const income = Color(0xFF0E8A6D);
+  static const incomeContainer = Color(0xFFECFDF5);
+  static const expense = Color(0xFF181B24);
+  static const settlement = Color(0xFF5B4BE0);
+  static const onSettlement = Color(0xFFFFFFFF);
+  static const settlementContainer = Color(0xFFF3F1FF);
+  static const success = Color(0xFF15803D);
+  static const successContainer = Color(0xFFECFDF3);
+  static const background = Color(0xFFF4F5F8);
+  static const backdrop = Color(0xFFF3F5FA);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceLow = Color(0xFFFAFAFC);
-  static const surfaceMuted = Color(0xFFECECF1);
-  static const surfaceStrong = Color(0xFFE1E1E7);
-  static const content = Color(0xFF1C1C1E);
-  static const disabledContent = Color(0xFF8E8E93);
-  static const outline = Color(0xFFC7C7CC);
-  static const divider = Color(0xFFD9D9DE);
-  static const inversePrimary = Color(0xFF82C7FF);
+  static const surfaceLow = Color(0xFFFAFBFC);
+  static const surfaceMuted = Color(0xFFF1F3F8);
+  static const surfaceStrong = Color(0xFFE7EBF3);
+  static const content = Color(0xFF181B24);
+  static const disabledContent = Color(0xFF8C95A6);
+  static const outline = Color(0xFFD5DBE8);
+  static const cardBorder = Color(0xFFE5E8F0);
+  static const divider = Color(0xFFE5E8F0);
+  static const inversePrimary = Color(0xFF82A0FF);
 
   static const chartColors = [
-    primary,
-    income,
-    Color(0xFFC7952F),
-    Color(0xFF7D6CB0),
-    Color(0xFFB76490),
-    Color(0xFF3E8F91),
-    Color(0xFF627083),
-    Color(0xFF9A6F4A),
-    Color(0xFF71823F),
+    Color(0xFF2F54EB),
+    Color(0xFF0E8A6D),
+    Color(0xFFD97706),
+    Color(0xFF7C3AED),
+    Color(0xFFDB2777),
+    Color(0xFF0891B2),
+    Color(0xFF64748B),
+    Color(0xFF9A6B46),
   ];
 }
 
@@ -51,6 +59,11 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.expense,
     required this.onIncome,
     required this.onExpense,
+    required this.settlement,
+    required this.onSettlement,
+    required this.settlementContainer,
+    required this.surfaceMuted,
+    required this.cardBorder,
     required this.success,
     required this.info,
     required this.disabledContent,
@@ -62,10 +75,41 @@ class AppColors extends ThemeExtension<AppColors> {
     expense: AppPalette.expense,
     onIncome: AppPalette.onPrimary,
     onExpense: AppPalette.onPrimary,
+    settlement: AppPalette.settlement,
+    onSettlement: AppPalette.onSettlement,
+    settlementContainer: AppPalette.settlementContainer,
+    surfaceMuted: AppPalette.surfaceMuted,
+    cardBorder: AppPalette.cardBorder,
     success: AppPalette.success,
     info: AppPalette.primary,
     disabledContent: AppPalette.disabledContent,
     chartColors: AppPalette.chartColors,
+  );
+
+  /// Reserved for the dark-mode milestone; app.dart does not enable it yet.
+  static const dark = AppColors(
+    income: Color(0xFF34D399),
+    expense: Color(0xFFF3F5F9),
+    onIncome: Color(0xFF0E1117),
+    onExpense: Color(0xFF0E1117),
+    settlement: Color(0xFF9D92FF),
+    onSettlement: Color(0xFF0E1117),
+    settlementContainer: Color(0xFF241F45),
+    surfaceMuted: Color(0xFF1E2532),
+    cardBorder: Color(0xFF262F40),
+    success: Color(0xFF4ADE80),
+    info: Color(0xFF6C8CFF),
+    disabledContent: Color(0xFF647084),
+    chartColors: [
+      Color(0xFF6C8CFF),
+      Color(0xFF34D399),
+      Color(0xFFFBBF24),
+      Color(0xFFA78BFA),
+      Color(0xFFF472B6),
+      Color(0xFF22D3EE),
+      Color(0xFF94A3B8),
+      Color(0xFFD6A97A),
+    ],
   );
 
   static AppColors of(BuildContext context) =>
@@ -75,6 +119,11 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color expense;
   final Color onIncome;
   final Color onExpense;
+  final Color settlement;
+  final Color onSettlement;
+  final Color settlementContainer;
+  final Color surfaceMuted;
+  final Color cardBorder;
   final Color success;
   final Color info;
   final Color disabledContent;
@@ -84,21 +133,29 @@ class AppColors extends ThemeExtension<AppColors> {
 
   Color amount(bool isPositive) => isPositive ? income : expense;
 
-  Color transaction(int type) => type == 1 ? income : expense;
+  Color transaction(int type) => switch (type) {
+    1 => income,
+    2 => settlement,
+    _ => expense,
+  };
 
-  Color onTransaction(int type) => type == 1 ? onIncome : onExpense;
+  Color onTransaction(int type) => switch (type) {
+    1 => onIncome,
+    2 => onSettlement,
+    _ => onExpense,
+  };
 
   // Keep built-in categories distinct within each transaction type.
   static const _categorySlots = {
-    '默认': 8,
-    '交通': 0,
+    '默认': 0,
+    '交通': 1,
     '购物': 3,
     '餐饮': 7,
     '杂费': 6,
     '娱乐': 4,
     '居住': 5,
     '工资': 1,
-    '兼职': 0,
+    '兼职': 2,
     '理财': 2,
     '红包': 4,
     '其他': 6,
@@ -137,6 +194,11 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? expense,
     Color? onIncome,
     Color? onExpense,
+    Color? settlement,
+    Color? onSettlement,
+    Color? settlementContainer,
+    Color? surfaceMuted,
+    Color? cardBorder,
     Color? success,
     Color? info,
     Color? disabledContent,
@@ -146,6 +208,11 @@ class AppColors extends ThemeExtension<AppColors> {
     expense: expense ?? this.expense,
     onIncome: onIncome ?? this.onIncome,
     onExpense: onExpense ?? this.onExpense,
+    settlement: settlement ?? this.settlement,
+    onSettlement: onSettlement ?? this.onSettlement,
+    settlementContainer: settlementContainer ?? this.settlementContainer,
+    surfaceMuted: surfaceMuted ?? this.surfaceMuted,
+    cardBorder: cardBorder ?? this.cardBorder,
     success: success ?? this.success,
     info: info ?? this.info,
     disabledContent: disabledContent ?? this.disabledContent,
@@ -161,6 +228,15 @@ class AppColors extends ThemeExtension<AppColors> {
       expense: Color.lerp(expense, other.expense, t)!,
       onIncome: Color.lerp(onIncome, other.onIncome, t)!,
       onExpense: Color.lerp(onExpense, other.onExpense, t)!,
+      settlement: Color.lerp(settlement, other.settlement, t)!,
+      onSettlement: Color.lerp(onSettlement, other.onSettlement, t)!,
+      settlementContainer: Color.lerp(
+        settlementContainer,
+        other.settlementContainer,
+        t,
+      )!,
+      surfaceMuted: Color.lerp(surfaceMuted, other.surfaceMuted, t)!,
+      cardBorder: Color.lerp(cardBorder, other.cardBorder, t)!,
       success: Color.lerp(success, other.success, t)!,
       info: Color.lerp(info, other.info, t)!,
       disabledContent: Color.lerp(disabledContent, other.disabledContent, t)!,

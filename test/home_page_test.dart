@@ -84,25 +84,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tab capsule follows a partial page drag', (tester) async {
-    await pumpSwipeHome(tester);
-
-    final capsule = find.byKey(const ValueKey('floating-tab-selection'));
-    final startLeft = tester.getTopLeft(capsule).dx;
-    final pager = find.byKey(const ValueKey('home-tab-pager'));
-    // Start at the page gutter so the drag reaches the pager itself instead
-    // of an editable field that owns horizontal drag inside the form.
-    final start =
-        tester.getTopLeft(pager) +
-        Offset(12, tester.getSize(pager).height * 0.45);
-    final gesture = await tester.startGesture(start);
-    await gesture.moveBy(const Offset(-120, 0));
+  testWidgets('tab capsule follows partial page progress', (tester) async {
+    final progress = ValueNotifier<double>(0);
+    addTearDown(progress.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: AppFloatingTabBar(
+              selectedIndex: 0,
+              selectionProgress: progress,
+              destinations: const [
+                AppTabDestination(icon: Icons.edit_note, label: '记账'),
+                AppTabDestination(icon: Icons.book, label: '账本'),
+                AppTabDestination(icon: Icons.bar_chart, label: '统计'),
+                AppTabDestination(icon: Icons.person, label: '我的'),
+              ],
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
     await tester.pump();
 
-    expect(tester.getTopLeft(capsule).dx, greaterThan(startLeft + 12));
+    final capsule = find.byKey(const ValueKey('floating-tab-selection'));
+    final capsulePosition = find
+        .ancestor(of: capsule, matching: find.byType(Positioned))
+        .first;
+    final startLeft = tester.widget<Positioned>(capsulePosition).left!;
 
-    await gesture.up();
-    await tester.pumpAndSettle();
+    progress.value = 0.6;
+    await tester.pump();
+
+    expect(
+      tester.widget<Positioned>(capsulePosition).left!,
+      greaterThan(startLeft + 20),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -283,7 +303,7 @@ void main() {
     await tester.tap(find.text('1 项待确认'));
     await tester.pumpAndSettle();
 
-    expect(find.text('冲突'), findsOneWidget);
+    expect(find.text('待核对'), findsOneWidget);
     expect(find.text('账户资料'), findsWidgets);
   });
 

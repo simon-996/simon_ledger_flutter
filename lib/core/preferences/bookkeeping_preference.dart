@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'preference_scope.dart';
+
 class BookkeepingDraftPreference {
   const BookkeepingDraftPreference._();
 
@@ -9,7 +11,7 @@ class BookkeepingDraftPreference {
 
   static Future<BookkeepingDraft?> read() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
+    final raw = prefs.getString(await PreferenceScope.key(_key));
     if (raw == null || raw.isEmpty) {
       return null;
     }
@@ -23,7 +25,10 @@ class BookkeepingDraftPreference {
 
   static Future<void> write(BookkeepingDraft draft) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(draft.toJson()));
+    await prefs.setString(
+      await PreferenceScope.key(_key),
+      jsonEncode(draft.toJson()),
+    );
   }
 }
 

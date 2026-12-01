@@ -50,7 +50,7 @@ void main() {
     );
 
     expect(find.text('已同步'), findsOneWidget);
-    expect(find.text('冲突 3 项'), findsOneWidget);
-    expect(find.text('冲突 0 项'), findsNothing);
+    expect(find.text('待核对 3 项'), findsOneWidget);
+    expect(find.text('待核对 0 项'), findsNothing);
   });
 }

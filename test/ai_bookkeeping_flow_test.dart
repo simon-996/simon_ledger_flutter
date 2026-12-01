@@ -452,8 +452,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('第 1/2 笔'), findsOneWidget);
-    await tester.ensureVisible(find.text('共同钱包'));
-    await tester.tap(find.text('共同钱包'));
+    await tester.ensureVisible(find.text('共同支出'));
+    await tester.tap(find.text('共同支出'));
     await tester.ensureVisible(find.text('确认记账'));
     await tester.tap(find.text('确认记账'));
     await tester.pumpAndSettle();
@@ -661,7 +661,7 @@ void main() {
     expect(find.text('400'), findsNothing);
     expect(find.text('CNY 400.00'), findsOneWidget);
     expect(find.text('张三垫付'), findsOneWidget);
-    expect(find.text('全体 2 人承担'), findsOneWidget);
+    expect(find.text('全体 2 人分摊'), findsOneWidget);
     expect(find.text('默认均摊 · 约 CNY 200.00/人'), findsOneWidget);
     expect(find.text('展开全部字段'), findsNothing);
     await tester.tap(find.text('确认记账'));
@@ -818,8 +818,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('同意并继续'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('共同钱包'));
-    await tester.tap(find.text('共同钱包'));
+    await tester.ensureVisible(find.text('共同支出'));
+    await tester.tap(find.text('共同支出'));
     await tester.ensureVisible(find.text('确认记账'));
     await tester.tap(find.text('确认记账'));
     await tester.pumpAndSettle();
@@ -890,8 +890,8 @@ void main() {
       await tester.tap(find.text('确认记账'));
       await tester.pumpAndSettle();
       expect(confirmed, isNull);
-      await tester.ensureVisible(find.text('共同钱包'));
-      await tester.tap(find.text('共同钱包'));
+      await tester.ensureVisible(find.text('共同支出'));
+      await tester.tap(find.text('共同支出'));
       await tester.ensureVisible(find.text('确认记账'));
       await tester.tap(find.text('确认记账'));
       await tester.pumpAndSettle();
@@ -1032,8 +1032,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(confirmed, isNull);
 
-    await tester.ensureVisible(find.text('按当前名单确认承担人员'));
-    await tester.tap(find.text('按当前名单确认承担人员'));
+    await tester.ensureVisible(find.text('按当前名单确认分摊成员'));
+    await tester.tap(find.text('按当前名单确认分摊成员'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('确认记账'));
     await tester.tap(find.text('确认记账'));
@@ -1098,8 +1098,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(confirmed, isNull);
 
-    await tester.ensureVisible(find.text('我确认改为等额分摊'));
-    await tester.tap(find.text('我确认改为等额分摊'));
+    await tester.ensureVisible(find.text('我确认改为均摊'));
+    await tester.tap(find.text('我确认改为均摊'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('确认记账'));
     await tester.tap(find.text('确认记账'));
@@ -1670,7 +1670,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('原承担人'), findsWidgets);
+    expect(find.textContaining('原分摊成员'), findsWidgets);
     expect(find.textContaining('原付款人'), findsWidgets);
     expect(find.textContaining('已失效'), findsNothing);
     await tester.tap(find.text('确认记账'));
@@ -1827,8 +1827,8 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '金额'), '20');
     queue.releaseFirst.complete();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('共同钱包'));
-    await tester.tap(find.text('共同钱包'));
+    await tester.ensureVisible(find.text('共同支出'));
+    await tester.tap(find.text('共同支出'));
     await tester.tap(find.text('确认记账'));
     await tester.pumpAndSettle();
     expect(saved?.amount, 20);

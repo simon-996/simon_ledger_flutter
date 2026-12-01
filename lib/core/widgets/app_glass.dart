@@ -15,7 +15,7 @@ class AppBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppPalette.background,
+      color: AppPalette.backdrop,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -37,7 +37,7 @@ class _AmbientBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = AppPalette.background);
+    canvas.drawRect(rect, Paint()..color = AppPalette.backdrop);
 
     void blob(Offset center, double radius, Color color) {
       final paint = Paint()
@@ -52,23 +52,28 @@ class _AmbientBackdropPainter extends CustomPainter {
 
     blob(
       Offset(size.width * 0.08, -size.height * 0.02),
-      math.max(size.width, size.height) * 0.58,
-      AppPalette.primary.withValues(alpha: 0.12),
+      math.max(size.width, size.height) * 0.62,
+      AppPalette.primary.withValues(alpha: 0.20),
     );
     blob(
       Offset(size.width * 1.02, size.height * 0.08),
-      math.max(size.width, size.height) * 0.48,
-      const Color(0xFFFFC2A8).withValues(alpha: 0.09),
+      math.max(size.width, size.height) * 0.5,
+      const Color(0xFF38BDF8).withValues(alpha: 0.16),
     );
     blob(
       Offset(size.width * -0.02, size.height * 0.88),
-      math.max(size.width, size.height) * 0.52,
-      const Color(0xFF9BE7D0).withValues(alpha: 0.07),
+      math.max(size.width, size.height) * 0.56,
+      const Color(0xFF0E8A6D).withValues(alpha: 0.12),
+    );
+    blob(
+      Offset(size.width * 0.72, size.height * 0.56),
+      math.max(size.width, size.height) * 0.58,
+      const Color(0xFF818CF8).withValues(alpha: 0.16),
     );
     blob(
       Offset(size.width * 0.62, size.height * 0.38),
       math.max(size.width, size.height) * 0.56,
-      Colors.white.withValues(alpha: 0.38),
+      Colors.white.withValues(alpha: 0.34),
     );
   }
 
@@ -106,27 +111,7 @@ class AppGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
     final baseTint = tint ?? Colors.white;
-    final highlight = showHighlight
-        ? Positioned(
-            top: 0,
-            left: borderRadius * 1.2,
-            right: borderRadius * 1.2,
-            child: IgnorePointer(
-              child: Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0),
-                      Colors.white.withValues(alpha: 0.9),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          )
-        : const SizedBox.shrink();
+    final highContrast = MediaQuery.highContrastOf(context);
 
     return Container(
       margin: margin,
@@ -135,7 +120,7 @@ class AppGlassSurface extends StatelessWidget {
         boxShadow: shadow
             ? [
                 BoxShadow(
-                  color: const Color(0xFF1C1C1E).withValues(alpha: 0.10),
+                  color: AppPalette.content.withValues(alpha: 0.10),
                   blurRadius: 32,
                   spreadRadius: -10,
                   offset: const Offset(0, 14),
@@ -159,21 +144,25 @@ class AppGlassSurface extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  baseTint.withValues(alpha: 0.78),
-                  baseTint.withValues(alpha: 0.52),
+                  baseTint.withValues(alpha: highContrast ? 0.94 : 0.56),
+                  baseTint.withValues(alpha: highContrast ? 0.94 : 0.34),
                 ],
               ),
               borderRadius: radius,
-              border: Border.all(
-                color:
-                    borderColor ??
-                    Colors.white.withValues(alpha: 0.64),
-                width: 0.8,
-              ),
             ),
             child: Stack(
               children: [
-                highlight,
+                if (showHighlight)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: AppSpecularRimPainter(
+                          borderRadius: borderRadius,
+                          borderColor: borderColor,
+                        ),
+                      ),
+                    ),
+                  ),
                 Padding(padding: padding, child: child),
               ],
             ),
@@ -181,6 +170,162 @@ class AppGlassSurface extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// iOS 26-style transparent crystal lens used for every selection state.
+///
+/// It deliberately does not paint a solid tint: the parent glass, page and
+/// ambient lights remain visible through the lens. Only the child icon and
+/// label switch to the interaction primary color.
+class AppLiquidLens extends StatelessWidget {
+  const AppLiquidLens({
+    super.key,
+    required this.child,
+    this.selected = true,
+    this.borderRadius = 999,
+    this.padding = EdgeInsets.zero,
+    this.margin = EdgeInsets.zero,
+  });
+
+  final Widget child;
+  final bool selected;
+  final double borderRadius;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
+    final radius = BorderRadius.circular(borderRadius);
+
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      curve: const Cubic(0.22, 1, 0.36, 1),
+      margin: margin,
+      padding: padding,
+      foregroundDecoration: selected
+          ? BoxDecoration(
+              borderRadius: radius,
+              gradient: RadialGradient(
+                center: const Alignment(0.82, 0.9),
+                radius: 0.85,
+                colors: [
+                  AppPalette.primary.withValues(alpha: 0.12),
+                  AppPalette.primary.withValues(alpha: 0),
+                ],
+              ),
+            )
+          : null,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: selected
+            ? RadialGradient(
+                center: const Alignment(-0.4, -0.7),
+                radius: 0.95,
+                colors: highContrast
+                    ? [
+                        Colors.white.withValues(alpha: 0.96),
+                        Colors.white.withValues(alpha: 0.88),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.80),
+                        Colors.white.withValues(alpha: 0.20),
+                        Colors.white.withValues(alpha: 0.44),
+                      ],
+                stops: highContrast ? null : const [0, 0.55, 1],
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppPalette.surface.withValues(alpha: 0.36),
+                  AppPalette.surface.withValues(alpha: 0.22),
+                ],
+              ),
+        border: Border.all(
+          color: selected
+              ? Colors.white.withValues(alpha: 0.96)
+              : AppPalette.cardBorder.withValues(alpha: 0.72),
+          width: selected ? 1.2 : 0.8,
+        ),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: AppPalette.primary.withValues(alpha: 0.13),
+                  blurRadius: 18,
+                  spreadRadius: -5,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: AppPalette.content.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A 360° diagonal specular rim: bright top-left, dim middle, soft bottom-right
+/// reflection and a hairline dark inner edge for crystal thickness.
+class AppSpecularRimPainter extends CustomPainter {
+  const AppSpecularRimPainter({required this.borderRadius, this.borderColor});
+
+  final double borderRadius;
+  final Color? borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outer = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(borderRadius),
+    );
+    final inner = RRect.fromRectAndRadius(
+      Rect.fromLTWH(1.4, 1.4, size.width - 2.8, size.height - 2.8),
+      Radius.circular(math.max(0, borderRadius - 1.4)),
+    );
+
+    final shader = ui.Gradient.sweep(
+      size.center(Offset.zero) - Offset(0, size.height * 0.18),
+      [
+        Colors.white.withValues(alpha: 0.96),
+        Colors.white.withValues(alpha: 0.18),
+        Colors.white.withValues(alpha: 0.62),
+        Colors.white.withValues(alpha: 0.96),
+      ],
+      const [0, 0.36, 0.72, 1],
+      TileMode.clamp,
+      math.pi * 0.75,
+      math.pi * 2.0,
+    );
+
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..shader = shader
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    canvas.drawRRect(
+      inner,
+      Paint()
+        ..color = borderColor ?? Colors.black.withValues(alpha: 0.06)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant AppSpecularRimPainter oldDelegate) {
+    return oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.borderColor != borderColor;
   }
 }
 

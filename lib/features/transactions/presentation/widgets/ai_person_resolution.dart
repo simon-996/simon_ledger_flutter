@@ -29,7 +29,7 @@ class AiPersonResolution extends StatelessWidget {
       ...people.where((person) => suggested.contains(person.uuid)),
       ...people.where((person) => !suggested.contains(person.uuid)),
     ];
-    final role = match.role == 'payer' ? '付款人' : '承担人';
+    final role = match.role == 'payer' ? '付款人' : '分摊成员';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(

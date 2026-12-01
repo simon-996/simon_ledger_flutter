@@ -76,7 +76,7 @@ class AppTheme {
       outline: AppPalette.outline,
       outlineVariant: AppPalette.divider,
       surfaceTint: Colors.transparent,
-      shadow: const Color(0xFF1C1C1E),
+      shadow: AppPalette.content,
     );
 
     final textTheme = base.textTheme
@@ -210,14 +210,14 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppPalette.surface.withValues(alpha: 0.88),
+        color: AppPalette.surface.withValues(alpha: 0.54),
         surfaceTintColor: Colors.transparent,
-        shadowColor: const Color(0xFF1C1C1E),
+        shadowColor: AppPalette.content,
         elevation: 0,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLarge),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.62)),
+          side: BorderSide(color: AppPalette.cardBorder.withValues(alpha: 0.9)),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -264,14 +264,14 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.72),
+        fillColor: AppPalette.surface.withValues(alpha: 0.72),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
-        border: _inputBorder(Colors.white.withValues(alpha: 0.5)),
-        enabledBorder: _inputBorder(Colors.white.withValues(alpha: 0.5)),
-        focusedBorder: _inputBorder(AppPalette.primary.withValues(alpha: 0.45)),
+        border: _inputBorder(AppPalette.cardBorder),
+        enabledBorder: _inputBorder(AppPalette.cardBorder),
+        focusedBorder: _inputBorder(AppPalette.primary.withValues(alpha: 0.55)),
         errorBorder: _inputBorder(AppPalette.error.withValues(alpha: 0.55)),
         focusedErrorBorder: _inputBorder(AppPalette.error),
         labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
@@ -285,12 +285,18 @@ class AppTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
+          elevation: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected) ? 3 : 0;
+          }),
+          shadowColor: WidgetStateProperty.all(
+            AppPalette.content.withValues(alpha: 0.14),
+          ),
           side: WidgetStateProperty.all(BorderSide.none),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return AppPalette.surface;
+              return AppPalette.surface.withValues(alpha: 0.88);
             }
-            return Colors.white.withValues(alpha: 0.42);
+            return AppPalette.surface.withValues(alpha: 0.34);
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
@@ -318,9 +324,9 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white.withValues(alpha: 0.52),
+          backgroundColor: AppPalette.surface.withValues(alpha: 0.52),
           foregroundColor: AppPalette.primary,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.62)),
+          side: BorderSide(color: AppPalette.cardBorder),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
@@ -356,7 +362,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.white.withValues(alpha: 0.62),
+        backgroundColor: AppPalette.surface.withValues(alpha: 0.58),
         disabledColor: colorScheme.surfaceContainerHigh,
         labelStyle: TextStyle(
           color: colorScheme.onSurface,
@@ -367,10 +373,13 @@ class AppTheme {
           color: AppPalette.primary,
           fontWeight: emphasisWeight,
         ),
-        selectedColor: AppPalette.primary.withValues(alpha: 0.14),
+        selectedColor: AppPalette.surface.withValues(alpha: 0.9),
         checkmarkColor: AppPalette.primary,
+        shadowColor: AppPalette.primary.withValues(alpha: 0.18),
+        elevation: 0,
+        pressElevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        side: BorderSide.none,
+        side: BorderSide(color: AppPalette.cardBorder.withValues(alpha: 0.8)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       bottomSheetTheme: BottomSheetThemeData(

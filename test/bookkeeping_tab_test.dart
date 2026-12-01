@@ -123,7 +123,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('旅行账本'), findsOneWidget);
     expect(find.textContaining(ledger.displayCode), findsNothing);
-    expect(find.textContaining('本地'), findsWidgets);
+    expect(find.textContaining('本机'), findsWidgets);
     expect(find.byIcon(Icons.event_outlined), findsOneWidget);
 
     final context = tester.element(find.byType(BookkeepingTab));

@@ -10,6 +10,7 @@ import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_glass.dart';
+import '../../../../core/widgets/app_floating_tab_bar.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../../../conflicts/presentation/widgets/conflict_entry_widgets.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
@@ -110,6 +111,81 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
         setState(() {});
       },
     );
+    final wideLayout = MediaQuery.sizeOf(context).width >= 900;
+    final headerField = wideLayout
+        ? Row(
+            children: [
+              Expanded(child: searchField),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                key: const ValueKey('ledger-inline-create'),
+                onPressed: widget.onCreate,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('新建账本'),
+              ),
+            ],
+          )
+        : searchField;
+
+    Widget buildCard(
+      int index, {
+      bool allowReorder = true,
+      bool allowSwipe = true,
+    }) {
+      final ledger = visibleLedgers[index];
+      final stats =
+          widget.ledgerStats[ledger.uuid] ??
+          {'expense': 0.0, 'income': 0.0, 'balance': 0.0};
+      final syncStatus = ref.watch(ledgerSyncStatusProvider(ledger.uuid));
+      final conflictCount = ref.watch(ledgerConflictCountProvider(ledger.uuid));
+      final operation = _ledgerOperations[ledger.uuid];
+      final isBusy = operation != null;
+      final delayMs = (index < 6 ? index : 6) * 45;
+      final card = AppAnimatedEntry(
+        delay: Duration(milliseconds: delayMs),
+        child: _LedgerCard(
+          ledger: ledger,
+          income: stats['income'] ?? 0,
+          expense: stats['expense'] ?? 0,
+          balance: stats['balance'] ?? 0,
+          peopleById: peopleById,
+          isCloudMode: isCloudMode,
+          index: index,
+          syncStatus: syncStatus,
+          conflictCount: conflictCount,
+          operation: operation,
+          onTap: () => widget.onTap(ledger),
+          onEdit: () => widget.onEdit(ledger),
+          onShare: () => _shareLedger(ledger),
+          onSync: () => _syncLedger(ledger),
+          canReorder: allowReorder && !searching && visibleLedgers.length > 1,
+          canEdit: ledger.canManageSettings,
+          canShare: isCloudMode && ledger.canInviteMembers,
+          canRemove: ledger.canRemoveFromList,
+          onRemove: () => _confirmDelete(ledger),
+          canSync:
+              isCloudMode &&
+              (ledger.isGuestLocal || syncStatus.value?.hasPending == true),
+        ),
+      );
+
+      final canSwipe =
+          allowSwipe &&
+          widget.enableSwipeActions &&
+          !isBusy &&
+          ledger.canRemoveFromList;
+      if (!canSwipe) {
+        return KeyedSubtree(key: ValueKey(ledger.uuid), child: card);
+      }
+
+      return Dismissible(
+        key: ValueKey(ledger.uuid),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (direction) => _confirmDelete(ledger),
+        background: _DeleteBackground(),
+        child: card,
+      );
+    }
 
     if (visibleLedgers.isEmpty) {
       return Column(
@@ -122,7 +198,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
               AppTheme.pagePadding,
               8,
             ),
-            child: searchField,
+            child: headerField,
           ),
           Expanded(
             child: AppEmptyState(
@@ -143,20 +219,58 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
       );
     }
 
+    if (wideLayout) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pagePadding,
+              18,
+              AppTheme.pagePadding,
+              8,
+            ),
+            child: headerField,
+          ),
+          Expanded(
+            child: GridView.builder(
+              key: const ValueKey('ledger-wide-grid'),
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.pagePadding,
+                0,
+                AppTheme.pagePadding,
+                24,
+              ),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisExtent: 260,
+              ),
+              itemCount: visibleLedgers.length,
+              itemBuilder: (context, index) =>
+                  buildCard(index, allowReorder: false, allowSwipe: false),
+            ),
+          ),
+        ],
+      );
+    }
+
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       header: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [searchField],
+          children: [headerField],
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppTheme.pagePadding,
         18,
         AppTheme.pagePadding,
-        96,
+        MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint
+            ? 24
+            : AppFloatingTabBar.occupiedHeight(context) + 16,
       ),
       itemCount: visibleLedgers.length,
       onReorderItem: (oldIndex, newIndex) {
@@ -181,60 +295,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
           child: child,
         );
       },
-      itemBuilder: (context, index) {
-        final ledger = visibleLedgers[index];
-        final stats =
-            widget.ledgerStats[ledger.uuid] ??
-            {'expense': 0.0, 'income': 0.0, 'balance': 0.0};
-        final syncStatus = ref.watch(ledgerSyncStatusProvider(ledger.uuid));
-        final conflictCount = ref.watch(
-          ledgerConflictCountProvider(ledger.uuid),
-        );
-        final operation = _ledgerOperations[ledger.uuid];
-        final isBusy = operation != null;
-        final delayMs = (index < 6 ? index : 6) * 45;
-        final card = AppAnimatedEntry(
-          delay: Duration(milliseconds: delayMs),
-          child: _LedgerCard(
-            ledger: ledger,
-            income: stats['income'] ?? 0,
-            expense: stats['expense'] ?? 0,
-            balance: stats['balance'] ?? 0,
-            peopleById: peopleById,
-            isCloudMode: isCloudMode,
-            index: index,
-            syncStatus: syncStatus,
-            conflictCount: conflictCount,
-            operation: operation,
-            onTap: () => widget.onTap(ledger),
-            onEdit: () => widget.onEdit(ledger),
-            onShare: () => _shareLedger(ledger),
-            onSync: () => _syncLedger(ledger),
-            canReorder: !searching && visibleLedgers.length > 1,
-            canEdit: ledger.canManageSettings,
-            canShare: isCloudMode && ledger.canInviteMembers,
-            canRemove: ledger.canRemoveFromList,
-            onRemove: () => _confirmDelete(ledger),
-            canSync:
-                isCloudMode &&
-                (ledger.isGuestLocal || syncStatus.value?.hasPending == true),
-          ),
-        );
-
-        final canSwipe =
-            widget.enableSwipeActions && !isBusy && ledger.canRemoveFromList;
-        if (!canSwipe) {
-          return KeyedSubtree(key: ValueKey(ledger.uuid), child: card);
-        }
-
-        return Dismissible(
-          key: ValueKey(ledger.uuid),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (direction) => _confirmDelete(ledger),
-          background: _DeleteBackground(),
-          child: card,
-        );
-      },
+      itemBuilder: (context, index) => buildCard(index),
     );
   }
 
@@ -337,8 +398,8 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
         ledger.isLocalOnly
             ? '账本已删除'
             : isLeaveAction
-            ? '已退出账本，将同步到云端'
-            : '账本已在本机删除，将同步到云端',
+            ? '已退出账本，将同步到多端'
+            : '账本已在本机删除，将同步到多端',
       );
     }
 
@@ -458,7 +519,7 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
         ? '本机账本'
         : isLeaveAction
         ? '共享账本'
-        : '云端账本';
+        : '多端账本';
     final description = isLeaveAction
         ? '退出后，该账本不会再显示在你的账本列表中；其他成员和账本历史数据不会受到影响。'
         : isLocalOnly
@@ -839,7 +900,7 @@ class _LedgerCard extends StatelessWidget {
                                         if (isCloudSynced)
                                           const _MetaChip(
                                             text: '已同步',
-                                            tooltip: '账本数据已同步至云端',
+                                            tooltip: '账本数据已同步至多端',
                                           ),
                                         LedgerConflictChip(
                                           count: conflictCount,
@@ -1354,7 +1415,7 @@ class _LedgerInfoDialog extends StatelessWidget {
               _LedgerInfoRow(
                 label: '存储方式',
                 child: Text(
-                  ledger.isLocalOnly ? '本机存储' : '云端同步',
+                  ledger.isLocalOnly ? '本机存储' : '多端同步',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: AppTheme.headingWeight,
                   ),

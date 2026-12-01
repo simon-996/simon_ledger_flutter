@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/preferences/preference_scope.dart';
 import '../../../../core/utils/transaction_date.dart';
 
 class StatisticsDatePreference {
@@ -14,7 +15,9 @@ class StatisticsDatePreference {
 
   static Future<StatisticsDatePreference?> read(String ledgerUuid) async {
     final preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString('statistics.date.$ledgerUuid');
+    final raw = preferences.getString(
+      await PreferenceScope.key('statistics.date.$ledgerUuid'),
+    );
     if (raw == null) return null;
     try {
       final data = jsonDecode(raw) as Map<String, dynamic>;
@@ -37,7 +40,7 @@ class StatisticsDatePreference {
   Future<void> write(String ledgerUuid) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(
-      'statistics.date.$ledgerUuid',
+      await PreferenceScope.key('statistics.date.$ledgerUuid'),
       jsonEncode({
         'month': month.toIso8601String(),
         'mode': mode,

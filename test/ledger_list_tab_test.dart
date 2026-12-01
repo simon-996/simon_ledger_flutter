@@ -817,7 +817,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('已退出账本，将同步到云端'), findsOneWidget);
+    expect(find.text('已退出账本，将同步到多端'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
   });
 
@@ -922,6 +922,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('本机账本'), findsOneWidget);
-    expect(find.text('冲突 1 项'), findsOneWidget);
+    expect(find.text('待核对 1 项'), findsOneWidget);
   });
 }

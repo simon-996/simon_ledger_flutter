@@ -6,6 +6,7 @@ import '../../../../core/models/money.dart';
 import '../../../../core/models/person.dart';
 import '../../../../core/services/ai_draft_queue.dart';
 import '../../../../core/services/ai_draft_readiness.dart';
+import '../../../../core/widgets/app_components.dart';
 
 class AiDraftSummary extends StatefulWidget {
   const AiDraftSummary({
@@ -88,7 +89,7 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
 
   String get _payerLabel {
     if (_draft.type == 1) return '无需付款';
-    if (_draft.paymentMode == 'SHARED_POOL') return '共同钱包';
+    if (_draft.paymentMode == 'SHARED_POOL') return '共同支出';
     if (_draft.paymentMode != 'PERSON_PAID') return '待选择付款方式';
     final payer = widget.people
         .where((person) => person.uuid == _draft.payerPersonUuid)
@@ -97,7 +98,7 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
   }
 
   String get _participantsLabel {
-    if (_draft.participantScope == 'UNKNOWN') return '待确认承担人员';
+    if (_draft.participantScope == 'UNKNOWN') return '待确认分摊成员';
     final names = _draft.personUuids
         .map(
           (uuid) => widget.people
@@ -110,15 +111,15 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
     if (_draft.participantScope == 'ALL') {
       final allPeopleCount = widget.people.length;
       return names.length == allPeopleCount
-          ? '全体 $allPeopleCount 人承担'
-          : '全体 $allPeopleCount 人中 ${names.length} 人承担';
+          ? '全体 $allPeopleCount 人分摊'
+          : '全体 $allPeopleCount 人中 ${names.length} 人分摊';
     }
-    if (names.isEmpty) return '待选择承担人员';
-    return names.length == 1 ? '${names.single}承担' : '${names.join('、')}承担';
+    if (names.isEmpty) return '待选择分摊成员';
+    return names.length == 1 ? '${names.single}分摊' : '${names.join('、')}分摊';
   }
 
   String? get _splitLabel {
-    if (_draft.splitMode != 'EQUAL') return '原文包含非等额分摊 · 需处理';
+    if (_draft.splitMode != 'EQUAL') return '原文包含非均摊 · 需处理';
     if (_draft.personUuids.isEmpty) return null;
     final raw = widget.item.amountInput?.trim();
     if (aiDraftAmountError(_draft.amount, amountInput: raw) != null) {
@@ -233,7 +234,7 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                   _summaryField(
                     context,
                     field: 'participants',
-                    label: '承担人员',
+                    label: '分摊成员',
                     value: _participantsLabel,
                   ),
                   if (_splitLabel != null)
@@ -375,35 +376,63 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
     required String label,
     required String value,
     bool multiline = false,
-  }) => InkWell(
-    key: ValueKey('ai-summary-edit-$field'),
-    onTap: widget.busy ? null : () => widget.onEdit(field),
-    borderRadius: BorderRadius.circular(10),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        crossAxisAlignment: multiline
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+  }) {
+    final blocked = _blockers.contains(field);
+    final colorScheme = Theme.of(context).colorScheme;
+    return AppSectionCard(
+      key: ValueKey('ai-summary-card-$field'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
+      color: blocked
+          ? colorScheme.errorContainer.withValues(alpha: 0.34)
+          : null,
+      borderColor: blocked ? colorScheme.error.withValues(alpha: 0.34) : null,
+      child: InkWell(
+        key: ValueKey('ai-summary-edit-$field'),
+        onTap: widget.busy ? null : () => widget.onEdit(field),
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              crossAxisAlignment: multiline
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: blocked
+                          ? colorScheme.onErrorContainer
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: blocked ? FontWeight.w600 : null,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      color: blocked ? colorScheme.onErrorContainer : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: blocked
+                      ? colorScheme.onErrorContainer
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
-          Expanded(child: Text(value)),
-          const SizedBox(width: 8),
-          Icon(
-            Icons.edit_outlined,
-            size: 16,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

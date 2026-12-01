@@ -487,8 +487,8 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                                           paidByPerson:
                                               _payerPersonUuid != null,
                                           description: _payerPersonUuid == null
-                                              ? '谁付款 · 共同钱包'
-                                              : '谁付款 · 选择垫付人',
+                                              ? '谁付款 · 共同支出'
+                                              : '谁付款 · 选择垫付成员',
                                           onChanged: (paidByPerson) {
                                             setState(() {
                                               if (paidByPerson) {
@@ -507,7 +507,7 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                                     ),
                                     AppSectionHeader(
                                       title: _transactionType == 0
-                                          ? '谁承担'
+                                          ? '谁分摊'
                                           : '谁收款',
                                       trailing: TextButton(
                                         onPressed: () {
@@ -734,7 +734,7 @@ class _EditSheetHeader extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '${ledger.name} · ${ledger.isLocalOnly ? '本地保存' : '云端同步'}',
+                '${ledger.name} · ${ledger.isLocalOnly ? '本机账本' : '多端同步'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(

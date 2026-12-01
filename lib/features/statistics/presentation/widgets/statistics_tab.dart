@@ -17,6 +17,7 @@ import '../../../ledgers/presentation/screens/ledger_dashboard_page.dart';
 import 'transaction_date_controls.dart';
 import 'statistics_date_preference.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_floating_tab_bar.dart';
 import '../../../../core/widgets/currency_widgets.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
@@ -566,7 +567,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
                               child: Text(
-                                _transactionType == 0 ? '人员承担' : '人员收入',
+                                _transactionType == 0 ? '人员分摊' : '人员收入',
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
@@ -741,7 +742,15 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                       );
                     },
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          MediaQuery.sizeOf(context).width >=
+                              AppTheme.navigationBreakpoint
+                          ? 24
+                          : AppFloatingTabBar.occupiedHeight(context) + 16,
+                    ),
+                  ),
                 ],
               );
             },
@@ -1173,10 +1182,11 @@ class _SummaryMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -1185,7 +1195,7 @@ class _SummaryMetric extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
+              color: colorScheme.onSurfaceVariant,
               fontWeight: AppTheme.headingWeight,
             ),
           ),
@@ -1196,6 +1206,7 @@ class _SummaryMetric extends StatelessWidget {
             child: Text(
               value,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: color,
                 fontWeight: AppTheme.emphasisWeight,
               ),
             ),

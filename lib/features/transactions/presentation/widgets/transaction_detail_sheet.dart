@@ -259,7 +259,7 @@ class _TransactionDetailSheetState
                                     : Icons.person_outline_rounded,
                                 '支出方式',
                                 payer == null
-                                    ? '共同钱包'
+                                    ? '共同支出'
                                     : '${payer.avatar} ${payer.name} 代付',
                               ),
                             ],
@@ -280,8 +280,7 @@ class _TransactionDetailSheetState
                       ),
                       const SizedBox(height: 16),
                       AppSectionHeader(
-                        title:
-                            '${transaction.type == 0 ? '使用人员' : '参与人员'} (${transaction.personUuids.length}人)',
+                        title: '参与人 (${transaction.personUuids.length}人)',
                       ),
                       const SizedBox(height: 10),
                       if (splitError != null) Text(splitError),

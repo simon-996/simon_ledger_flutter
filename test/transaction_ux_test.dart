@@ -396,7 +396,7 @@ void main() {
     await tester.ensureVisible(find.text('全选'));
     await tester.tap(find.text('全选'));
     await tester.pumpAndSettle();
-    expect(find.text('共同钱包付款 · 2 人承担'), findsOneWidget);
+    expect(find.text('共同支出付款 · 2 人分摊'), findsOneWidget);
     await tester.ensureVisible(find.text('收入'));
     await tester.tap(find.text('收入'));
     await tester.pumpAndSettle();

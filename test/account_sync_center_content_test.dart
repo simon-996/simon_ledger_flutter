@@ -171,7 +171,7 @@ void main() {
       ),
     );
 
-    expect(find.text('冲突 2'), findsOneWidget);
+    expect(find.text('待核对 2'), findsOneWidget);
     expect(find.text('处理'), findsOneWidget);
     expect(find.text('已同步'), findsOneWidget);
 

@@ -45,7 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('冲突'), findsOneWidget);
+    expect(find.text('待核对'), findsOneWidget);
     expect(find.text('账户资料'), findsWidgets);
     expect(find.text('家庭账本'), findsOneWidget);
     expect(find.text('流水 · 早餐'), findsOneWidget);

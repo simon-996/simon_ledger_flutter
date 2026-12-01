@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'preference_scope.dart';
+
 class StatisticsPreference {
   const StatisticsPreference({
     this.ledgerUuid,
@@ -19,7 +21,7 @@ class StatisticsPreference {
 
   static Future<StatisticsPreference?> read() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
+    final raw = prefs.getString(await PreferenceScope.key(_key));
     if (raw == null || raw.isEmpty) return null;
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) return null;
@@ -34,7 +36,7 @@ class StatisticsPreference {
   static Future<void> write(StatisticsPreference preference) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-      _key,
+      await PreferenceScope.key(_key),
       jsonEncode({
         'ledgerUuid': preference.ledgerUuid,
         'timeFilter': preference.timeFilter,

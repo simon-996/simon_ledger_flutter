@@ -24,10 +24,7 @@ import '../providers/transaction_provider.dart';
 import 'transaction_form_components.dart';
 import 'ai_bookkeeping_flow.dart';
 
-String _recentTransactionDateTime(
-  DateTime dateTime,
-  String datePrecision,
-) {
+String _recentTransactionDateTime(DateTime dateTime, String datePrecision) {
   final local = dateTime.toLocal();
   if (TransactionDatePrecision.isDay(datePrecision)) {
     return '${local.month}月${local.day}日';
@@ -568,7 +565,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      showDragHandle: false,
       isDismissible: false,
       enableDrag: false,
       builder: (context) => AnimatedPadding(
@@ -851,12 +848,6 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                       'category-header-$_transactionType',
                                     ),
                                     title: '分类',
-                                    trailing: Icon(
-                                      _transactionType == 0
-                                          ? Icons.trending_down_rounded
-                                          : Icons.trending_up_rounded,
-                                      color: colorScheme.primary,
-                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -959,8 +950,8 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                                   _payerPersonUuid != null,
                                               description:
                                                   _payerPersonUuid == null
-                                                  ? '谁付款 · 共同钱包'
-                                                  : '谁付款 · 选择垫付人',
+                                                  ? '谁付款 · 共同支出'
+                                                  : '谁付款 · 选择垫付成员',
                                               onChanged: (paidByPerson) {
                                                 _setAndPersist(() {
                                                   if (paidByPerson) {
@@ -980,7 +971,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                         ),
                                         AppSectionHeader(
                                           title: _transactionType == 0
-                                              ? '谁承担'
+                                              ? '谁分摊'
                                               : '谁收款',
                                           trailing: TextButton(
                                             onPressed: () {
@@ -1170,7 +1161,12 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                 curve: AppMotion.standard,
                 padding: EdgeInsets.only(bottom: keyboardLift),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    8,
+                    18,
+                    12 + navigationReserve,
+                  ),
                   child: AppAnimatedSwitcher(
                     child: selectedLedger == null
                         ? TransactionSaveButton(
@@ -1503,7 +1499,7 @@ class _QuickEntryHeader extends StatelessWidget {
                     if (ledger != null) ...[
                       const SizedBox(height: 2),
                       Text(
-                        '${currencyCode ?? 'CNY'} · ${ledger!.isLocalOnly ? '本地保存' : '云端同步'}',
+                        '${currencyCode ?? 'CNY'} · ${ledger!.isLocalOnly ? '本机账本' : '多端同步'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(

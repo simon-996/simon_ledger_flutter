@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'preference_scope.dart';
+
 class TransactionCategoryPreference {
   const TransactionCategoryPreference._();
 
@@ -22,20 +24,27 @@ class TransactionCategoryPreference {
 
   static Future<TransactionCategorySet> read() async {
     final prefs = await SharedPreferences.getInstance();
+    final expenseScope = await PreferenceScope.key(expenseKey);
+    final incomeScope = await PreferenceScope.key(incomeKey);
+    final recentExpenseScope = await PreferenceScope.key(recentExpenseKey);
+    final recentIncomeScope = await PreferenceScope.key(recentIncomeKey);
     final expenseBase = _merge(
       defaultExpenseCategories,
-      prefs.getStringList(expenseKey),
+      prefs.getStringList(expenseScope),
     );
     final incomeBase = _merge(
       defaultIncomeCategories,
-      prefs.getStringList(incomeKey),
+      prefs.getStringList(incomeScope),
     );
     return TransactionCategorySet(
       expense: _orderByRecent(
         expenseBase,
-        prefs.getStringList(recentExpenseKey),
+        prefs.getStringList(recentExpenseScope),
       ),
-      income: _orderByRecent(incomeBase, prefs.getStringList(recentIncomeKey)),
+      income: _orderByRecent(
+        incomeBase,
+        prefs.getStringList(recentIncomeScope),
+      ),
     );
   }
 
@@ -49,8 +58,10 @@ class TransactionCategoryPreference {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final key = transactionType == 1 ? incomeKey : expenseKey;
-    final recentKey = _recentKey(transactionType);
+    final key = await PreferenceScope.key(
+      transactionType == 1 ? incomeKey : expenseKey,
+    );
+    final recentKey = await PreferenceScope.key(_recentKey(transactionType));
     final defaults = transactionType == 1
         ? defaultIncomeCategories
         : defaultExpenseCategories;
@@ -74,7 +85,11 @@ class TransactionCategoryPreference {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await _writeRecent(prefs, _recentKey(transactionType), normalized);
+    await _writeRecent(
+      prefs,
+      await PreferenceScope.key(_recentKey(transactionType)),
+      normalized,
+    );
     return read();
   }
 
