@@ -13,7 +13,7 @@
 | **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[x]` |
 | **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[x]` |
 | **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[x]` |
-| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装正式包，补齐真机体验、AI 文字/语音/OCR 实测并更新记录 | `[ ]` 阻塞：当前无物理真机与 AI 密钥 |
+| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装全量包，临时借用服务器 AI Key（仅内存注入）跑完真机与 AI 实测并重打最终包 | `[ ]` 待执行：连接物理真机后临时借用服务器 AI Key（仅内存注入）跑完 R5，全量 APK 打包 |
 | **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 按顺序等待 R5 |
 
 ### 执行记录（2026-12-01）
@@ -26,6 +26,7 @@
 - `R5` 阻塞：`adb devices -l` 仅有 `emulator-5554`，Windows 也未发现物理 Android 设备；本机未配置 AI 供应商密钥。真机与 AI 打卡表仍未执行。
 - `R6` 未开始：按手册顺序等待 `R5` 完成，未操作生产数据库与服务。
 - 2026-12-01 Web 字体修复（不发布生产）：阻断 `gstatic` 时 `厦门旅行` / `桂林阳朔` 缺字已复现；改为同域 UI 子集 + 独立 family 全量回退后，已打开列表在字体就绪后无需刷新恢复。最终镜像 `simon-ledger-web:final` 已复测普通刷新和浏览器回退；物理真机仍无设备。详见 `docs/reviews/2026-12-01-web-font-recovery-verification.md`。生产未部署。
+- 分支收拢（2026-12-01）：`feat/web-startup-optimization`（Web 启动加载、Brotli 预压缩、`NotoSansSCFull` 缺字修复与原生端 OTF 字体隔离）已收拢合并回 `master` 并清理临时 worktree；之前 17:24 构建的 67.5 MB 旧 APK 已过期，`R5` / `R6` 均须基于最新 `master` 重新构建全量 APK。
 
 ---
 
@@ -295,20 +296,72 @@ git push origin master
 
 模拟器已经跑通了核心记账/结清/分享链路，但上线前必须在 **1 台真实的 Android 手机** 上跑完以下补测项。
 
-### 1. 准备真机与正式签名包
-1. 手机开启「开发者选项 → USB 调试」，用数据线连电脑，在电脑允许调试弹框，终端运行：
+> **⚠️ 安全与打包铁律（做 R5 前先读两遍）**
+> 1. **密钥绝不落盘、绝不打印**：从服务器临时借用的 AI 密钥（`DEEPSEEK_API_KEY`、`TENCENT_ASR_SECRET_ID`、`TENCENT_ASR_SECRET_KEY`，以及可选的 `TENCENT_OCR_SECRET_ID` / `TENCENT_OCR_SECRET_KEY`）**只能注入当前终端进程内存**，严禁写入任何文件（含 `application-dev.yml`、脚本、文档、截图）、严禁在终端或聊天回复里打印明文、严禁提交 Git；R5 测完立即停服务并关闭该终端。
+> 2. **统一全量通用 APK 打包**：发版与测试均直接使用 `flutter build apk --release` 打全量通用包，**不要加 `--split-per-abi`**。
+
+### 1. 准备真机、临时内存注入 AI Key 与安装测试包
+
+#### 1.1 连接物理真机并建立 USB 端口转发
+1. 手机开启「开发者选项 → USB 调试」，用数据线连电脑，在手机上点「允许 USB 调试」。终端执行：
    ```bash
-   adb devices
+   adb devices -l
    ```
-   确认列表里出现了真机设备号（不能只有 `emulator-5554`）。
-2. 确认 `simon_ledger_flutter/android/key.properties` 文件存在且配置了正式签名密钥（缺失时 release 构建会主动报错阻断）。
-3. 打正式发布包并安装到真机：
+   确认列表里出现了真实手机的 `<真机序列号>`（不能只有 `emulator-5554`）。
+2. 建立 USB 反向端口转发，让真机通过数据线直接访问电脑上的 `127.0.0.1:18080`（无需折腾局域网防火墙）：
+   ```bash
+   adb -s <真机序列号> reverse tcp:18080 tcp:18080
+   ```
+
+#### 1.2 临时从服务器读取 AI Key 到当前终端内存，启动本机 API 与后台
+1. 确认本机 MySQL（已执行到 `011`）和 Redis 已正常启动。
+2. 在一个**专用的独立终端窗口**里，通过 SSH 从生产服务器运行中的 API 容器（或生产环境配置）把 AI 环境变量直接读取到当前会话内存中，**只做布尔值非空检查，绝不打印密钥明文**：
+   - PowerShell 示例（根据服务器实际容器名替换 `<容器名>`，或从对应环境变量读取）：
+     ```powershell
+     $env:DEEPSEEK_API_KEY = (ssh root@simon996.com "docker exec <容器名> printenv DEEPSEEK_API_KEY").Trim()
+     $env:TENCENT_ASR_SECRET_ID = (ssh root@simon996.com "docker exec <容器名> printenv TENCENT_ASR_SECRET_ID").Trim()
+     $env:TENCENT_ASR_SECRET_KEY = (ssh root@simon996.com "docker exec <容器名> printenv TENCENT_ASR_SECRET_KEY").Trim()
+     # 若服务器单独配了 OCR 密钥，也一并读取（未单独配置时后端会自动复用 ASR 密钥）：
+     $env:TENCENT_OCR_SECRET_ID = (ssh root@simon996.com "docker exec <容器名> printenv TENCENT_OCR_SECRET_ID 2>/dev/null || true").Trim()
+     $env:TENCENT_OCR_SECRET_KEY = (ssh root@simon996.com "docker exec <容器名> printenv TENCENT_OCR_SECRET_KEY 2>/dev/null || true").Trim()
+
+     # 只校验是否非空，严禁 echo/Write-Output 打印明文
+     "DEEPSEEK=$([bool]$env:DEEPSEEK_API_KEY) ASR_ID=$([bool]$env:TENCENT_ASR_SECRET_ID) ASR_KEY=$([bool]$env:TENCENT_ASR_SECRET_KEY)"
+     ```
+   - bash 示例（如在 Git Bash / WSL 中操作）：
+     ```bash
+     export DEEPSEEK_API_KEY="$(ssh root@simon996.com "docker exec <容器名> printenv DEEPSEEK_API_KEY" | tr -d '\r\n')"
+     export TENCENT_ASR_SECRET_ID="$(ssh root@simon996.com "docker exec <容器名> printenv TENCENT_ASR_SECRET_ID" | tr -d '\r\n')"
+     export TENCENT_ASR_SECRET_KEY="$(ssh root@simon996.com "docker exec <容器名> printenv TENCENT_ASR_SECRET_KEY" | tr -d '\r\n')"
+     export TENCENT_OCR_SECRET_ID="$(ssh root@simon996.com "docker exec <容器名> printenv TENCENT_OCR_SECRET_ID 2>/dev/null || true" | tr -d '\r\n')"
+     export TENCENT_OCR_SECRET_KEY="$(ssh root@simon996.com "docker exec <容器名> printenv TENCENT_OCR_SECRET_KEY 2>/dev/null || true" | tr -d '\r\n')"
+
+     test -n "$DEEPSEEK_API_KEY" && test -n "$TENCENT_ASR_SECRET_ID" && test -n "$TENCENT_ASR_SECRET_KEY" && echo "AI keys loaded in memory"
+     ```
+3. 在**同一个终端窗口**内启动本机后端 API，并确认健康：
+   ```bash
+   cd simon-ledger-api
+   mvn spring-boot:run
+   ```
+   另开一个普通终端验证本机 API 已启动：
+   ```bash
+   curl -sS http://127.0.0.1:18080/api/health
+   ```
+4. 如需在后台给测试账号开 AI 白名单、看今日用量与测全局熔断，另开终端启动本机管理后台（默认连本机或配置 `VITE_API_BASE_URL=http://127.0.0.1:18080`）：
+   ```bash
+   cd simon-ledger-admin
+   npm run dev
+   ```
+
+#### 1.3 构建「R5 真机连本机测试用」全量 APK 并安装
+1. 确认 `simon_ledger_flutter/android/key.properties` 文件存在且配置了正式签名密钥（缺失时 release 构建会主动报错阻断）。
+2. 构建**全量通用 APK**（不加 `--split-per-abi`）并装到真机：
    ```bash
    cd simon_ledger_flutter
-   flutter build apk --release
-   adb install -r build/app/outputs/flutter-apk/app-release.apk
+   flutter build apk --release --dart-define=API_BASE_URL=http://127.0.0.1:18080
+   adb -s <真机序列号> install -r build/app/outputs/flutter-apk/app-release.apk
    ```
-   *(注：如果要先连本机调试后端测真机+AI，可用 `--dart-define=API_BASE_URL=http://<你电脑局域网IP>:18080`；**正式发给亲友的 APK 千万不要加这个参数**，保持默认指向 `https://ledger-api.simon996.com`。)*
+   > ⚠️ **重要提醒**：这个包打了 `--dart-define=API_BASE_URL=http://127.0.0.1:18080`，**仅用于本机联调 R5 验收，绝对不能对外分发！** R5 测完后必须在第 3 步重新构建不带该参数的最终正式全量包。
 
 ### 2. 真机 + AI 逐项打卡清单
 
@@ -320,14 +373,29 @@ git push origin master
 | **R5.4** | 断网记账 → 联网自动同步 | 打开飞行模式记 1 笔支出（立即成功并显示待同步），关闭飞行模式后自动同步上云，另一台设备刷新可见 | `[ ]` |
 | **R5.5** | 成员治理与退群/踢人 | 群主移除一名成员后，该成员手里原有的旧邀请链接立刻失效；测试群主转让后原群主可正常退出账本；验证 `viewer` 成员既看不到编辑按钮、强行调接口也会报 403 | `[ ]` |
 | **R5.6** | 冲突解决中心 | 两台设备断网同时修改同一笔流水，先后联网触发 409 冲突，进冲突中心选「使用云端」或「保留本机」，列表与统计立即刷新正确 | `[ ]` |
-| **R5.7** | AI 文字 + 语音 + 小票 OCR（需真密钥+白名单） | 后台给测试号开 AI 白名单后：输入 `昨天打车两百五，吃饭180，我付的` 准确识别 `250` 和 `180`；按住录音说完转写成功；拍一张小票/选相册账单图 OCR 成功进草稿队列；在管理后台看到今日用量上升，打开「全局熔断开关」后 App 提示维护中、关闭后恢复 | `[ ]` |
+| **R5.7** | AI 文字 + 语音 + 小票 OCR（临时借用服务器密钥 + 本机后台开白名单） | 后台给测试号开 AI 白名单后：输入 `昨天打车两百五，吃饭180，我付的` 准确识别 `250` 和 `180`；按住录音说完转写成功；拍一张小票/选相册账单图 OCR 成功进草稿队列；在管理后台看到今日用量上升，打开「全局熔断开关」后 App 提示维护中、关闭后恢复 | `[ ]` |
 
-### 3. 更新验证文档
-跑完后，把真机型号、系统版本和验收结果更新到：
-- 根目录 `android-verification/README.md`
-- `simon_ledger_flutter/docs/b2-smoke-evidence.md`
+### 3. R5 收尾清理、重打最终正式全量 APK 并更新文档（进入 R6 前必做！）
 
-然后在 `simon_ledger_flutter` 提交并推送文档更新（`docs: update physical android verification results`）。
+1. **清理临时密钥与进程**：
+   - 在运行本机 `simon-ledger-api` 的终端按 `Ctrl+C` 停止后端，并**直接关闭那个加载了临时 AI Key 环境变量的终端窗口**，确保内存中无密钥残留；
+   - 分别检查三个仓库 `git status -sb`，确认没有任何密钥文件或临时配置落盘。
+2. **移除 USB 端口转发**：
+   ```bash
+   adb -s <真机序列号> reverse --remove-all
+   ```
+3. **重新构建最终对外发布的正式全量通用 APK**（**不带** `--dart-define=API_BASE_URL`，**不拆 ABI**，默认指向 `https://ledger-api.simon996.com`）：
+   ```bash
+   cd simon_ledger_flutter
+   flutter build apk --release
+   ```
+   确认 `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk` 已重新生成且签名 SHA-256 与 `web/.well-known/assetlinks.json` 一致。
+4. **更新并提交验证文档**：把真机型号、系统版本和 `R5.1`–`R5.7` 实测结果更新到：
+   - 根目录 `android-verification/README.md`
+   - `simon_ledger_flutter/docs/b2-smoke-evidence.md`
+   - 本手册顶部状态栏与执行记录
+
+   然后在 `simon_ledger_flutter` 提交并推送文档更新（`docs: update physical android verification results`），确认三仓干净后再进入 `R6`。
 
 ---
 
@@ -397,18 +465,23 @@ git push origin master
 
 ### 步骤 4：部署 Flutter Web
 
-1. 在 `simon_ledger_flutter` 构建发布包并打包构建镜像（使用仓库内 `Dockerfile` 和 `nginx.conf`）：
+1. 在 `simon_ledger_flutter` 构建发布包，并**必须使用仓库内 `Dockerfile` 和 `nginx.conf` 构建 Docker 镜像**（`Dockerfile` 会自动执行 `__WEB_BUILD_ID__` 占位符替换以及 `.br` 预压缩；**绝不能把裸 `build/web` 直接拷进旧版 Nginx 容器**）：
    ```bash
    cd simon_ledger_flutter
    flutter build web --release
+   docker build -t simon-ledger-web:release .
    ```
-2. 部署容器后，**务必用两条 `curl -I` 命令验收关键配置**：
+2. 部署容器后，**务必用下面几条 `curl` 命令验收关键配置**：
    ```bash
    # 1. 验证核心入口文件禁止缓存（响应头必须看到 Cache-Control: no-cache, no-store, must-revalidate）
    curl -I https://ledger.simon996.com/flutter_bootstrap.js
    curl -I https://ledger.simon996.com/index.html
 
-   # 2. 验证 Android App Links 文件直出 200 JSON（绝不能返回 301/302 或 404）
+   # 2. 验证 Brotli 预压缩与字体响应类型（响应头应包含 Content-Encoding: br，字体 Content-Type 为 font/otf）
+   curl -I -H "Accept-Encoding: br" https://ledger.simon996.com/main.dart.js
+   curl -I -H "Accept-Encoding: br" https://ledger.simon996.com/assets/fonts/NotoSansSC-Regular.otf
+
+   # 3. 验证 Android App Links 文件直出 200 JSON（绝不能返回 301/302 或 404）
    curl -i https://ledger.simon996.com/.well-known/assetlinks.json
    ```
    核对 `assetlinks.json` 里的 `sha256_cert_fingerprints` 与正式 APK 签名证书指纹一致（可用 `keytool -list -v -keystore <你的keystore文件>` 核对）。
@@ -417,11 +490,11 @@ git push origin master
 
 ### 步骤 5：分发 Android 正式 APK
 
-1. 使用任务 `R5` 构建好的**不带自定义局域网 `API_BASE_URL` 的正式签名包** `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`。
+1. 使用任务 `R5` 第 3 步重新构建好的**最终正式全量通用 APK**（`simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`，**不带** `--dart-define=API_BASE_URL`，**不加** `--split-per-abi`），先通过 `adb -s <真机序列号> install -r simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk` 覆盖掉真机上 R5 连本机测试的包。
 2. 装到手机上做最后 2 分钟联网回归：
-   - 打开 App 查看「我的」或关于信息确认版本号正确；
+   - 打开 App 查看「我的」或关于信息确认版本号为 `2.1.0+12`；
    - 在微信或浏览器里点击一条 `https://ledger.simon996.com/invite/{code}` 邀请链接，验证能直接唤起 Simon Ledger App 打开邀请确认页；
-   - 用正式账号登录、新建一条云端测试流水并删除，确认线上 API 读写无报错。
+   - 用正式账号登录、新建一条云端测试流水并删除，确认线上 API 读写无报错，确认无误后再把该全量 APK 发给亲友。
 
 ---
 
