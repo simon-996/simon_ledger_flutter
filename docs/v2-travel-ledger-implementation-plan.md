@@ -15,9 +15,10 @@
   - `T1.5`（`simon_ledger_flutter` 提交 `25a609c`）：登录用户新建账本默认「云端同步 + 本机缓存」，关闭开关可建纯本机账本；本地优先落盘后立即刷新列表，并后台调用 `syncCoordinator.syncLedger` 上传，断网保持「待同步」。
   - `T1.6`（`simon_ledger_flutter` 提交 `3eed480`）：落地「方案 A · 冷静靛蓝」全部 Token 与深色底稿，`AppLiquidLens` 透明水晶透镜覆盖底栏、侧栏、收支/付款/币种/分类选中态；`AppSectionCard` 改为 0.74→0.54 白玻璃并支持高对比模式；`Scaffold extendBody` 与四主 Tab 底部留白统一；宽屏隐藏 FAB、账本列表改为双列并内嵌「新建账本」；AI 摘要与问题卡卡片化；偏好 Key 按账号 UUID 隔离；全局术语统一为「个人垫付 / 参与人 / 本机账本 / 均摊 / 待核对 / 多端同步」。
   - `T1.7`（`simon_ledger_flutter` 提交 `496800b`）：记账页取消自动聚焦、金额/币种 70/30 布局、付款人前置、单人账本折叠、保存渐隐、撤销回填；账本详情实时账本、顶栏「记一笔」与分享菜单；统计两行筛选、月度柱状图、结清视角、汇率更新入口；冲突相同业务字段静默采用、批量以多端为准、待同步总数含个人资料与排队冲突、退出登录未同步警告、隐藏空云导入卡、取消切前台读剪贴板。
+  - `T1.8`（`simon-ledger-api` 提交 `30417e5` + `simon-ledger-admin` 提交 `08ffa06`）：AI 授权二次确认与处理中状态、移动端授权区换行布局；`joinedCount` 只统计非群主且有效活跃账本，审计日志补 IP；中文动作映射、删除页复制 UUID 与禁用原因提示、错误重试、骨架屏动画、warning 黄色标签与对比度提升。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
-  - Milestone 1 剩余：`T1.8`
+  - Milestone 1 剩余：无
   - Milestone 2：`T2.1 → T2.2 → T2.3 → T2.4 → T2.5`
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
@@ -401,8 +402,8 @@
   - `simon-ledger-api` 跑 `mvn test`（补充验证 `joinedCount` 不包含自有账本的测试）。
   - `simon-ledger-admin` 跑 `npm run lint && npm test && npm run build`（同步更新 `UsersPage.test.tsx` 验证点击授权先出确认框、确认后才发请求）。
 - **怎么样才算做好（DoD）**：
-  - [ ] 三个命令 `lint / test / build` 全部通过，浏览器 375px 手机宽度与 1440px 桌面宽度下 `UsersPage` 均无重叠破版。
-  - [ ] 拥有 1 本 solo 账本的用户在后台正确显示 `拥有 1 · 加入 0`。
+  - [x] 三个命令 `lint / test / build` 全部通过，浏览器 375px 手机宽度与 1440px 桌面宽度下 `UsersPage` 均无重叠破版。
+  - [x] 拥有 1 本 solo 账本的用户在后台正确显示 `拥有 1 · 加入 0`。
 
 ---
 
