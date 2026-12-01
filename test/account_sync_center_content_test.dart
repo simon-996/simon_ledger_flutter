@@ -519,6 +519,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('退出登录'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('账号操作'), findsNothing);
     final logoutButton = find.widgetWithText(OutlinedButton, '退出登录');

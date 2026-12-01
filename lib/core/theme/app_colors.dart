@@ -39,6 +39,30 @@ abstract final class AppPalette {
   static const divider = Color(0xFFE5E8F0);
   static const inversePrimary = Color(0xFF82A0FF);
 
+  // Dark palette keeps the same hierarchy while avoiding pure-black/white
+  // blocks: deep navy surfaces, cool text and a brighter interaction indigo.
+  static const darkPrimary = Color(0xFF6C8CFF);
+  static const darkOnPrimary = Color(0xFF0E1117);
+  static const darkPrimaryContainer = Color(0xFF1D2A55);
+  static const darkOnPrimaryContainer = Color(0xFFDCE3FF);
+  static const darkSecondary = Color(0xFFA7B0C0);
+  static const darkBackground = Color(0xFF0E1117);
+  static const darkBackdrop = Color(0xFF0A0F17);
+  static const darkSurface = Color(0xFF161B24);
+  static const darkSurfaceLow = Color(0xFF111720);
+  static const darkSurfaceMuted = Color(0xFF1E2532);
+  static const darkSurfaceStrong = Color(0xFF232C3B);
+  static const darkContent = Color(0xFFF3F5F9);
+  static const darkOutline = Color(0xFF3A465B);
+  static const darkCardBorder = Color(0xFF262F40);
+  static const darkDivider = Color(0xFF262F40);
+  static const darkError = Color(0xFFF87171);
+  static const darkErrorContainer = Color(0xFF3A161A);
+  static const darkOnErrorContainer = Color(0xFFFECACA);
+  static const darkWarning = Color(0xFFFBBF24);
+  static const darkWarningContainer = Color(0xFF3A2A10);
+  static const darkOnWarningContainer = Color(0xFFFDE68A);
+
   static const chartColors = [
     Color(0xFF2F54EB),
     Color(0xFF0E8A6D),
@@ -86,7 +110,7 @@ class AppColors extends ThemeExtension<AppColors> {
     chartColors: AppPalette.chartColors,
   );
 
-  /// Reserved for the dark-mode milestone; app.dart does not enable it yet.
+  /// Dark-mode domain palette enabled by `AppTheme.darkTheme`.
   static const dark = AppColors(
     income: Color(0xFF34D399),
     expense: Color(0xFFF3F5F9),

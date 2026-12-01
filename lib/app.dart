@@ -4,11 +4,13 @@ import 'package:app_links/app_links.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/providers.dart';
 import 'core/network/friendly_error.dart';
+import 'core/preferences/theme_mode_preference.dart';
 import 'core/services/invite_link_service.dart';
 import 'core/services/profile_sync_service.dart';
 import 'core/theme/app_theme.dart';
@@ -178,8 +180,15 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.lightTheme,
-      builder: (context, child) =>
-          AppBackdrop(child: child ?? const SizedBox.shrink()),
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ref.watch(themeModeProvider),
+      builder: (context, child) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          child: AppBackdrop(child: child ?? const SizedBox.shrink()),
+        );
+      },
       routes: {
         '/': (context) => const HomePage(),
         '/account': (context) => const HomePage(initialIndex: 3),

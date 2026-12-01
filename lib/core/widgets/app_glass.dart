@@ -14,14 +14,15 @@ class AppBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return ColoredBox(
-      color: AppPalette.backdrop,
+      color: dark ? AppPalette.darkBackdrop : AppPalette.backdrop,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const RepaintBoundary(
+          RepaintBoundary(
             child: IgnorePointer(
-              child: CustomPaint(painter: _AmbientBackdropPainter()),
+              child: CustomPaint(painter: _AmbientBackdropPainter(dark: dark)),
             ),
           ),
           child,
@@ -32,12 +33,17 @@ class AppBackdrop extends StatelessWidget {
 }
 
 class _AmbientBackdropPainter extends CustomPainter {
-  const _AmbientBackdropPainter();
+  const _AmbientBackdropPainter({required this.dark});
+
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = AppPalette.backdrop);
+    canvas.drawRect(
+      rect,
+      Paint()..color = dark ? AppPalette.darkBackdrop : AppPalette.backdrop,
+    );
 
     void blob(Offset center, double radius, Color color) {
       final paint = Paint()
@@ -50,35 +56,39 @@ class _AmbientBackdropPainter extends CustomPainter {
       canvas.drawCircle(center, radius, paint);
     }
 
+    final primary = dark ? AppPalette.darkPrimary : AppPalette.primary;
     blob(
       Offset(size.width * 0.08, -size.height * 0.02),
       math.max(size.width, size.height) * 0.62,
-      AppPalette.primary.withValues(alpha: 0.20),
+      primary.withValues(alpha: dark ? 0.16 : 0.20),
     );
     blob(
       Offset(size.width * 1.02, size.height * 0.08),
       math.max(size.width, size.height) * 0.5,
-      const Color(0xFF38BDF8).withValues(alpha: 0.16),
+      const Color(0xFF38BDF8).withValues(alpha: dark ? 0.10 : 0.16),
     );
     blob(
       Offset(size.width * -0.02, size.height * 0.88),
       math.max(size.width, size.height) * 0.56,
-      const Color(0xFF0E8A6D).withValues(alpha: 0.12),
+      const Color(0xFF0E8A6D).withValues(alpha: dark ? 0.08 : 0.12),
     );
     blob(
       Offset(size.width * 0.72, size.height * 0.56),
       math.max(size.width, size.height) * 0.58,
-      const Color(0xFF818CF8).withValues(alpha: 0.16),
+      const Color(0xFF818CF8).withValues(alpha: dark ? 0.12 : 0.16),
     );
     blob(
       Offset(size.width * 0.62, size.height * 0.38),
       math.max(size.width, size.height) * 0.56,
-      Colors.white.withValues(alpha: 0.34),
+      (dark ? AppPalette.darkSurface : Colors.white).withValues(
+        alpha: dark ? 0.30 : 0.34,
+      ),
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _AmbientBackdropPainter oldDelegate) =>
+      oldDelegate.dark != dark;
 }
 
 /// Frosted glass surface with a hairline specular edge. Use it sparingly:
@@ -110,7 +120,9 @@ class AppGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
-    final baseTint = tint ?? Colors.white;
+    final colorScheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final baseTint = tint ?? (dark ? AppPalette.darkSurface : Colors.white);
     final highContrast = MediaQuery.highContrastOf(context);
 
     return Container(
@@ -120,13 +132,15 @@ class AppGlassSurface extends StatelessWidget {
         boxShadow: shadow
             ? [
                 BoxShadow(
-                  color: AppPalette.content.withValues(alpha: 0.10),
+                  color: (dark ? Colors.black : AppPalette.content).withValues(
+                    alpha: dark ? 0.32 : 0.10,
+                  ),
                   blurRadius: 32,
                   spreadRadius: -10,
                   offset: const Offset(0, 14),
                 ),
                 BoxShadow(
-                  color: AppPalette.primary.withValues(alpha: 0.05),
+                  color: colorScheme.primary.withValues(alpha: 0.05),
                   blurRadius: 22,
                   spreadRadius: -12,
                   offset: const Offset(0, 6),
@@ -197,7 +211,12 @@ class AppLiquidLens extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(borderRadius);
+    final selectedHighlight = dark
+        ? AppPalette.darkSurfaceStrong
+        : Colors.white;
 
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -213,8 +232,8 @@ class AppLiquidLens extends StatelessWidget {
                 center: const Alignment(0.82, 0.9),
                 radius: 0.85,
                 colors: [
-                  AppPalette.primary.withValues(alpha: 0.12),
-                  AppPalette.primary.withValues(alpha: 0),
+                  colorScheme.primary.withValues(alpha: dark ? 0.20 : 0.12),
+                  colorScheme.primary.withValues(alpha: 0),
                 ],
               ),
             )
@@ -227,13 +246,13 @@ class AppLiquidLens extends StatelessWidget {
                 radius: 0.95,
                 colors: highContrast
                     ? [
-                        Colors.white.withValues(alpha: 0.96),
-                        Colors.white.withValues(alpha: 0.88),
+                        selectedHighlight.withValues(alpha: 0.96),
+                        selectedHighlight.withValues(alpha: 0.88),
                       ]
                     : [
-                        Colors.white.withValues(alpha: 0.80),
-                        Colors.white.withValues(alpha: 0.20),
-                        Colors.white.withValues(alpha: 0.44),
+                        selectedHighlight.withValues(alpha: dark ? 0.92 : 0.80),
+                        selectedHighlight.withValues(alpha: dark ? 0.30 : 0.20),
+                        selectedHighlight.withValues(alpha: dark ? 0.56 : 0.44),
                       ],
                 stops: highContrast ? null : const [0, 0.55, 1],
               )
@@ -241,26 +260,32 @@ class AppLiquidLens extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  AppPalette.surface.withValues(alpha: 0.36),
-                  AppPalette.surface.withValues(alpha: 0.22),
+                  (dark ? AppPalette.darkSurface : AppPalette.surface)
+                      .withValues(alpha: 0.36),
+                  (dark ? AppPalette.darkSurface : AppPalette.surface)
+                      .withValues(alpha: 0.22),
                 ],
               ),
         border: Border.all(
           color: selected
-              ? Colors.white.withValues(alpha: 0.96)
-              : AppPalette.cardBorder.withValues(alpha: 0.72),
+              ? (dark
+                  ? colorScheme.primary.withValues(alpha: 0.62)
+                  : Colors.white.withValues(alpha: 0.96))
+              : (dark ? AppPalette.darkCardBorder : AppPalette.cardBorder)
+                  .withValues(alpha: 0.72),
           width: selected ? 1.2 : 0.8,
         ),
         boxShadow: selected
             ? [
                 BoxShadow(
-                  color: AppPalette.primary.withValues(alpha: 0.13),
+                  color: colorScheme.primary.withValues(alpha: 0.13),
                   blurRadius: 18,
                   spreadRadius: -5,
                   offset: const Offset(0, 6),
                 ),
                 BoxShadow(
-                  color: AppPalette.content.withValues(alpha: 0.06),
+                  color: (dark ? Colors.black : AppPalette.content)
+                      .withValues(alpha: dark ? 0.18 : 0.06),
                   blurRadius: 10,
                   spreadRadius: -4,
                   offset: const Offset(0, 2),
@@ -276,10 +301,15 @@ class AppLiquidLens extends StatelessWidget {
 /// A 360° diagonal specular rim: bright top-left, dim middle, soft bottom-right
 /// reflection and a hairline dark inner edge for crystal thickness.
 class AppSpecularRimPainter extends CustomPainter {
-  const AppSpecularRimPainter({required this.borderRadius, this.borderColor});
+  const AppSpecularRimPainter({
+    required this.borderRadius,
+    this.borderColor,
+    this.dark = false,
+  });
 
   final double borderRadius;
   final Color? borderColor;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -295,10 +325,10 @@ class AppSpecularRimPainter extends CustomPainter {
     final shader = ui.Gradient.sweep(
       size.center(Offset.zero) - Offset(0, size.height * 0.18),
       [
-        Colors.white.withValues(alpha: 0.96),
-        Colors.white.withValues(alpha: 0.18),
-        Colors.white.withValues(alpha: 0.62),
-        Colors.white.withValues(alpha: 0.96),
+        Colors.white.withValues(alpha: dark ? 0.30 : 0.96),
+        Colors.white.withValues(alpha: dark ? 0.06 : 0.18),
+        Colors.white.withValues(alpha: dark ? 0.16 : 0.62),
+        Colors.white.withValues(alpha: dark ? 0.30 : 0.96),
       ],
       const [0, 0.36, 0.72, 1],
       TileMode.clamp,
@@ -325,7 +355,8 @@ class AppSpecularRimPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant AppSpecularRimPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.borderColor != borderColor;
+        oldDelegate.borderColor != borderColor ||
+        oldDelegate.dark != dark;
   }
 }
 

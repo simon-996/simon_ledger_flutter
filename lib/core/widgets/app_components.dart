@@ -897,12 +897,12 @@ class AppSectionCard extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: highContrast
                       ? [
-                          AppPalette.surface.withValues(alpha: 0.94),
-                          AppPalette.surface.withValues(alpha: 0.94),
+                          colorScheme.surface.withValues(alpha: 0.94),
+                          colorScheme.surface.withValues(alpha: 0.94),
                         ]
                       : [
-                          AppPalette.surface.withValues(alpha: 0.74),
-                          AppPalette.surface.withValues(alpha: 0.54),
+                          colorScheme.surface.withValues(alpha: 0.74),
+                          colorScheme.surface.withValues(alpha: 0.54),
                         ],
                 )
               : null,
@@ -933,7 +933,10 @@ class AppSectionCard extends StatelessWidget {
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: AppSpecularRimPainter(borderRadius: radius),
+                    painter: AppSpecularRimPainter(
+                      borderRadius: radius,
+                      dark: colorScheme.brightness == Brightness.dark,
+                    ),
                   ),
                 ),
               ),
@@ -1084,13 +1087,13 @@ class AppPersonBalanceCard extends StatelessWidget {
     return _AnimatedTapSurface(
       color: isSelected
           ? colorScheme.primary.withValues(alpha: 0.12)
-          : Colors.white.withValues(alpha: 0.62),
+          : colorScheme.surface.withValues(alpha: 0.62),
       borderRadius: 18,
       borderSide: BorderSide(
         width: isSelected ? 1.2 : 0.8,
         color: isSelected
             ? colorScheme.primary.withValues(alpha: 0.55)
-            : Colors.white.withValues(alpha: 0.7),
+            : colorScheme.outlineVariant.withValues(alpha: 0.7),
       ),
       onTap: onTap,
       child: SizedBox(

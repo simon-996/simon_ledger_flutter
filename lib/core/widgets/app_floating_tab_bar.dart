@@ -241,8 +241,8 @@ class _FloatingTabItem extends StatelessWidget {
                           child: Container(
                             width: 7,
                             height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppPalette.error,
+                            decoration: BoxDecoration(
+                              color: colorScheme.error,
                               shape: BoxShape.circle,
                             ),
                           ),

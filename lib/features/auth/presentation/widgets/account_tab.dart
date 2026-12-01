@@ -7,6 +7,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/models/local_profile.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/preferences/auth_welcome_preference.dart';
+import '../../../../core/preferences/theme_mode_preference.dart';
 import '../../../../core/services/cloud_import_service.dart';
 import '../../../../core/services/profile_sync_service.dart';
 import '../../../../core/services/sync_overview_service.dart';
@@ -22,6 +23,7 @@ import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../providers/auth_provider.dart';
 import '../screens/account_security_page.dart';
+import '../screens/appearance_settings_page.dart';
 
 class AccountTab extends ConsumerWidget {
   const AccountTab({super.key});
@@ -79,6 +81,8 @@ class _SignedInPanel extends ConsumerWidget {
         const SizedBox(height: 16),
         const _SyncCenterCard(),
         const SizedBox(height: 16),
+        const _AppearanceSettingsCard(),
+        const SizedBox(height: 16),
         const _JoinInviteCard(),
         const SizedBox(height: 16),
         const _CloudImportCard(),
@@ -91,8 +95,51 @@ class _SignedInPanel extends ConsumerWidget {
   }
 }
 
-class _AccountSecurityCard extends StatelessWidget {
-  const _AccountSecurityCard();
+class _AppearanceSettingsCard extends ConsumerWidget {
+  const _AppearanceSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    final label = switch (mode) {
+      ThemeMode.light => '浅色',
+      ThemeMode.dark => '深色',
+      ThemeMode.system => '跟随系统',
+    };
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          key: const ValueKey('account-appearance-entry'),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: Icon(Icons.contrast_rounded, color: colorScheme.primary),
+          title: const Text(
+            '外观设置',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text('深色模式 · 当前$label'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => const AppearanceSettingsPage(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountSecurityCard extends StatelessWidget {  const _AccountSecurityCard();
 
   @override
   Widget build(BuildContext context) {
@@ -636,12 +683,15 @@ class _SyncCountChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.58),
+        color: colorScheme.surface.withValues(alpha: 0.58),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.62),
+        ),
       ),
       child: Text(
         '$label $count',

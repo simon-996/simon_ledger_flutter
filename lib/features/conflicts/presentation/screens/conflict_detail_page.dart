@@ -708,6 +708,7 @@ List<_FieldDescriptor> _descriptors(ConflictEntityType type) {
       _FieldDescriptor('baseCurrencyCode', '本位币'),
       _FieldDescriptor('exchangeRateToCny', '人民币汇率'),
       _FieldDescriptor('currencyRatesToCny', '各币种手动汇率'),
+      _FieldDescriptor('customCategories', '共享自定义分类'),
       _FieldDescriptor('deleted', '删除状态'),
     ],
     ConflictEntityType.member => const [
@@ -774,6 +775,21 @@ String _displayValue(
         : entries
               .map((entry) => '1 ${entry.key} = ${entry.value} CNY')
               .join('\n');
+  }
+  if (key == 'customCategories' && value is Map) {
+    String names(Object? raw) => raw is Iterable
+        ? raw
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .join('、')
+        : '';
+    final expense = names(value['expense']);
+    final income = names(value['income']);
+    if (expense.isEmpty && income.isEmpty) return '无自定义分类';
+    return [
+      if (expense.isNotEmpty) '支出：$expense',
+      if (income.isNotEmpty) '收入：$income',
+    ].join('\n');
   }
   if (key == 'payerPersonUuid' || key == 'linkedUserUuid') {
     return identityLabels[value.toString()] ??

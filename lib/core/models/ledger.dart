@@ -17,6 +17,53 @@ class Ledger {
   /// Latest manually configured rates. Original transaction amounts never change.
   Map<String, double> currencyRatesToCny = {};
 
+  /// Ledger-scoped categories shared with every member of a cloud ledger.
+  ///
+  /// Only user additions live here; built-in categories stay in code and are
+  /// merged at display time so existing ledgers keep working after upgrades.
+  Map<String, List<String>> customCategories = {
+    'expense': <String>[],
+    'income': <String>[],
+  };
+
+  List<String> customCategoriesFor(int transactionType) {
+    if (transactionType == 2) return const [];
+    final key = transactionType == 1 ? 'income' : 'expense';
+    return List.unmodifiable(customCategories[key] ?? const <String>[]);
+  }
+
+  void replaceCustomCategories(int transactionType, List<String> categories) {
+    if (transactionType == 2) return;
+    final key = transactionType == 1 ? 'income' : 'expense';
+    customCategories = {
+      ...customCategories,
+      key: normalizeCategoryNames(categories),
+    };
+  }
+
+  static List<String> normalizeCategoryNames(Iterable<String> values) {
+    final result = <String>[];
+    for (final raw in values) {
+      final name = raw.trim();
+      if (name.isEmpty || result.contains(name)) continue;
+      result.add(name);
+    }
+    return result;
+  }
+
+  static Map<String, List<String>> decodeCustomCategories(Object? value) {
+    final result = <String, List<String>>{'expense': [], 'income': []};
+    if (value is! Map) return result;
+    for (final type in const ['expense', 'income']) {
+      final raw = value[type];
+      if (raw is! List) continue;
+      result[type] = normalizeCategoryNames(
+        raw.map((item) => item?.toString() ?? ''),
+      );
+    }
+    return result;
+  }
+
   Map<String, double> get effectiveCurrencyRatesToCny {
     final rates = decodeCurrencyRates(currencyRatesToCny);
     final base = baseCurrencyCode.trim().toUpperCase();
