@@ -61,6 +61,8 @@ void main() {
     expect(find.text('复制邀请码'), findsOneWidget);
     expect(find.text('复制邀请链接'), findsOneWidget);
     expect(find.text('复制全部信息'), findsOneWidget);
+    expect(find.byKey(const ValueKey('invite-system-share')), findsOneWidget);
+    expect(find.text('系统分享'), findsOneWidget);
     expect(find.text('重新生成'), findsOneWidget);
     expect(find.text('生成邀请码'), findsNothing);
 

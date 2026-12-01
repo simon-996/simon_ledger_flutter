@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/common/gallery_launcher.dart';
 import '../../../../core/common/image_saver.dart';
 import '../../../../core/di/providers.dart';
@@ -11,6 +14,7 @@ import '../../../../core/models/person_transaction_stats.dart';
 import '../../../../core/models/transaction_record.dart';
 import '../../../../core/models/transaction_date_precision.dart';
 import '../../../../core/network/friendly_error.dart';
+import '../../../../core/services/ledger_csv_export.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/transaction_date.dart';
 import '../../../statistics/presentation/widgets/transaction_date_controls.dart';
@@ -29,7 +33,9 @@ import '../widgets/share_ledger_image_widget.dart';
 
 enum _DetailTransactionTypeFilter { all, expense, income }
 
-enum _LedgerMenuAction { invite, members, image }
+enum _LedgerMenuAction { invite, members, image, csv }
+
+enum _LedgerImageAction { share, save }
 
 enum _DetailTimeFilter { all, week, month, year, custom }
 
@@ -365,6 +371,35 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     );
   }
 
+  Future<void> _exportCsv(
+    List<TransactionRecord> transactions,
+    List<Person> peoplePool,
+  ) async {
+    final box = context.findRenderObject();
+    final origin = box is RenderBox
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    try {
+      await LedgerCsvExporter.share(
+        ledger: _currentLedger,
+        transactions: transactions,
+        people: peoplePool,
+        subject: _hasActiveFilters
+            ? 'Simon Ledger · ${_currentLedger.name} 流水（筛选）'
+            : null,
+        sharePositionOrigin: origin,
+      );
+      if (mounted) AppNotice.success(context, 'CSV 已导出，可用 Excel/Numbers 打开');
+    } catch (error) {
+      if (mounted) {
+        AppNotice.error(
+          context,
+          FriendlyError.message(error, fallback: '导出 CSV 失败，请稍后重试。'),
+        );
+      }
+    }
+  }
+
   Future<void> _exportLedgerImage({
     required List<TransactionRecord> transactions,
     required List<Person> peoplePool,
@@ -378,17 +413,6 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     try {
       final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
       final pixelRatio = devicePixelRatio.clamp(1.0, 2.0).toDouble();
-
-      final hasAccess = await ImageSaver.ensureAccess();
-      if (!hasAccess) {
-        if (mounted) {
-          AppNotice.error(context, '需要相册权限才能保存图片');
-          setState(() {
-            _isGeneratingImage = false;
-          });
-        }
-        return;
-      }
 
       const exportImageWidth = 400.0;
       const maxTransactionsPerImage = 18;
@@ -419,7 +443,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       if (!mounted) return;
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
-      String? firstImageName;
+      final imageNames = <String>[];
+      final imageBytesList = <Uint8List>[];
       for (var i = 0; i < pages.length; i++) {
         if (!mounted) return;
         final imageBytes = await LongImageCapture.capture(
@@ -441,9 +466,98 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           pixelRatio: pixelRatio,
         );
 
-        final imageName = 'SimonLedger_${nowMs}_p${i + 1}of${pages.length}';
-        firstImageName ??= imageName;
-        await ImageSaver.saveImageBytes(imageBytes, name: imageName);
+        imageNames.add('SimonLedger_${nowMs}_p${i + 1}of${pages.length}');
+        imageBytesList.add(imageBytes);
+      }
+
+      if (!mounted) return;
+      final shareOrigin = context.findRenderObject() is RenderBox
+          ? (context.findRenderObject() as RenderBox).localToGlobal(Offset.zero)
+                & (context.findRenderObject() as RenderBox).size
+          : null;
+      final action = await showModalBottomSheet<_LedgerImageAction>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('对账长图已生成', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  pages.length > 1 ? '共 ${pages.length} 张，可直接分享或保存' : '可直接分享或保存到相册',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (imageBytesList.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(
+                      imageBytesList.first,
+                      height: 160,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                ListTile(
+                  key: const ValueKey('ledger-image-share'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.share_outlined),
+                  title: const Text('发给好友（系统分享）'),
+                  onTap: () => Navigator.of(context).pop(_LedgerImageAction.share),
+                ),
+                ListTile(
+                  key: const ValueKey('ledger-image-save'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.download_outlined),
+                  title: const Text('保存到相册'),
+                  onTap: () => Navigator.of(context).pop(_LedgerImageAction.save),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (action == null || !mounted) return;
+
+      if (action == _LedgerImageAction.share) {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              for (var i = 0; i < imageBytesList.length; i++)
+                XFile.fromData(
+                  imageBytesList[i],
+                  mimeType: 'image/png',
+                  name: '${imageNames[i]}.png',
+                ),
+            ],
+            fileNameOverrides: [
+              for (final name in imageNames) '$name.png',
+            ],
+            subject: 'Simon Ledger · ${_currentLedger.name} 对账长图',
+            sharePositionOrigin: shareOrigin,
+          ),
+        );
+        if (mounted) AppNotice.success(context, '已打开系统分享');
+        return;
+      }
+
+      final hasAccess = await ImageSaver.ensureAccess();
+      if (!hasAccess) {
+        if (mounted) AppNotice.error(context, '需要相册权限才能保存图片');
+        return;
+      }
+      for (var i = 0; i < imageBytesList.length; i++) {
+        await ImageSaver.saveImageBytes(
+          imageBytesList[i],
+          name: imageNames[i],
+        );
       }
 
       if (mounted) {
@@ -456,8 +570,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
           onAction: ImageSaver.canOpenSavedImage
               ? () async {
                   try {
-                    if (firstImageName != null) {
-                      await GalleryLauncher.openImageByName(firstImageName);
+                    if (imageNames.isNotEmpty) {
+                      await GalleryLauncher.openImageByName(imageNames.first);
                     } else {
                       await GalleryLauncher.openGalleryApp();
                     }
@@ -541,6 +655,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                   LedgerMembersPage(ledger: _currentLedger),
                             ),
                           );
+                        } else if (action == _LedgerMenuAction.csv) {
+                          _exportCsv(transactions, peoplePool);
                         } else {
                           _showShareOptions(transactions, peoplePool);
                         }
@@ -572,6 +688,15 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                             contentPadding: EdgeInsets.zero,
                             leading: Icon(Icons.image_outlined),
                             title: Text('生成对账长图'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: _LedgerMenuAction.csv,
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.table_chart_outlined),
+                            title: Text('导出 CSV 表格'),
+                            subtitle: Text('UTF-8 带 BOM，Excel 直接打开'),
                           ),
                         ),
                       ],
