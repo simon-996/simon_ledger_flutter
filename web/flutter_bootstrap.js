@@ -18,6 +18,18 @@
 
   advance('bootstrap');
 
+  // The entrypoint is not content-addressed. Pin it to the same build id as
+  // the bootstrap script so an old 30-day cache cannot keep serving stale JS.
+  var buildVersion = '__WEB_BUILD_ID__';
+  if (window._flutter && _flutter.buildConfig && Array.isArray(_flutter.buildConfig.builds)) {
+    _flutter.buildConfig.builds.forEach(function (build) {
+      if (build && typeof build.mainJsPath === 'string') {
+        build.mainJsPath += (build.mainJsPath.indexOf('?') === -1 ? '?' : '&') +
+          'v=' + encodeURIComponent(buildVersion);
+      }
+    });
+  }
+
   var loadResult;
   try {
     loadResult = _flutter.loader.load({

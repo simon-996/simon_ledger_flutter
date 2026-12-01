@@ -26,7 +26,9 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: 'NotoSansSC',
       fontFamilyFallback: const [
+        'NotoSansSC',
         'SF Pro Text',
         'SF Pro Display',
         'PingFang SC',
@@ -80,7 +82,11 @@ class AppTheme {
     );
 
     final textTheme = base.textTheme
-        .apply(bodyColor: AppPalette.content, displayColor: AppPalette.content)
+        .apply(
+          fontFamily: 'NotoSansSC',
+          bodyColor: AppPalette.content,
+          displayColor: AppPalette.content,
+        )
         .copyWith(
           displayLarge: base.textTheme.displayLarge?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -306,6 +312,7 @@ class AppTheme {
           }),
           textStyle: WidgetStateProperty.all(
             const TextStyle(
+              fontFamily: 'NotoSansSC',
               fontWeight: emphasisWeight,
               letterSpacing: 0,
               fontSize: 14,
@@ -332,6 +339,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
+            fontFamily: 'NotoSansSC',
             fontSize: 16,
             fontWeight: emphasisWeight,
             letterSpacing: 0,
@@ -342,6 +350,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: AppPalette.primary,
           textStyle: const TextStyle(
+            fontFamily: 'NotoSansSC',
             fontWeight: emphasisWeight,
             letterSpacing: 0,
           ),
@@ -365,11 +374,13 @@ class AppTheme {
         backgroundColor: AppPalette.surface.withValues(alpha: 0.58),
         disabledColor: colorScheme.surfaceContainerHigh,
         labelStyle: TextStyle(
+          fontFamily: 'NotoSansSC',
           color: colorScheme.onSurface,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: const TextStyle(
+          fontFamily: 'NotoSansSC',
           color: AppPalette.primary,
           fontWeight: emphasisWeight,
         ),
@@ -460,6 +471,7 @@ class AppTheme {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       textStyle: const TextStyle(
+        fontFamily: 'NotoSansSC',
         fontSize: 16,
         fontWeight: emphasisWeight,
         letterSpacing: 0,
