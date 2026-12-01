@@ -1071,10 +1071,7 @@ class DatabaseService {
     return rows;
   }
 
-  Future<void> _writeJsonList(
-    String key,
-    List<Map<String, dynamic>> values,
-  ) {
+  Future<void> _writeJsonList(String key, List<Map<String, dynamic>> values) {
     // Serialize every list write, including the backup step, so two saves
     // cannot interleave and leave a half-updated snapshot.
     return exclusive(() async {
@@ -1247,6 +1244,9 @@ class DatabaseService {
       ..uuid = json['uuid']?.toString() ?? ''
       ..ledgerUuid = json['ledgerUuid']?.toString() ?? ''
       ..type = (json['type'] as num?)?.toInt() ?? 0
+      ..splitMode = json['splitMode']?.toString() ?? 'EQUAL'
+      ..personShareAmounts = _doubleMap(json['personShareAmounts'])
+      ..personShareRatios = _doubleMap(json['personShareRatios'])
       ..payerPersonUuid = json['payerPersonUuid']?.toString()
       ..clientOperationId = json['clientOperationId']?.toString()
       ..version = (json['version'] as num?)?.toInt() ?? 1
@@ -1272,6 +1272,16 @@ class DatabaseService {
       ..isDeleted = json['isDeleted'] == true;
   }
 
+  static Map<String, double>? _doubleMap(dynamic raw) {
+    if (raw is! Map) return null;
+    final result = <String, double>{};
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is num) result[entry.key.toString()] = value.toDouble();
+    }
+    return result.isEmpty ? null : result;
+  }
+
   static Map<String, dynamic> _transactionToJson(
     TransactionRecord transaction,
   ) {
@@ -1280,6 +1290,9 @@ class DatabaseService {
       'uuid': transaction.uuid,
       'ledgerUuid': transaction.ledgerUuid,
       'type': transaction.type,
+      'splitMode': transaction.splitMode,
+      'personShareAmounts': transaction.personShareAmounts,
+      'personShareRatios': transaction.personShareRatios,
       'payerPersonUuid': transaction.payerPersonUuid,
       'clientOperationId': transaction.clientOperationId,
       'version': transaction.version,

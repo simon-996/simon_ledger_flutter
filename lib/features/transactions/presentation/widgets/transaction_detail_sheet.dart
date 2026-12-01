@@ -84,15 +84,13 @@ class _TransactionDetailSheetState
         shares = recipient == null
             ? {}
             : {
-                canonicalPersonUuidFor(
-                  personMap[recipient],
-                  recipient,
-                ): moneyMinorUnits(transaction.amount),
+                canonicalPersonUuidFor(personMap[recipient], recipient):
+                    moneyMinorUnits(transaction.amount),
               };
       } else {
-        shares = splitMoneyMinorUnits(
+        shares = splitTransactionMinorUnits(
+          transaction,
           transaction.amount,
-          transaction.personUuids,
           canonicalPersonUuidOf: (uuid) =>
               canonicalPersonUuidFor(personMap[uuid], uuid),
         );
@@ -177,24 +175,24 @@ class _TransactionDetailSheetState
                   if (canEditTransaction) ...[
                     if (transaction.type != 2)
                       IconButton(
-                      tooltip: '编辑',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () async {
-                        final updated = await showModalBottomSheet<bool>(
-                          context: context,
-                          isScrollControlled: true,
-                          useSafeArea: true,
-                          showDragHandle: true,
-                          builder: (context) => EditTransactionSheet(
-                            transaction: transaction,
-                            ledger: ledger,
-                          ),
-                        );
-                        if (updated == true && context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
+                        tooltip: '编辑',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () async {
+                          final updated = await showModalBottomSheet<bool>(
+                            context: context,
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            showDragHandle: true,
+                            builder: (context) => EditTransactionSheet(
+                              transaction: transaction,
+                              ledger: ledger,
+                            ),
+                          );
+                          if (updated == true && context.mounted) {
+                            Navigator.pop(context);
+                          }
+                        },
+                      ),
                     IconButton(
                       tooltip: _deleting ? '删除中' : '删除',
                       icon: _deleting
@@ -321,7 +319,12 @@ class _TransactionDetailSheetState
                       AppSectionHeader(
                         title: transaction.type == 2
                             ? '收款人 (${transaction.personUuids.length}人)'
-                            : '参与人 (${transaction.personUuids.length}人)',
+                            : '参与人 (${transaction.personUuids.length}人)'
+                                  '${transaction.splitMode == 'EXACT'
+                                      ? ' · 按金额分摊'
+                                      : transaction.splitMode == 'SHARES'
+                                      ? ' · 按份数分摊'
+                                      : ''}',
                       ),
                       const SizedBox(height: 10),
                       if (splitError != null) Text(splitError),

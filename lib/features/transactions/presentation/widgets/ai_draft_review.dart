@@ -1147,7 +1147,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                       ?.name,
                           )
                         else if (_splitMode != 'EQUAL') ...[
-                          const Text('原文可能包含非均摊，不能按原方案直接记账。'),
+                          const Text(
+                            'AI 暂不能自动拆分这笔流水；可改为均摊后保存，或到记账页手动选择按金额/按份数。',
+                          ),
                           const SizedBox(height: 8),
                           OutlinedButton(
                             onPressed: widget.busy

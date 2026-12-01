@@ -435,6 +435,13 @@ class ConflictSnapshotCodec {
       ..uuid = source.uuid
       ..ledgerUuid = source.ledgerUuid
       ..type = source.type
+      ..splitMode = source.splitMode
+      ..personShareAmounts = source.personShareAmounts == null
+          ? null
+          : Map<String, double>.from(source.personShareAmounts!)
+      ..personShareRatios = source.personShareRatios == null
+          ? null
+          : Map<String, double>.from(source.personShareRatios!)
       ..payerPersonUuid = source.payerPersonUuid
       ..clientOperationId = source.clientOperationId
       ..version = source.version

@@ -164,14 +164,14 @@ void main() {
       expect(stats.personBalances['c'], closeTo(-50, 1e-9));
       expect(stats.settlements, hasLength(3));
       expect(stats.minimumSettlements, hasLength(2));
-      expect(
-        stats.minimumSettlements.map((item) => item.fromPersonUuid),
-        ['c', 'c'],
-      );
-      expect(
-        stats.minimumSettlements.map((item) => item.toPersonUuid),
-        ['b', 'a'],
-      );
+      expect(stats.minimumSettlements.map((item) => item.fromPersonUuid), [
+        'c',
+        'c',
+      ]);
+      expect(stats.minimumSettlements.map((item) => item.toPersonUuid), [
+        'b',
+        'a',
+      ]);
       expect(
         stats.minimumSettlements.fold<double>(
           0,
@@ -184,12 +184,7 @@ void main() {
     test('settlement repayment clears the payer debt without income', () {
       final stats = calculatePersonTransactionStats([
         _transaction(amount: 100, people: ['a', 'b'], payer: 'a'),
-        _transaction(
-          amount: 50,
-          type: 2,
-          people: ['a'],
-          payer: 'b',
-        ),
+        _transaction(amount: 50, type: 2, people: ['a'], payer: 'b'),
       ]);
 
       expect(stats.personBalances, {'a': 0, 'b': 0});
@@ -197,11 +192,56 @@ void main() {
       expect(stats.minimumSettlements, isEmpty);
     });
 
+    test('uses exact per-person amounts when split mode is EXACT', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(
+          amount: 100,
+          people: ['a', 'b'],
+          payer: 'a',
+          splitMode: 'EXACT',
+          shareAmounts: {'a': 30, 'b': 70},
+        ),
+      ]);
+
+      expect(stats.personBalances, {'a': 70, 'b': -70});
+    });
+
+    test('allocates by share ratio when split mode is SHARES', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(
+          amount: 100,
+          people: ['a', 'b'],
+          payer: 'a',
+          splitMode: 'SHARES',
+          shareRatios: {'a': 1, 'b': 2},
+        ),
+      ]);
+
+      expect(stats.personBalances['a'], 66.67);
+      expect(stats.personBalances['b'], -66.67);
+    });
+
+    test('falls back to equal split when exact amounts do not add up', () {
+      final stats = calculatePersonTransactionStats([
+        _transaction(
+          amount: 100,
+          people: ['a', 'b'],
+          payer: 'a',
+          splitMode: 'EXACT',
+          shareAmounts: {'a': 40, 'b': 40},
+        ),
+      ]);
+
+      expect(stats.personBalances, {'a': 50, 'b': -50});
+    });
+
     test('minimum transfer algorithm is deterministic for equal balances', () {
       expect(
-        minimumSettlementsFromBalances({'c': 10, 'b': -5, 'a': -5}).map(
-          (item) => '${item.fromPersonUuid}->${item.toPersonUuid}',
-        ),
+        minimumSettlementsFromBalances({
+          'c': 10,
+          'b': -5,
+          'a': -5,
+        }).map((item) => '${item.fromPersonUuid}->${item.toPersonUuid}'),
         ['a->c', 'b->c'],
       );
     });
@@ -213,11 +253,17 @@ TransactionRecord _transaction({
   required List<String> people,
   String? payer,
   int type = 0,
+  String splitMode = 'EQUAL',
+  Map<String, double>? shareAmounts,
+  Map<String, double>? shareRatios,
 }) {
   return TransactionRecord()
     ..uuid = DateTime.now().microsecondsSinceEpoch.toString()
     ..ledgerUuid = 'ledger-1'
     ..type = type
+    ..splitMode = splitMode
+    ..personShareAmounts = shareAmounts
+    ..personShareRatios = shareRatios
     ..payerPersonUuid = payer
     ..amount = amount
     ..currencyCode = 'CNY'

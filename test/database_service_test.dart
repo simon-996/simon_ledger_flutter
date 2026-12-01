@@ -215,12 +215,37 @@ void main() {
       final legacyDatabase = DatabaseService();
       expect((await legacyDatabase.getAllLedgers()).single.version, 1);
       expect((await legacyDatabase.getAllPeople()).single.version, 1);
-      expect(
-        (await legacyDatabase.getTransactionsForLedger(
-          'ledger-legacy',
-        )).single.version,
-        1,
-      );
+      final legacyTransaction = (await legacyDatabase.getTransactionsForLedger(
+        'ledger-legacy',
+      )).single;
+      expect(legacyTransaction.version, 1);
+      expect(legacyTransaction.splitMode, 'EQUAL');
+      expect(legacyTransaction.personShareAmounts, isNull);
+    });
+
+    test('round trips person split amounts and ratios', () async {
+      final transaction = TransactionRecord()
+        ..uuid = 'transaction-split'
+        ..ledgerUuid = 'ledger-split'
+        ..type = 0
+        ..splitMode = 'EXACT'
+        ..personShareAmounts = {'p1': 30, 'p2': 70}
+        ..personShareRatios = {'p1': 1, 'p2': 2}
+        ..amount = 100
+        ..currencyCode = 'CNY'
+        ..category = '餐饮'
+        ..personUuids = ['p1', 'p2']
+        ..note = ''
+        ..createdAt = DateTime(2026, 12, 1);
+
+      await database.saveTransaction(transaction);
+      final restored = (await database.getTransactionsForLedger(
+        'ledger-split',
+      )).single;
+
+      expect(restored.splitMode, 'EXACT');
+      expect(restored.personShareAmounts, {'p1': 30, 'p2': 70});
+      expect(restored.personShareRatios, {'p1': 1, 'p2': 2});
     });
 
     test('round trips optimistic versions for cached entities', () async {
@@ -282,53 +307,55 @@ void main() {
       expect(transaction.datePrecision, 'DAY');
     });
 
-    test('recovers a corrupted transaction list from the previous backup', () async {
-      Future<void> save(String uuid, int day) => database.saveTransaction(
-        TransactionRecord()
-          ..uuid = uuid
-          ..ledgerUuid = 'ledger-1'
-          ..amount = 12
-          ..currencyCode = 'CNY'
-          ..category = '餐饮'
-          ..note = ''
-          ..createdAt = DateTime(2026, 11, day),
-      );
-      await save('tx-1', 20);
-      await save('tx-2', 21);
+    test(
+      'recovers a corrupted transaction list from the previous backup',
+      () async {
+        Future<void> save(String uuid, int day) => database.saveTransaction(
+          TransactionRecord()
+            ..uuid = uuid
+            ..ledgerUuid = 'ledger-1'
+            ..amount = 12
+            ..currencyCode = 'CNY'
+            ..category = '餐饮'
+            ..note = ''
+            ..createdAt = DateTime(2026, 11, day),
+        );
+        await save('tx-1', 20);
+        await save('tx-2', 21);
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        'local_store.guest.transactions.v2',
-        '{not-json',
-      );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('local_store.guest.transactions.v2', '{not-json');
 
-      final recovered = await database.getTransactionsForLedger('ledger-1');
-      expect(recovered.map((transaction) => transaction.uuid), ['tx-1']);
-    });
+        final recovered = await database.getTransactionsForLedger('ledger-1');
+        expect(recovered.map((transaction) => transaction.uuid), ['tx-1']);
+      },
+    );
 
-    test('throws a diagnostic error when primary and backup are both corrupt',
-        () async {
-      await database.saveTransaction(
-        TransactionRecord()
-          ..uuid = 'tx-1'
-          ..ledgerUuid = 'ledger-1'
-          ..amount = 12
-          ..currencyCode = 'CNY'
-          ..category = '餐饮'
-          ..note = ''
-          ..createdAt = DateTime(2026, 11, 20),
-      );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('local_store.guest.transactions.v2', '{bad');
-      await prefs.setString(
-        'local_store.guest.transactions.v2.backup',
-        '[bad',
-      );
+    test(
+      'throws a diagnostic error when primary and backup are both corrupt',
+      () async {
+        await database.saveTransaction(
+          TransactionRecord()
+            ..uuid = 'tx-1'
+            ..ledgerUuid = 'ledger-1'
+            ..amount = 12
+            ..currencyCode = 'CNY'
+            ..category = '餐饮'
+            ..note = ''
+            ..createdAt = DateTime(2026, 11, 20),
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('local_store.guest.transactions.v2', '{bad');
+        await prefs.setString(
+          'local_store.guest.transactions.v2.backup',
+          '[bad',
+        );
 
-      await expectLater(
-        database.getTransactionsForLedger('ledger-1'),
-        throwsA(isA<LocalStorageCorruptionException>()),
-      );
-    });
+        await expectLater(
+          database.getTransactionsForLedger('ledger-1'),
+          throwsA(isA<LocalStorageCorruptionException>()),
+        );
+      },
+    );
   });
 }

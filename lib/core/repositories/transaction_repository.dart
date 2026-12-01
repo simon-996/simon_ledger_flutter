@@ -350,9 +350,30 @@ class RemoteTransactionRepository implements TransactionRepository {
     final remotePersonUuids = await _identityResolver.resolvePersonUuids(
       transaction.personUuids,
     );
+    final remoteByLocal = <String, String>{
+      for (var i = 0; i < transaction.personUuids.length; i++)
+        if (i < remotePersonUuids.length)
+          transaction.personUuids[i]: remotePersonUuids[i],
+    };
+    final personShares = transaction.personUuids
+        .map((uuid) {
+          final remoteUuid = remoteByLocal[uuid] ?? uuid;
+          final amount = transaction.personShareAmounts?[uuid];
+          final ratio = transaction.personShareRatios?[uuid];
+          if (amount == null && ratio == null) return null;
+          return <String, dynamic>{
+            'personUuid': remoteUuid,
+            'shareAmount': amount,
+            'shareRatio': ratio,
+          };
+        })
+        .whereType<Map<String, dynamic>>()
+        .toList();
     final data = {
       'type': transaction.type,
       'payerPersonUuid': remotePayerPersonUuid,
+      'splitMode': transaction.splitMode,
+      'personShares': personShares,
       'amount': transaction.amount,
       'currencyCode': transaction.currencyCode,
       'category': transaction.category,
@@ -626,6 +647,9 @@ class RemoteTransactionRepository implements TransactionRepository {
         remote
           ..amount = cached.amount
           ..type = cached.type
+          ..splitMode = cached.splitMode
+          ..personShareAmounts = Map.of(cached.personShareAmounts ?? {})
+          ..personShareRatios = Map.of(cached.personShareRatios ?? {})
           ..payerPersonUuid = cached.payerPersonUuid
           ..currencyCode = cached.currencyCode
           ..category = cached.category
@@ -658,6 +682,9 @@ class RemoteTransactionRepository implements TransactionRepository {
   bool _sameContent(TransactionRecord left, TransactionRecord right) =>
       left.amount == right.amount &&
       left.type == right.type &&
+      left.splitMode == right.splitMode &&
+      _sameShares(left.personShareAmounts, right.personShareAmounts) &&
+      _sameShares(left.personShareRatios, right.personShareRatios) &&
       left.payerPersonUuid == right.payerPersonUuid &&
       left.currencyCode == right.currencyCode &&
       left.category == right.category &&
@@ -666,6 +693,16 @@ class RemoteTransactionRepository implements TransactionRepository {
       left.createdAt == right.createdAt &&
       left.personUuids.length == right.personUuids.length &&
       left.personUuids.every(right.personUuids.contains);
+
+  bool _sameShares(Map<String, double>? left, Map<String, double>? right) {
+    final leftMap = left ?? const <String, double>{};
+    final rightMap = right ?? const <String, double>{};
+    if (leftMap.length != rightMap.length) return false;
+    for (final entry in leftMap.entries) {
+      if (rightMap[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
 
   Future<void> _saveDeletedTransaction(TransactionRecord transaction) =>
       _mutateCache(
@@ -711,6 +748,19 @@ class RemoteTransactionRepository implements TransactionRepository {
     );
   }
 
+  static Map<String, double>? _shareValues(Object? raw, String key) {
+    if (raw is! List) return null;
+    final values = <String, double>{};
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final uuid = item['personUuid']?.toString();
+      final value = item[key];
+      if (uuid == null || uuid.isEmpty || value is! num) continue;
+      values[uuid] = value.toDouble();
+    }
+    return values.isEmpty ? null : values;
+  }
+
   static TransactionRecord _transactionFromJson(Object? json) {
     final map = json! as Map<String, dynamic>;
     final uuid = map['uuid'].toString();
@@ -722,6 +772,9 @@ class RemoteTransactionRepository implements TransactionRepository {
       ..uuid = uuid
       ..ledgerUuid = map['ledgerUuid'].toString()
       ..type = (map['type'] as num?)?.toInt() ?? 0
+      ..splitMode = map['splitMode']?.toString() ?? 'EQUAL'
+      ..personShareAmounts = _shareValues(map['personShares'], 'shareAmount')
+      ..personShareRatios = _shareValues(map['personShares'], 'shareRatio')
       ..payerPersonUuid = map['payerPersonUuid']?.toString()
       ..clientOperationId = clientOperationId
       ..version = (map['version'] as num?)?.toInt() ?? 1
@@ -729,9 +782,7 @@ class RemoteTransactionRepository implements TransactionRepository {
       ..currencyCode = map['currencyCode'].toString()
       ..category = map['category'].toString()
       ..note = map['note']?.toString() ?? ''
-      ..datePrecision = TransactionDatePrecision.normalize(
-        map['datePrecision'],
-      )
+      ..datePrecision = TransactionDatePrecision.normalize(map['datePrecision'])
       ..personUuids = (map['personUuids'] as List<dynamic>? ?? [])
           .map((value) => value.toString())
           .toList()

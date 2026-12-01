@@ -49,6 +49,78 @@ Map<String, int> splitMoneyMinorUnits(
   };
 }
 
+Map<String, int> splitTransactionMinorUnits(
+  TransactionRecord transaction,
+  double amount, {
+  String Function(String uuid)? canonicalPersonUuidOf,
+}) {
+  final cents = moneyMinorUnits(amount);
+  final people = transaction.personUuids.toSet().toList()
+    ..sort((left, right) {
+      final order = (canonicalPersonUuidOf?.call(left) ?? left).compareTo(
+        canonicalPersonUuidOf?.call(right) ?? right,
+      );
+      return order == 0 ? left.compareTo(right) : order;
+    });
+  if (people.isEmpty) return {};
+
+  if (transaction.splitMode == 'EXACT') {
+    final amounts = transaction.personShareAmounts;
+    if (amounts != null && amounts.isNotEmpty) {
+      final result = <String, int>{};
+      var total = 0;
+      for (final personUuid in people) {
+        final value = amounts[personUuid];
+        if (value == null || value <= 0) {
+          result.clear();
+          total = -1;
+          break;
+        }
+        final share = moneyMinorUnits(value);
+        result[personUuid] = share;
+        total += share;
+      }
+      if (total == cents) return result;
+    }
+  }
+
+  if (transaction.splitMode == 'SHARES') {
+    final ratios = transaction.personShareRatios;
+    if (ratios != null && ratios.isNotEmpty) {
+      final weights = <String, double>{};
+      var weightTotal = 0.0;
+      for (final personUuid in people) {
+        final value = ratios[personUuid];
+        if (value == null || value <= 0) {
+          weights.clear();
+          break;
+        }
+        weights[personUuid] = value;
+        weightTotal += value;
+      }
+      if (weights.isNotEmpty && weightTotal > 0) {
+        final result = <String, int>{};
+        var allocated = 0;
+        for (var index = 0; index < people.length; index++) {
+          final personUuid = people[index];
+          final share = index == people.length - 1
+              ? cents - allocated
+              : (cents * weights[personUuid]! / weightTotal).floor();
+          result[personUuid] = share;
+          allocated += share;
+        }
+        return result;
+      }
+    }
+  }
+
+  return splitMoneyMinorUnits(
+    amount,
+    people,
+    canonicalPersonUuidOf: canonicalPersonUuidOf,
+  );
+}
+
 PersonTransactionStats calculatePersonTransactionStats(
   Iterable<TransactionRecord> transactions, {
   double Function(TransactionRecord transaction)? amountOf,
@@ -64,13 +136,12 @@ PersonTransactionStats calculatePersonTransactionStats(
 
     final amount = amountOf?.call(transaction) ?? transaction.amount;
     final cents = moneyMinorUnits(amount);
-    final rawShares = splitMoneyMinorUnits(
-      amount,
-      transaction.personUuids,
-      canonicalPersonUuidOf: canonicalPersonUuidOf,
-    );
     final shares = <String, int>{};
-    for (final entry in rawShares.entries) {
+    for (final entry in splitTransactionMinorUnits(
+      transaction,
+      amount,
+      canonicalPersonUuidOf: canonicalPersonUuidOf,
+    ).entries) {
       final personUuid = canonical(entry.key);
       shares[personUuid] = (shares[personUuid] ?? 0) + entry.value;
     }
@@ -201,9 +272,7 @@ List<PersonSettlement> minimumSettlementsFromBalances(
 
 int _descendingBalance(_BalanceCursor left, _BalanceCursor right) {
   final byAmount = right.remaining.compareTo(left.remaining);
-  return byAmount == 0
-      ? left.personUuid.compareTo(right.personUuid)
-      : byAmount;
+  return byAmount == 0 ? left.personUuid.compareTo(right.personUuid) : byAmount;
 }
 
 class _BalanceCursor {
