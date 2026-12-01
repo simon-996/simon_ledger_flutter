@@ -67,6 +67,16 @@ double personBalanceAmount(Map<String, double> balances, Person person) {
   return balances[person.uuid] ?? 0.0;
 }
 
+/// Resolves a canonical aggregation key back to the local person row UUID used
+/// by transaction persistence. Aggregation may key people by their linked
+/// account UUID, while the API only accepts ledger person UUIDs.
+String localPersonUuidForCanonical(
+  Map<String, Person> peopleByUuid,
+  String canonicalUuid,
+) {
+  return peopleByUuid[canonicalUuid]?.uuid ?? canonicalUuid;
+}
+
 String avatarsForPeople(
   Map<String, Person> peopleByUuid,
   Iterable<String> uuids, {

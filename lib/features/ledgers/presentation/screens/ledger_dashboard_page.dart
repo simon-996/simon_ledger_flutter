@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -172,7 +173,10 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       ? stats.minimumSettlements
       : stats.settlements;
 
-  Future<void> _confirmSettlement(PersonSettlement settlement) async {
+  Future<void> _confirmSettlement(
+    PersonSettlement settlement,
+    Map<String, Person> personMap,
+  ) async {
     final ledger = _currentLedger;
     if (!ledger.canRecordTransactions) return;
     final amountController = TextEditingController(
@@ -237,18 +241,31 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
         ],
       ),
     );
-    amountController.dispose();
+    unawaited(
+      Future<void>.delayed(
+        const Duration(milliseconds: 300),
+        amountController.dispose,
+      ),
+    );
     if (amount == null || !mounted) return;
     final currentUser = ref.read(currentUserProvider).value;
+    final payerPersonUuid = localPersonUuidForCanonical(
+      personMap,
+      settlement.fromPersonUuid,
+    );
+    final recipientPersonUuid = localPersonUuidForCanonical(
+      personMap,
+      settlement.toPersonUuid,
+    );
     final record = TransactionRecord()
       ..uuid = DateTime.now().microsecondsSinceEpoch.toString()
       ..ledgerUuid = ledger.uuid
       ..type = 2
-      ..payerPersonUuid = settlement.fromPersonUuid
+      ..payerPersonUuid = payerPersonUuid
       ..amount = amount
       ..currencyCode = _displayCurrency
       ..category = '结清'
-      ..personUuids = [settlement.toPersonUuid]
+      ..personUuids = [recipientPersonUuid]
       ..note = '已结清'
       ..datePrecision = TransactionDatePrecision.time
       ..createdAt = DateTime.now()
@@ -1064,7 +1081,10 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                                     .shrinkWrap,
                                           ),
                                           onPressed: () =>
-                                              _confirmSettlement(settlement),
+                                              _confirmSettlement(
+                                                settlement,
+                                                personMap,
+                                              ),
                                           child: const Text('已结清'),
                                         )
                                       : null,

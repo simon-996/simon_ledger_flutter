@@ -63,6 +63,19 @@ void main() {
       expect(canonicalPersonUuidFor(remoteCopy, remoteCopy.uuid), 'user-simon');
     });
 
+    test('maps canonical account uuid back to local person row', () {
+      final self = _person('self', 'Simon', 'S')
+        ..linkedUserUuid = 'user-simon'
+        ..syncedRemoteUuid = 'remote-simon';
+
+      final lookup = peopleByUuid([self]);
+
+      expect(localPersonUuidForCanonical(lookup, 'user-simon'), 'self');
+      expect(localPersonUuidForCanonical(lookup, 'remote-simon'), 'self');
+      expect(localPersonUuidForCanonical(lookup, 'self'), 'self');
+      expect(localPersonUuidForCanonical(lookup, 'missing'), 'missing');
+    });
+
     test('returns fallback person when uuid is missing', () {
       final fallback = personOrFallback(peopleByUuid([]), 'missing');
 
