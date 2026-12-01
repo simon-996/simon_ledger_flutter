@@ -39,7 +39,8 @@ class LedgerInviteShareSheet extends ConsumerStatefulWidget {
 
   final String ledgerUuid;
   final LedgerInvite? initialInvite;
-  final Future<LedgerInvite> Function(int days, int maxUses)? onRegenerate;
+  final Future<LedgerInvite> Function(int days, int maxUses, String role)?
+  onRegenerate;
 
   @override
   ConsumerState<LedgerInviteShareSheet> createState() =>
@@ -55,6 +56,7 @@ class _LedgerInviteShareSheetState
   late bool _configuring;
   int _days = 1;
   int _maxUses = 5;
+  String _role = 'editor';
   bool _generating = false;
   String? _errorText;
   String? _regenerateOperationId;
@@ -64,6 +66,7 @@ class _LedgerInviteShareSheetState
     super.initState();
     _invite = widget.initialInvite;
     _configuring = widget.initialInvite == null;
+    _role = widget.initialInvite?.role == 'viewer' ? 'viewer' : 'editor';
   }
 
   @override
@@ -107,14 +110,25 @@ class _LedgerInviteShareSheetState
       _SheetHeader(
         title: '邀请好友加入',
         subtitle: invite.ledgerName,
-        trailing: TextButton(
-          onPressed: _generating
-              ? null
-              : () => setState(() {
-                  _configuring = true;
-                  _errorText = null;
-                }),
-          child: const Text('重新生成'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: _generating
+                  ? null
+                  : () => setState(() {
+                      _configuring = true;
+                      _errorText = null;
+                    }),
+              child: const Text('重新生成'),
+            ),
+            IconButton(
+              key: const ValueKey('invite-revoke-current'),
+              tooltip: '撤销当前链接',
+              onPressed: _generating ? null : _revoke,
+              icon: const Icon(Icons.link_off_rounded, size: 19),
+            ),
+          ],
         ),
       ),
       const SizedBox(height: 14),
@@ -200,6 +214,27 @@ class _LedgerInviteShareSheetState
             ? null
             : (values) => setState(() {
                 _days = values.single;
+                _regenerateOperationId = null;
+              }),
+      ),
+      const SizedBox(height: 16),
+      Text(
+        '加入后权限',
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment<String>(value: 'editor', label: Text('可记账')),
+          ButtonSegment<String>(value: 'viewer', label: Text('仅查看')),
+        ],
+        selected: {_role},
+        onSelectionChanged: _generating
+            ? null
+            : (values) => setState(() {
+                _role = values.single;
                 _regenerateOperationId = null;
               }),
       ),
@@ -319,13 +354,14 @@ class _LedgerInviteShareSheetState
       final operationId = _regenerateOperationId ??=
           'regenerate-invite-${widget.ledgerUuid}-${DateTime.now().microsecondsSinceEpoch}';
       final invite =
-          await (widget.onRegenerate?.call(_days, _maxUses) ??
+          await (widget.onRegenerate?.call(_days, _maxUses, _role) ??
               ref
                   .read(inviteRepositoryProvider)
                   .regenerateInvite(
                     widget.ledgerUuid,
                     days: _days,
                     maxUses: _maxUses,
+                    role: _role,
                     operationId: operationId,
                   ));
       if (!mounted) return;
@@ -341,6 +377,48 @@ class _LedgerInviteShareSheetState
       setState(() {
         _generating = false;
         _errorText = FriendlyError.message(error, fallback: '生成邀请码失败，请稍后重试。');
+      });
+    }
+  }
+
+  Future<void> _revoke() async {
+    final invite = _invite;
+    if (invite == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('撤销当前邀请链接？'),
+        content: const Text('撤销后，已发出的链接和邀请码会立刻失效。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('确认撤销'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _generating = true);
+    try {
+      await ref
+          .read(inviteRepositoryProvider)
+          .revokeInvite(widget.ledgerUuid, invite.uuid);
+      if (!mounted) return;
+      setState(() {
+        _invite = null;
+        _configuring = true;
+        _generating = false;
+      });
+      AppNotice.success(context, '邀请链接已撤销');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _generating = false;
+        _errorText = FriendlyError.message(error, fallback: '撤销失败，请稍后重试。');
       });
     }
   }
@@ -478,7 +556,7 @@ class LedgerInviteJoinPage extends ConsumerStatefulWidget {
 
   final String code;
   final LedgerInvite? initialInvite;
-  final Future<void> Function()? onJoin;
+  final Future<void> Function(String? claimPersonUuid)? onJoin;
 
   @override
   ConsumerState<LedgerInviteJoinPage> createState() =>
@@ -491,6 +569,7 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
   bool _loading = false;
   bool _joining = false;
   String? _joinErrorText;
+  String? _claimPersonUuid;
 
   @override
   void initState() {
@@ -560,6 +639,14 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
         ),
         const SizedBox(height: 20),
         LedgerInviteOverview(invite: invite),
+        if (invite.claimablePeople.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _ClaimablePeoplePicker(
+            people: invite.claimablePeople,
+            selectedUuid: _claimPersonUuid,
+            onChanged: (uuid) => setState(() => _claimPersonUuid = uuid),
+          ),
+        ],
         if (unavailableReason != null) ...[
           const SizedBox(height: 14),
           _InviteMessage(
@@ -654,8 +741,10 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
       _joinErrorText = null;
     });
     try {
-      await (widget.onJoin?.call() ??
-          ref.read(inviteRepositoryProvider).join(widget.code));
+      await (widget.onJoin?.call(_claimPersonUuid) ??
+          ref
+              .read(inviteRepositoryProvider)
+              .join(widget.code, claimPersonUuid: _claimPersonUuid));
       ref.invalidate(ledgerProvider);
       ref.invalidate(ledgerStatsProvider);
       ref.invalidate(syncOverviewProvider);
@@ -685,6 +774,77 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
         );
       });
     }
+  }
+}
+
+class _ClaimablePeoplePicker extends StatelessWidget {
+  const _ClaimablePeoplePicker({
+    required this.people,
+    required this.selectedUuid,
+    required this.onChanged,
+  });
+
+  final List<LedgerInviteClaimablePerson> people;
+  final String? selectedUuid;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('invite-claimable-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '账本中已有以下手动参与人，你是哪一位？',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '认领后历史流水会合并到你的账号，不会重复出现。',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                key: const ValueKey('invite-claim-new-member'),
+                label: const Text('作为新成员加入'),
+                selected: selectedUuid == null,
+                onSelected: (_) => onChanged(null),
+              ),
+              for (final person in people)
+                ChoiceChip(
+                  key: ValueKey('invite-claim-${person.uuid}'),
+                  avatar: CircleAvatar(
+                    backgroundColor: colors.primaryContainer,
+                    child: Text(
+                      person.name.trim().isEmpty
+                          ? '?'
+                          : person.name.trim().substring(0, 1),
+                      style: TextStyle(color: colors.onPrimaryContainer),
+                    ),
+                  ),
+                  label: Text('我是 ${person.name}'),
+                  selected: selectedUuid == person.uuid,
+                  onSelected: (_) => onChanged(person.uuid),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

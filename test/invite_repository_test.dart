@@ -19,6 +19,8 @@ void main() {
     expect(invite.remainingUses, 18);
     expect(invite.isUsable, isTrue);
     expect(invite.ledgerDisplayCode, 'Simon-12345678');
+    expect(invite.uuid, 'invite-uuid');
+    expect(invite.claimablePeople.single.name, '小林');
   });
 
   test(
@@ -130,6 +132,27 @@ void main() {
     },
   );
 
+  test('join sends the claimable person uuid in the request body', () async {
+    final apiClient = _InviteApiClient(nextPostJson: _completeJoinJson);
+    final repository = InviteRepository(apiClient);
+
+    await repository.join('abcd1234', claimPersonUuid: 'person-claim');
+
+    expect(apiClient.requestedData, {'claimPersonUuid': 'person-claim'});
+  });
+
+  test('revoke calls the invite-specific delete endpoint', () async {
+    final apiClient = _InviteApiClient();
+    final repository = InviteRepository(apiClient);
+
+    await repository.revokeInvite('ledger-uuid', 'invite-uuid');
+
+    expect(
+      apiClient.deletedPath,
+      '/api/ledgers/ledger-uuid/invites/invite-uuid',
+    );
+  });
+
   test(
     'join aborts before cache write when the account changes mid-request',
     () async {
@@ -145,6 +168,7 @@ void main() {
 }
 
 final _inviteJson = <String, dynamic>{
+  'uuid': 'invite-uuid',
   'code': 'ABCD1234',
   'ledgerUuid': '00000000000000000000000012345678',
   'ledgerName': '旅行账本',
@@ -160,6 +184,9 @@ final _inviteJson = <String, dynamic>{
   'expiresAt': '2026-06-09T20:00:00',
   'expired': false,
   'disabled': false,
+  'claimablePeople': [
+    {'uuid': 'person-claim', 'name': '小林', 'avatar': '🙂'},
+  ],
 };
 
 const _defaultGetJson = Object();
@@ -175,6 +202,7 @@ class _InviteApiClient extends ApiClient {
   String? requestedPath;
   Object? requestedData;
   String? requestedIdempotencyKey;
+  String? deletedPath;
 
   @override
   Future<T> get<T>(
@@ -203,6 +231,15 @@ class _InviteApiClient extends ApiClient {
         ? _inviteJson
         : nextPostJson;
     return fromJson!(json);
+  }
+
+  @override
+  Future<void> deleteVoid(
+    String path, {
+    Object? data,
+    String? idempotencyKey,
+  }) async {
+    deletedPath = path;
   }
 }
 

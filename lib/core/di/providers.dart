@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database_service.dart';
 import '../database/local_data_scope.dart';
 import '../models/conflict_record.dart';
+import '../models/ledger.dart';
 import '../models/local_profile.dart';
 import '../network/api_client.dart';
 import '../network/token_store.dart';
@@ -10,6 +11,7 @@ import '../repositories/auth_repository.dart';
 import '../repositories/ai_bookkeeping_repository.dart';
 import '../repositories/invite_repository.dart';
 import '../repositories/ledger_repository.dart';
+import '../repositories/member_repository.dart';
 import '../repositories/person_repository.dart';
 import '../repositories/transaction_repository.dart';
 import '../services/cloud_import_service.dart';
@@ -75,7 +77,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   );
 });
 
-final aiBookkeepingRepositoryProvider = Provider<AiBookkeepingRepository>((ref) {
+final aiBookkeepingRepositoryProvider = Provider<AiBookkeepingRepository>((
+  ref,
+) {
   return AiBookkeepingRepository(ref.watch(apiClientProvider));
 });
 
@@ -88,14 +92,18 @@ final aiDraftQueueProvider = Provider<AiDraftQueue>((ref) {
   );
 });
 
-final aiCapabilityProvider = FutureProvider.family<AiCapability, String>((ref, ledgerUuid) {
+final aiCapabilityProvider = FutureProvider.family<AiCapability, String>((
+  ref,
+  ledgerUuid,
+) {
   ref.watch(activeLocalDataScopeProvider);
   return ref.watch(aiBookkeepingRepositoryProvider).capability(ledgerUuid);
 });
 
-final aiPendingDraftsProvider = FutureProvider.family<List<AiDraftItem>, String>((ref, ledgerUuid) {
-  return ref.watch(aiDraftQueueProvider).load(ledgerUuid);
-});
+final aiPendingDraftsProvider =
+    FutureProvider.family<List<AiDraftItem>, String>((ref, ledgerUuid) {
+      return ref.watch(aiDraftQueueProvider).load(ledgerUuid);
+    });
 
 final conflictStoreProvider = Provider<ConflictStore>((ref) {
   return ConflictStore(scope: ref.watch(activeLocalDataScopeProvider));
@@ -211,6 +219,15 @@ final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
   }
   return LocalLedgerRepository(ref.watch(databaseProvider));
 });
+
+final memberRepositoryProvider = Provider<MemberRepository>((ref) {
+  return MemberRepository(ref.watch(apiClientProvider));
+});
+
+final ledgerMembersProvider =
+    FutureProvider.family<List<LedgerMemberSummary>, String>((ref, ledgerUuid) {
+      return ref.watch(memberRepositoryProvider).list(ledgerUuid);
+    });
 
 final inviteRepositoryProvider = Provider<InviteRepository>((ref) {
   return InviteRepository(

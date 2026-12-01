@@ -16,6 +16,7 @@ import '../../../conflicts/presentation/widgets/conflict_entry_widgets.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/ledger_stats_provider.dart';
+import '../screens/ledger_members_page.dart';
 
 class LedgerListTab extends ConsumerStatefulWidget {
   const LedgerListTab({
@@ -717,7 +718,7 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
   }
 }
 
-enum _LedgerAction { details, edit, share, remove }
+enum _LedgerAction { details, edit, share, members, remove }
 
 class _LedgerCard extends StatelessWidget {
   const _LedgerCard({
@@ -957,6 +958,13 @@ class _LedgerCard extends StatelessWidget {
                                       onEdit();
                                     case _LedgerAction.share:
                                       onShare();
+                                    case _LedgerAction.members:
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (context) =>
+                                              LedgerMembersPage(ledger: ledger),
+                                        ),
+                                      );
                                     case _LedgerAction.remove:
                                       onRemove();
                                   }
@@ -983,6 +991,18 @@ class _LedgerCard extends StatelessWidget {
                                       child: _LedgerMenuItem(
                                         icon: Icons.edit_outlined,
                                         label: '编辑账本',
+                                      ),
+                                    ),
+                                  if (isCloudMode && ledger.isCloudManaged)
+                                    const PopupMenuItem(
+                                      value: _LedgerAction.members,
+                                      height: 52,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: _LedgerMenuItem(
+                                        icon: Icons.group_outlined,
+                                        label: '成员管理',
                                       ),
                                     ),
                                   if (canShare)

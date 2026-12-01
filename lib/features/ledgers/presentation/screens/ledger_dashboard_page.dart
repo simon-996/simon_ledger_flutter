@@ -23,12 +23,13 @@ import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/ledger_stats_provider.dart';
 import '../widgets/ledger_invite_widgets.dart';
+import 'ledger_members_page.dart';
 import '../widgets/long_image_capture.dart';
 import '../widgets/share_ledger_image_widget.dart';
 
 enum _DetailTransactionTypeFilter { all, expense, income }
 
-enum _LedgerMenuAction { invite, image }
+enum _LedgerMenuAction { invite, members, image }
 
 enum _DetailTimeFilter { all, week, month, year, custom }
 
@@ -533,6 +534,13 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                       onSelected: (action) {
                         if (action == _LedgerMenuAction.invite) {
                           _shareLedgerInvite();
+                        } else if (action == _LedgerMenuAction.members) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) =>
+                                  LedgerMembersPage(ledger: _currentLedger),
+                            ),
+                          );
                         } else {
                           _showShareOptions(transactions, peoplePool);
                         }
@@ -546,6 +554,16 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                               leading: Icon(Icons.group_add_outlined),
                               title: Text('邀请同行伙伴'),
                               subtitle: Text('仅多端账本可用'),
+                            ),
+                          ),
+                        if (_currentLedger.isCloudManaged)
+                          const PopupMenuItem(
+                            value: _LedgerMenuAction.members,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.group_outlined),
+                              title: Text('成员管理'),
+                              subtitle: Text('改角色、移除或转让群主'),
                             ),
                           ),
                         const PopupMenuItem(

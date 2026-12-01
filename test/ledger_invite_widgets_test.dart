@@ -112,6 +112,7 @@ void main() {
   ) async {
     int? submittedDays;
     int? submittedMaxUses;
+    String? submittedRole;
     final newInvite = LedgerInvite(
       code: 'WXYZ9876',
       ledgerUuid: invite.ledgerUuid,
@@ -133,9 +134,10 @@ void main() {
           home: Scaffold(
             body: LedgerInviteShareSheet(
               ledgerUuid: invite.ledgerUuid,
-              onRegenerate: (days, maxUses) async {
+              onRegenerate: (days, maxUses, role) async {
                 submittedDays = days;
                 submittedMaxUses = maxUses;
+                submittedRole = role;
                 return newInvite;
               },
             ),
@@ -148,11 +150,14 @@ void main() {
     expect(find.text('1 天'), findsOneWidget);
     expect(find.text('5 次'), findsOneWidget);
 
+    await tester.tap(find.text('仅查看'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '生成邀请码'));
     await tester.pumpAndSettle();
 
     expect(submittedDays, 1);
     expect(submittedMaxUses, 5);
+    expect(submittedRole, 'viewer');
     expect(find.text('WXYZ9876'), findsOneWidget);
     expect(find.text('生成邀请码'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
@@ -179,7 +184,7 @@ void main() {
                       builder: (context) => LedgerInviteJoinPage(
                         code: invite.code,
                         initialInvite: invite,
-                        onJoin: () async => joinCalls += 1,
+                        onJoin: (claimUuid) async => joinCalls += 1,
                       ),
                     ),
                   );
@@ -201,6 +206,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(joinCalls, 1);
     expect(find.text('确认加入共享账本'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('join page renders claimable people and submits the selection', (
+    tester,
+  ) async {
+    String? submittedClaimUuid;
+    final claimableInvite = LedgerInvite(
+      uuid: invite.uuid,
+      code: invite.code,
+      ledgerUuid: invite.ledgerUuid,
+      ledgerName: invite.ledgerName,
+      ledgerBaseCurrencyCode: invite.ledgerBaseCurrencyCode,
+      ledgerMemberCount: invite.ledgerMemberCount,
+      ledgerMembers: invite.ledgerMembers,
+      role: invite.role,
+      maxUses: invite.maxUses,
+      usedCount: invite.usedCount,
+      expiresAt: invite.expiresAt,
+      expired: invite.expired,
+      disabled: invite.disabled,
+      claimablePeople: const [
+        LedgerInviteClaimablePerson(uuid: 'person-a', name: '小明'),
+        LedgerInviteClaimablePerson(uuid: 'person-b', name: '小红'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authTokenProvider.overrideWith(
+            (ref) async => const AuthToken(name: 'satoken', value: 'token'),
+          ),
+        ],
+        child: MaterialApp(
+          home: LedgerInviteJoinPage(
+            code: claimableInvite.code,
+            initialInvite: claimableInvite,
+            onJoin: (claimUuid) async => submittedClaimUuid = claimUuid,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('账本中已有以下手动参与人，你是哪一位？'), findsOneWidget);
+    expect(find.text('我是 小明'), findsOneWidget);
+    expect(find.text('我是 小红'), findsOneWidget);
+
+    await tester.tap(find.text('我是 小红'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认加入'));
+    await tester.pumpAndSettle();
+
+    expect(submittedClaimUuid, 'person-b');
     await tester.pump(const Duration(seconds: 2));
   });
 }

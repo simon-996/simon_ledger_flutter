@@ -10,6 +10,7 @@ import '../services/invite_join_cache.dart';
 class LedgerInvite {
   const LedgerInvite({
     required this.code,
+    this.uuid = '',
     required this.ledgerUuid,
     required this.ledgerName,
     required this.ledgerBaseCurrencyCode,
@@ -21,8 +22,10 @@ class LedgerInvite {
     required this.expiresAt,
     required this.expired,
     required this.disabled,
+    this.claimablePeople = const [],
   });
 
+  final String uuid;
   final String code;
   final String ledgerUuid;
   final String ledgerName;
@@ -35,6 +38,7 @@ class LedgerInvite {
   final DateTime expiresAt;
   final bool expired;
   final bool disabled;
+  final List<LedgerInviteClaimablePerson> claimablePeople;
 
   bool get exhausted => maxUses != null && usedCount >= maxUses!;
 
@@ -71,7 +75,16 @@ class LedgerInvite {
             .toList(),
       _ => const <LedgerInviteMember>[],
     };
+    final claimable = switch (map['claimablePeople']) {
+      final List<Object?> values =>
+        values
+            .whereType<Map<String, dynamic>>()
+            .map(LedgerInviteClaimablePerson.fromJson)
+            .toList(),
+      _ => const <LedgerInviteClaimablePerson>[],
+    };
     return LedgerInvite(
+      uuid: map['uuid']?.toString() ?? '',
       code: map['code'].toString(),
       ledgerUuid: map['ledgerUuid']?.toString() ?? '',
       ledgerName: map['ledgerName']?.toString() ?? '',
@@ -88,6 +101,7 @@ class LedgerInvite {
           DateTime.now(),
       expired: map['expired'] == true,
       disabled: map['disabled'] == true,
+      claimablePeople: claimable,
     );
   }
 }
@@ -122,6 +136,26 @@ class LedgerInviteMember {
   }
 }
 
+class LedgerInviteClaimablePerson {
+  const LedgerInviteClaimablePerson({
+    required this.uuid,
+    required this.name,
+    this.avatar,
+  });
+
+  final String uuid;
+  final String name;
+  final String? avatar;
+
+  factory LedgerInviteClaimablePerson.fromJson(Map<String, dynamic> map) {
+    return LedgerInviteClaimablePerson(
+      uuid: map['uuid']?.toString() ?? '',
+      name: map['name']?.toString() ?? '参与人',
+      avatar: map['avatar']?.toString(),
+    );
+  }
+}
+
 class InviteRepository {
   InviteRepository(
     this._apiClient, {
@@ -149,23 +183,28 @@ class InviteRepository {
     String ledgerUuid, {
     required int days,
     required int maxUses,
+    String role = 'editor',
     String? operationId,
   }) {
     return _apiClient.post<LedgerInvite>(
       '/api/ledgers/$ledgerUuid/invites/regenerate',
-      data: {'role': 'editor', 'days': days, 'maxUses': maxUses},
+      data: {'role': role, 'days': days, 'maxUses': maxUses},
       idempotencyKey:
           operationId ?? 'regenerate-invite-$ledgerUuid-${_newUuid()}',
       fromJson: LedgerInvite.fromJson,
     );
   }
 
-  Future<LedgerInvite> createInvite(String ledgerUuid, {String? operationId}) {
+  Future<LedgerInvite> createInvite(
+    String ledgerUuid, {
+    String role = 'editor',
+    String? operationId,
+  }) {
     final expiresAt = DateTime.now().add(const Duration(days: 7));
     return _apiClient.post<LedgerInvite>(
       '/api/ledgers/$ledgerUuid/invites',
       data: {
-        'role': 'editor',
+        'role': role,
         'maxUses': 20,
         'expiresAt': expiresAt.toIso8601String(),
       },
@@ -174,12 +213,21 @@ class InviteRepository {
     );
   }
 
-  Future<LedgerInvite> join(String code) async {
+  Future<void> revokeInvite(String ledgerUuid, String inviteUuid) {
+    return _apiClient.deleteVoid(
+      '/api/ledgers/$ledgerUuid/invites/$inviteUuid',
+    );
+  }
+
+  Future<LedgerInvite> join(String code, {String? claimPersonUuid}) async {
     return CacheSession.run(() async {
       final normalizedCode = code.trim().toUpperCase();
       final session = await _captureSession(_tokenStore);
       final result = await _apiClient.post<InviteJoinResult>(
         '/api/invites/$normalizedCode/join',
+        data: claimPersonUuid == null || claimPersonUuid.isEmpty
+            ? null
+            : {'claimPersonUuid': claimPersonUuid},
         idempotencyKey: 'join-invite-v2-${_newUuid()}',
         fromJson: InviteJoinResult.fromJson,
       );

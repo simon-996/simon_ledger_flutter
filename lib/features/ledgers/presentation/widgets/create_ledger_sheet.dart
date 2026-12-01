@@ -871,6 +871,41 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
       return;
     }
 
+    final existing = widget.existingLedger;
+    if (existing != null && existing.isCloudManaged) {
+      final removedIds = existing.personUuids
+          .where((uuid) => !_selectedPersonIds.contains(uuid))
+          .toList();
+      if (removedIds.isNotEmpty) {
+        final names = removedIds
+            .map((uuid) {
+              for (final person in _latestPeoplePool) {
+                if (person.uuid == uuid) return person.name;
+              }
+              return '该参与人';
+            })
+            .join('、');
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('移除参与人？'),
+            content: Text('移除参与人『$names』后不能再选其分摊，但历史流水仍会保留其名称，确认移除？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('保留'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('确认移除'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+    }
+
     setState(() => _submitting = true);
     final List<Person> people;
     try {
