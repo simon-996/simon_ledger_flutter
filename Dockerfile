@@ -22,7 +22,7 @@ RUN set -e; \
     version=$(sha256sum /web/main.dart.js /web/flutter_bootstrap.js | sha256sum | cut -c1-16); \
     sed -i "s/__WEB_BUILD_ID__/$version/g" /web/index.html /web/flutter_bootstrap.js; \
     echo "$version" > /web/build-version.txt; \
-    for file in main.dart.js flutter_bootstrap.js canvaskit/chromium/canvaskit.wasm canvaskit/chromium/canvaskit.js assets/assets/fonts/NotoSansSC-UI.otf assets/assets/fonts/NotoSansSC-Regular.otf; do \
+    for file in main.dart.js flutter_bootstrap.js canvaskit/chromium/canvaskit.wasm canvaskit/chromium/canvaskit.js assets/fonts/NotoSansSC-UI.otf assets/fonts/NotoSansSC-Regular.otf; do \
       if [ -f "/web/$file" ]; then brotli -q 11 -f "/web/$file"; fi; \
     done
 

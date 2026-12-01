@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
+import 'app_fonts.dart';
 
 export 'app_colors.dart';
 
@@ -26,16 +27,8 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      fontFamily: 'NotoSansSC',
-      fontFamilyFallback: const [
-        'NotoSansSC',
-        'SF Pro Text',
-        'SF Pro Display',
-        'PingFang SC',
-        'Segoe UI Variable',
-        'Segoe UI',
-        'Roboto',
-      ],
+      fontFamily: AppFonts.family,
+      fontFamilyFallback: AppFonts.fallback,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppPalette.primary,
         primary: AppPalette.primary,
@@ -83,7 +76,8 @@ class AppTheme {
 
     final textTheme = base.textTheme
         .apply(
-          fontFamily: 'NotoSansSC',
+          fontFamily: AppFonts.family,
+          fontFamilyFallback: AppFonts.fallback,
           bodyColor: AppPalette.content,
           displayColor: AppPalette.content,
         )
@@ -312,7 +306,8 @@ class AppTheme {
           }),
           textStyle: WidgetStateProperty.all(
             const TextStyle(
-              fontFamily: 'NotoSansSC',
+              fontFamily: AppFonts.family,
+              fontFamilyFallback: AppFonts.fallback,
               fontWeight: emphasisWeight,
               letterSpacing: 0,
               fontSize: 14,
@@ -339,7 +334,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
-            fontFamily: 'NotoSansSC',
+            fontFamily: AppFonts.family,
+            fontFamilyFallback: AppFonts.fallback,
             fontSize: 16,
             fontWeight: emphasisWeight,
             letterSpacing: 0,
@@ -350,7 +346,8 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: AppPalette.primary,
           textStyle: const TextStyle(
-            fontFamily: 'NotoSansSC',
+            fontFamily: AppFonts.family,
+            fontFamilyFallback: AppFonts.fallback,
             fontWeight: emphasisWeight,
             letterSpacing: 0,
           ),
@@ -374,13 +371,15 @@ class AppTheme {
         backgroundColor: AppPalette.surface.withValues(alpha: 0.58),
         disabledColor: colorScheme.surfaceContainerHigh,
         labelStyle: TextStyle(
-          fontFamily: 'NotoSansSC',
+          fontFamily: AppFonts.family,
+          fontFamilyFallback: AppFonts.fallback,
           color: colorScheme.onSurface,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: const TextStyle(
-          fontFamily: 'NotoSansSC',
+          fontFamily: AppFonts.family,
+          fontFamilyFallback: AppFonts.fallback,
           color: AppPalette.primary,
           fontWeight: emphasisWeight,
         ),
@@ -471,7 +470,8 @@ class AppTheme {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       textStyle: const TextStyle(
-        fontFamily: 'NotoSansSC',
+        fontFamily: AppFonts.family,
+        fontFamilyFallback: AppFonts.fallback,
         fontSize: 16,
         fontWeight: emphasisWeight,
         letterSpacing: 0,
