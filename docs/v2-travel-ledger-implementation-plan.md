@@ -20,10 +20,11 @@
   - `T2.2`（`simon-ledger-api` 提交 `9d47a34` + `simon_ledger_flutter` 提交 `a3edc1b`）：新增均摊/按金额/按份数三种分摊模式，`split_mode` 与参与人 `share_amount/share_ratio` 全链路持久化，统计与详情统一按分摊计划计算并兼容末位补余分。
   - `T2.3`（`simon-ledger-api` 提交 `dd31ad5` + `simon_ledger_flutter` 提交 `47782ed`）：开放 16 种常用币种，新增 Redis 缓存的参考汇率接口（6 小时新鲜期、30 天陈旧兜底、断网 503 降级），支持安全删除无流水引用的冗余币种与前端参考汇率一键填充。
   - `T2.4`（`simon-ledger-api` 提交 `4c4f329` + `simon_ledger_flutter` 提交 `d769e51`）：邀请页支持认领账本已有手动参与人，新增成员管理页（角色修改/移除/群主转让）、邀请角色选择与撤销链接，踢人后自动禁用有效邀请，云端参与人移除前增加二次确认。
+  - `T2.5`（`simon-ledger-api` 提交 `61243e5` + `simon_ledger_flutter` 提交 `9c4354a` + `simon-ledger-admin` 提交 `7ea2da8`）：App 内支持改密与带影响预览、接手人选择和密码二次验身的云端账号注销；后台新增 AI 今日用量/Top 10/白名单统计、全局熔断开关、AI 授权筛选与 DeepSeek/腾讯 ASR 密钥健康检查。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
   - Milestone 1 剩余：无
-  - Milestone 2：`T2.5`
+  - Milestone 2：无
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
   1. `simon_ledger_flutter/nginx.conf`：当前对所有 `.js` 强缓存 30 天，会导致 Flutter Web 发新版后浏览器长期加载旧版 `flutter_bootstrap.js` / `main.dart.js`，需将 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache`。
@@ -576,8 +577,8 @@
   - API 单测覆盖：改密原密码错误 400、成功改密后新密码可登录；自助注销共享账本必须选接手人、注销后原 token 立刻 401；熔断开关开启后所有 AI 请求被拦截、关闭后恢复。
   - Admin 跑 `npm run lint && npm test && npm run build`，Flutter 跑 `flutter test`。
 - **怎么样才算做好（DoD）**：
-  - [ ] 用户可在 App 内独立完成改密和带影响预览的账号注销，共享旅行账本不会因某人注销丢失历史记录。
-  - [ ] 管理员可在后台一键筛选全部 AI 白名单用户、查看今日全局用量，并在异常刷量时 1 秒全局熔断。
+  - [x] 用户可在 App 内独立完成改密和带影响预览的账号注销，共享旅行账本不会因某人注销丢失历史记录。
+  - [x] 管理员可在后台一键筛选全部 AI 白名单用户、查看今日全局用量，并在异常刷量时 1 秒全局熔断。
 
 ---
 
