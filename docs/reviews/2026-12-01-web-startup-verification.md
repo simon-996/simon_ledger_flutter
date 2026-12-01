@@ -190,3 +190,76 @@ node D:\workplace\projects\simon-ledger\.tmp\web-startup\scenario.mjs retry-bloc
 ~~~
 
 Chrome 调试端口避开 Windows 动态端口排除段 9814–9913。
+
+## 第二轮（2026-12-01）：Brotli、启动版本化、OpenResty 全链路与字体同域
+
+本轮不发布生产，保留启动提示与失败重试；内联保持现状，主包未拆分。当前候选镜像 `simon-ledger-web:startup-next` digest `sha256:bc3f4d2eabefa7df955001464a2fb695477bbb15b1d9f9ecd8911462af5085e1`，本地容器 `ledger-web-startup-next`（`127.0.0.1:18772:80`），构建版本 `d8c3cdf604c528a6`。
+
+### 压缩字节
+
+镜像在 `web-assets` 阶段预生成 `.br`，`nginx.conf` 开启 `brotli_static` 与 `brotli`，运行时由内层 nginx 直接返回预压缩文件。实测（`Content-Encoding: br`，均带 `Vary: Accept-Encoding`）：
+
+| 资源 | identity | gzip | br | br 相对 gzip |
+| --- | ---: | ---: | ---: | ---: |
+| `canvaskit/chromium/canvaskit.wasm` | 5,428,806 | 2,062,566 | 1,540,246 | -522,320（-25.3%） |
+| `main.dart.js` | 4,843,044 | 1,357,890 | 1,020,516 | -337,374（-24.8%） |
+| `flutter_bootstrap.js` | 14,759 | 5,711 | 4,951 | -760 |
+| `assets/fonts/NotoSansSC-UI.otf` | 319,728 | 319,728 | 235,072 | -84,656 |
+| `assets/fonts/NotoSansSC-Regular.otf`（首帧后懒加载） | 2,995,252 | 2,995,252 | 2,070,222 | -925,030 |
+
+WASM 的 1,540,246 B 是旧 gzip 同域方案 2,062,566 B 的 0.747 倍，也是 CDN brotli 样本 1,556,768 B 的约 0.99 倍。启动关键路径（WASM + 主包 + UI 字体 + bootstrap）由旧 gzip 候选的 3,425,317 B 降到 2,800,785 B，减少 624,532 B（-18.2%）；旧候选没有本地字体，新候选把 235,072 B 的 UI 字体计入后仍低于旧总量。
+
+### 1 Mbps 冷开对照
+
+同一台机器、Chrome headless=new、`1 Mbps / 150 ms`、每次全新 profile，5 次：
+
+| 候选 | 样本（ms） | 中位 | 最慢 | 失败 |
+| --- | --- | ---: | ---: | ---: |
+| 旧 gzip 候选 | 30,609 / 30,723 / 30,788 / 31,056 / 35,121 | 30,788 | 35,121 | 0 |
+| 本轮 Brotli + 字体懒加载 | 25,513 / 25,537 / 25,627 / 25,638 / 25,657 | 25,627 | 25,657 | 0 |
+
+中位减少 5,161 ms（-16.8%）；本轮 5 次全部落在 25.5–25.7 s，旧候选有一次 35.1 s 的抖动。刷新 5 次：旧 731/750/814/831/954，中位 814；本轮 725/726/762/879/940，中位 762（-52 ms）。
+
+作为参考，直连冷开 5 次本轮 1,000/1,161/1,191/2,146/2,217，中位 1,191；旧 gzip 候选 896/925/953/1,253/1,311，中位 953。本轮首帧会等待 235 KB 的 UI 字体，旧候选首帧先到、gstatic 字体稍后才到，因此这组不是“中文就绪”的同口径，不能单独作为回退依据。
+
+### 旧 30 天缓存、普通刷新与回退
+
+基线镜像 `simon-ledger-web:startup-baseline` 给 `main.dart.js` / `flutter_bootstrap.js` 30 天缓存，给 CDN WASM 1 年缓存。保留同一 Chrome profile：
+
+| 步骤 | 首帧 | 结果 |
+| --- | ---: | --- |
+| 基线首载 | 1,102 ms | 主包 4,840,214 B，`max-age=2592000`；bootstrap 13,442 B；WASM 1,556,768 B br |
+| 切本轮镜像，普通刷新 | 686 ms | `flutter_bootstrap.js?v=d8c3cdf604c528a6`、`main.dart.js?v=d8c3cdf604c528a6`、WASM 均从本轮同域取；主包 br 1,020,821 B，WASM br 1,540,546 B，全部 `no-cache` |
+| 本轮镜像强刷 | 402 ms | 同一版本继续命中 |
+| 切回基线，普通刷新 | 450 ms | bootstrap / main / WASM 全部 `fromDiskCache=true`、传输 0 B，页面正常 |
+
+说明版本参数能让旧 30 天缓存的主包让位给新 URL；回退旧镜像时旧缓存仍可直接复用。本轮没有把 `main.dart.js` 改成一年 immutable，仍保留 `no-cache` 以便回退和排障。
+
+### OpenResty 全链路
+
+在服务器新增隔离入口 `/opt/1panel/apps/openresty/openresty/conf/conf.d/ledger-next.conf`：只监听 `127.0.0.1:18083`，反代到候选容器 `127.0.0.1:18084`，生产 18081 未改动。`nginx -t` 通过并 reload。经真实 OpenResty 验证：
+
+| 用例 | 结果 |
+| --- | --- |
+| WASM `Accept-Encoding: br` | 200，`application/wasm`，`Content-Length: 1,540,246`，`Content-Encoding: br`，`Vary: Accept-Encoding`，`no-cache`，`X-Proxy-Chain: openresty-next` |
+| 主包 `Accept-Encoding: br` | 200，`application/javascript`，`Content-Length: 1,020,516`，`br`，`Vary`，`no-cache` |
+| UI 字体 `Accept-Encoding: br` | 200，`font/otf`，`Content-Length: 235,072`，`br`，`Vary`，`public, max-age=604800` |
+| 缺失静态资源 | 404 / 153 B，不回退 HTML |
+| `/invite/abc` 深链接 | 200 / 10,615 B，回退应用壳 |
+| 生产 18081 | 200 / 1,652 B，前后未变 |
+
+浏览器经 SSH 隧道访问 `127.0.0.1:18083`（真实 OpenResty → 候选 nginx），禁用 `fonts.gstatic.com` 后用 headed Chrome 截图：中文标题、说明、跳过和继续全部可见，网络中没有 gstatic 请求；首帧 6,525 ms（包含公网隧道和服务器带宽，不作为本地性能数字）。截图 `openresty-lazy-block-headed2-run1-cold.png`。
+
+### 字体同域与懒加载
+
+`FontManifest.json` 只登记 `assets/fonts/NotoSansSC-UI.otf`（319,728 B，源码字符 + ASCII/标点子集，br 235,072 B），首帧只等待这份 UI 字体；全量 `NotoSansSC-Regular.otf`（2,995,252 B，br 2,070,222 B）作为普通 asset 打包，首帧后通过 `FontLoader('NotoSansSC')` 注册。正常冷开和阻断 gstatic 的冷开均为 0 个 gstatic 请求；`next-smoke4.json` 与 `fontlazy-block-headed.json` 记录一致。阻断 gstatic 的 headed Chrome 截图为 `fontlazy-block-headed-run1-cold.png`。
+
+代价与边界：全量字库仍在首帧后下载 2.07 MB；1 Mbps 下首帧不等待它，但用户如果在这 2 MB 完成前输入子集外汉字，可能短暂缺字。首帧中文就绪依赖 235 KB UI 字体，这是直连首帧比旧候选多约 0.24 s 的主要原因。若要求任意中文输入都即时可用，需要把全量字库改为按需分包或使用更小的常用字子集，本轮未做。
+
+### 校验
+
+- `flutter analyze`：No issues found（工具顺带改动的 `pubspec.lock` 与桌面 generated plugin 文件已还原，未提交）。
+- `flutter test --no-pub`：560 项通过，exit 0。
+- `flutter build web --release --no-pub --no-web-resources-cdn`：成功。
+- `git diff --check`：无空白错误。
+- 本轮代码未发布生产；服务器只保留 18083/18084 隔离验证入口，生产 18081 未重建。
