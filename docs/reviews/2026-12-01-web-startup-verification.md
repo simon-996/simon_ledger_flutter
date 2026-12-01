@@ -254,6 +254,8 @@ WASM 的 1,540,246 B 是旧 gzip 同域方案 2,062,566 B 的 0.747 倍，也是
 
 `FontManifest.json` 只登记 `assets/fonts/NotoSansSC-UI.otf`（319,728 B，源码字符 + ASCII/标点子集，br 235,072 B），首帧只等待这份 UI 字体；全量 `NotoSansSC-Regular.otf`（2,995,252 B，br 2,070,222 B）作为普通 asset 打包，首帧后通过 `FontLoader('NotoSansSC')` 注册。正常冷开和阻断 gstatic 的冷开均为 0 个 gstatic 请求；`next-smoke4.json` 与 `fontlazy-block-headed.json` 记录一致。阻断 gstatic 的 headed Chrome 截图为 `fontlazy-block-headed-run1-cold.png`。
 
+> 2026-12-01 后续修复：本节的同 family 懒加载只能覆盖首帧之后的新文本；已打开列表不会因迟到的同 family 字体面自动重排。现已改为独立 family `NotoSansSCFull`，并把字体文件移到 `web/assets/fonts` 只在 Web 打包。复现、修复和最终镜像验收见 [web-font-recovery-verification.md](2026-12-01-web-font-recovery-verification.md)。
+
 代价与边界：全量字库仍在首帧后下载 2.07 MB；1 Mbps 下首帧不等待它，但用户如果在这 2 MB 完成前输入子集外汉字，可能短暂缺字。首帧中文就绪依赖 235 KB UI 字体，这是直连首帧比旧候选多约 0.24 s 的主要原因。若要求任意中文输入都即时可用，需要把全量字库改为按需分包或使用更小的常用字子集，本轮未做。
 
 ### 校验

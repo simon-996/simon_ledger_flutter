@@ -25,6 +25,7 @@
 - `R5` 准备：`flutter build apk --release` 成功，产物 `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`（约 67.5 MB）；正式签名 SHA-256 与 `web/.well-known/assetlinks.json` 一致。
 - `R5` 阻塞：`adb devices -l` 仅有 `emulator-5554`，Windows 也未发现物理 Android 设备；本机未配置 AI 供应商密钥。真机与 AI 打卡表仍未执行。
 - `R6` 未开始：按手册顺序等待 `R5` 完成，未操作生产数据库与服务。
+- 2026-12-01 Web 字体修复（不发布生产）：阻断 `gstatic` 时 `厦门旅行` / `桂林阳朔` 缺字已复现；改为同域 UI 子集 + 独立 family 全量回退后，已打开列表在字体就绪后无需刷新恢复。最终镜像 `simon-ledger-web:final` 已复测普通刷新和浏览器回退；物理真机仍无设备。详见 `docs/reviews/2026-12-01-web-font-recovery-verification.md`。生产未部署。
 
 ---
 

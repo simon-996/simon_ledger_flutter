@@ -19,3 +19,14 @@
 随后按计划测内联启动脚本的收益。主包拆分留在首期验收之后，根据体积报告单独决定。每项验收通过后分别提交，先在本地容器和预发布验证。
 
 做完请回报四样东西：提交号，直连／代理／限速下的冷开和刷新首帧数据，拦主包与引擎后可重试的证据，以及预发布部署和回退结果。预发布权限或测试设备有缺口时，写清已验证部分和剩余项。生产发布由我确认。
+
+---
+
+## 2026-12-01 补充：中文字体缺字修复
+
+阻断 `fonts.gstatic.com` 时，`厦门旅行` / `桂林阳朔` 在全量字体到达前显示方框，且旧实现把全量字体注册进 `NotoSansSC` 同 family，已打开的列表不会自动重排。
+
+已改为：UI 子集首帧前加载；全量字体首帧后注册为独立 `NotoSansSCFull` family，Web 主题把它放在 fallback 首位；字体文件移到 `web/assets/fonts`，只随 Web 构建，Android APK 不包含这两份 OTF；native 的 `fontFamily` 保持 null。最终镜像 `simon-ledger-web:final` 已复测通过“字体到达后不刷新恢复、普通刷新、浏览器回退”；物理真机仍因无设备未完成。
+
+详见 [reviews/2026-12-01-web-font-recovery-verification.md](reviews/2026-12-01-web-font-recovery-verification.md)。
+
