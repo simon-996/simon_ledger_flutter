@@ -25,16 +25,18 @@
   - `T3.2`（`simon-ledger-api` 提交 `6327d75` + `simon_ledger_flutter` 提交 `13f511c`）：新增小票图片解析接口，使用腾讯 OCR 提取文字后复用现有 v2 语义管道；图片只在请求内存中处理、3 MB 以上返回 413、日志不记录图片或 OCR 原文；客户端支持拍照/相册选图并在上传前压缩至长边 1280px、体积 1 MB 内，解析结果进入既有复核队列。
   - `T3.3`（`simon_ledger_flutter` 提交 `f2e0fcc`）：新增内置计算器金额键盘与实时算式预览，支持四则运算、括号、全角符号和「保存再记一笔」；账本详情新增 UTF-8 BOM CSV 导出（Web 浏览器下载 / 移动端系统分享），列结构与分摊额按界面口径生成；长图生成后新增「发给好友（系统分享）」与「保存到相册」，邀请弹窗新增「系统分享邀请链接」。
   - `T3.4`（`simon-ledger-api` 提交 `02e28ac` + `simon_ledger_flutter` 提交 `30ff8d0`）：账本新增共享 `customCategories` JSON 列与乐观锁同步，客户端支持自定义分类新增、重命名、删除、拖拽排序，删除不改写历史流水，并把旧账号级分类一次性迁移进账本；正式启用深色模式，新增深色玻璃/卡片/输入/弹窗/底部弹窗主题与 `AppColors.dark`，支持「跟随系统 / 浅色 / 深色」三档外观偏好（我的 → 外观设置），并修正支出白字被误用为主色导致的白底保存按钮。
+  - 发版验收修补（`simon-ledger-api` 提交 `0b6ba9c`、`05a3eff`、`2478031`、`d8b4d8f` + `simon_ledger_flutter` 提交 `c1d27f6`、`85806d8`）：模拟器替代冒烟发现并修复编辑者修改共享分类 403、结清流水误用账号 UUID 导致 400、结清弹窗控制器提前释放；同时完成可信代理 IP 解析、API 启动构造器、Nginx 入口文件禁止缓存和业务异常消息日志。
+  - 附录 B.2 模拟器替代冒烟记录：`docs/b2-smoke-evidence.md`（核心共享记账、邀请认领、统计、结算、结清、CSV、长图、共享分类与深色主题已通过；物理真机与 AI 能力仍待补测）。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
   - Milestone 1 剩余：无
   - Milestone 2：无
   - Milestone 3：无（仅剩可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
-  - 发版验收：附录 B.2 真机冒烟（真机 Android + 第二账号/浏览器）与上线前修补项
+  - 发版验收：附录 B.2 的**物理 Android 真机 + 第二账号/浏览器**验收仍需执行；模拟器替代冒烟已完成，见 `docs/b2-smoke-evidence.md`。生产环境部署与域名/证书联调尚未执行。
 - **上线前额外修补项（审查新增，发版前务必完成）**：
-  1. `simon_ledger_flutter/nginx.conf`：当前对所有 `.js` 强缓存 30 天，会导致 Flutter Web 发新版后浏览器长期加载旧版 `flutter_bootstrap.js` / `main.dart.js`，需将 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache`。
-  2. `simon-ledger-api` `AuthRateLimiter.java`：避免无条件信任可伪造的 `X-Forwarded-For` 首值（结合入口 Nginx 覆盖 `X-Real-IP` 或 Spring `server.forward-headers-strategy` 安全取值）。
-  3. 清理 `simon-ledger-admin` 下未跟踪的 `admin.tar.gz` 与旧 worktree `.worktrees/ai-bookkeeping`；上线前在物理 Android 真机完成附录 B.2 冒烟测试并更新根目录 `android-verification/README.md`（当前仅在模拟器验证过）。
+  1. ✅ `simon_ledger_flutter/nginx.conf`：已把 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache, no-store, must-revalidate`（提交 `85806d8`）。
+  2. ✅ `simon-ledger-api`：新增 `ClientIpResolver`，只有 TCP 对端命中 `ledger.auth.trusted-proxies` 时才采信 `X-Real-IP` / `X-Forwarded-For`，限流与后台审计统一使用（提交 `05a3eff`）。
+  3. ⏳ 清理 `simon-ledger-admin` 下未跟踪的 `admin.tar.gz` 与旧 worktree `.worktrees/ai-bookkeeping`；物理 Android 真机补跑附录 B.2 并更新根目录 `android-verification/README.md`。
 
 ---
 

@@ -171,7 +171,7 @@ fix: preserve pending sync state
 
 ## 当前维护重点
 
-- **v2.0 接手主线**：直接按 [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md) 推进；其中 `T1.1`–`T1.8`、`T2.1`–`T2.5`、`T3.1`–`T3.4` 及 Android App Links（`web/.well-known/assetlinks.json`）已完成并合入 `master`。**Milestone 3 已全部完成**；下一步做附录 B.2 真机冒烟，再完成 B.1 第 0 步的上线前修补（`nginx.conf` 禁止入口文件强缓存、`AuthRateLimiter` 安全解析真实客户端 IP、清理 Admin 临时包），最后按 B.1 顺序发版。T3.4 已落地账本共享自定义分类（重命名/删除/拖拽排序与旧本地分类迁移）和完整深色模式（`AppTheme.darkTheme` + 「我的 → 外观设置」三档偏好）；数据库发版前须执行 `sql/011_add_ledger_categories.sql`。
+- **v2.0 接手主线**：直接按 [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md) 推进；其中 `T1.1`–`T1.8`、`T2.1`–`T2.5`、`T3.1`–`T3.4` 及 Android App Links（`web/.well-known/assetlinks.json`）已完成并合入 `master`。**Milestone 3 已全部完成**。附录 B.2 已完成模拟器替代冒烟并修复发现的问题（编辑者共享分类 403、结清流水误用账号 UUID、结清弹窗控制器提前释放），记录见 [B.2 冒烟记录](b2-smoke-evidence.md)；**物理 Android 真机验收仍待执行**。B.1 代码侧修补已完成：`nginx.conf` 入口文件禁止缓存、`ClientIpResolver` 可信代理 IP、`CurrencyReferenceService` 启动构造器、业务异常消息日志。剩余为清理 Admin 临时包/worktree、物理真机补测和生产部署联调。T3.4 已落地账本共享自定义分类（重命名/删除/拖拽排序与旧本地分类迁移）和完整深色模式（`AppTheme.darkTheme` + 「我的 → 外观设置」三档偏好）；数据库发版前须执行 `sql/011_add_ledger_categories.sql`。
 - **上线前必改的审查新增项**：
   - 将 `simon_ledger_flutter/nginx.conf` 中的 Web 入口和无 hash 核心脚本（`index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js`）改为 `Cache-Control: no-cache`，避免强缓存 30 天导致发版后用户停留在旧版。
   - 加固 `simon-ledger-api` `AuthRateLimiter.java` 的客户端 IP 解析，配合入口 Nginx 覆盖真实 IP 头防止伪造 `X-Forwarded-For` 绕过限流。
