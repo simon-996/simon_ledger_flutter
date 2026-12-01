@@ -171,7 +171,7 @@ fix: preserve pending sync state
 
 ## 当前维护重点
 
-- **v2.0 接手主线**：直接按 [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md) 推进；其中 `T1.1`、`T1.2`、`T1.3`、`T1.4`、`T1.5`、`T1.6` 及 Android App Links（`web/.well-known/assetlinks.json`）已完成并合入 `master`，下一步从 **`T1.7`** 开始按序完成 Milestone 1 剩余任务（`T1.7 / T1.8`）以及 Milestone 2–3（`T2.1–T3.4`）。
+- **v2.0 接手主线**：直接按 [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md) 推进；其中 `T1.1`、`T1.2`、`T1.3`、`T1.4`、`T1.5`、`T1.6`、`T1.7` 及 Android App Links（`web/.well-known/assetlinks.json`）已完成并合入 `master`，下一步从 **`T1.8`** 开始按序完成 Milestone 1 剩余任务（`T1.8`）以及 Milestone 2–3（`T2.1–T3.4`）。
 - **上线前必改的审查新增项**：
   - 将 `simon_ledger_flutter/nginx.conf` 中的 Web 入口和无 hash 核心脚本（`index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js`）改为 `Cache-Control: no-cache`，避免强缓存 30 天导致发版后用户停留在旧版。
   - 加固 `simon-ledger-api` `AuthRateLimiter.java` 的客户端 IP 解析，配合入口 Nginx 覆盖真实 IP 头防止伪造 `X-Forwarded-For` 绕过限流。

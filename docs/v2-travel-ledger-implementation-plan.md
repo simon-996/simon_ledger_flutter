@@ -14,9 +14,10 @@
   - `T1.3`（`simon-ledger-api` 提交 `0c57712` + `simon_ledger_flutter` 提交 `f567e3e`）：拼音/同音字/1 编辑距离人名匹配、中文口语金额与日期、多币种与自定义币种、共享日期/付款人上下文、AI 分区编辑不再静默卡死、自定义分类即时回传与 blocker 中文映射。
   - `T1.5`（`simon_ledger_flutter` 提交 `25a609c`）：登录用户新建账本默认「云端同步 + 本机缓存」，关闭开关可建纯本机账本；本地优先落盘后立即刷新列表，并后台调用 `syncCoordinator.syncLedger` 上传，断网保持「待同步」。
   - `T1.6`（`simon_ledger_flutter` 提交 `3eed480`）：落地「方案 A · 冷静靛蓝」全部 Token 与深色底稿，`AppLiquidLens` 透明水晶透镜覆盖底栏、侧栏、收支/付款/币种/分类选中态；`AppSectionCard` 改为 0.74→0.54 白玻璃并支持高对比模式；`Scaffold extendBody` 与四主 Tab 底部留白统一；宽屏隐藏 FAB、账本列表改为双列并内嵌「新建账本」；AI 摘要与问题卡卡片化；偏好 Key 按账号 UUID 隔离；全局术语统一为「个人垫付 / 参与人 / 本机账本 / 均摊 / 待核对 / 多端同步」。
+  - `T1.7`（`simon_ledger_flutter` 提交 `496800b`）：记账页取消自动聚焦、金额/币种 70/30 布局、付款人前置、单人账本折叠、保存渐隐、撤销回填；账本详情实时账本、顶栏「记一笔」与分享菜单；统计两行筛选、月度柱状图、结清视角、汇率更新入口；冲突相同业务字段静默采用、批量以多端为准、待同步总数含个人资料与排队冲突、退出登录未同步警告、隐藏空云导入卡、取消切前台读剪贴板。
   - Android App Links：`web/.well-known/assetlinks.json` 已提交（`simon_ledger_flutter` 提交 `9044267`）。
 - **待继续完成（按顺序）**：
-  - Milestone 1 剩余：`T1.7 → T1.8`
+  - Milestone 1 剩余：`T1.8`
   - Milestone 2：`T2.1 → T2.2 → T2.3 → T2.4 → T2.5`
   - Milestone 3：`T3.1 → T3.2 → T3.3 → T3.4`（以及可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
 - **上线前额外修补项（审查新增，发版前务必完成）**：
@@ -372,9 +373,9 @@
   - 跑并更新 `test/bookkeeping_tab_test.dart`、`test/bookkeeping_interactions_test.dart`、`test/statistics_tab_test.dart`、`test/ledger_dashboard_page_test.dart`、`test/account_sync_center_content_test.dart`。
   - 真机走查：打开 App 首屏不弹键盘；单人账本一屏直接看到金额+分类+日期+备注；切换到多人账本选「个人垫付」立即看到「谁付款」在最上面；统计页一屏完整看到总支出+趋势图+分类占比。
 - **怎么样才算做好（DoD）**：
-  - [ ] 上述所有交互变更均有对应 Widget 测试覆盖且全部通过。
-  - [ ] 从后台切回 App 不再触发系统“Simon Ledger 粘贴自…”弹窗。
-  - [ ] 统计页顶部筛选区高度控制在 ≤ 110dp，首屏可见主图表。
+  - [x] 上述所有交互变更均有对应 Widget 测试覆盖且全部通过。
+  - [x] 从后台切回 App 不再触发系统“Simon Ledger 粘贴自…”弹窗。
+  - [x] 统计页顶部筛选区高度控制在 ≤ 110dp，首屏可见主图表。
 
 ---
 
