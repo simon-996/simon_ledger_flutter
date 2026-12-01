@@ -99,7 +99,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:18080
 
 ```bash
 flutter build apk --debug
-flutter build web --release
+flutter build web --release --no-web-resources-cdn
 flutter build ios --no-codesign
 ```
 
@@ -110,6 +110,8 @@ Android 正式发布需要将 `android/key.properties.example` 复制为被 Git 
 部署多币种手动汇率版本前，先部署已执行 `008_add_currency_rates_to_cny.sql` 的新版 API。流水保留原币金额，修改基础币种及手动汇率会重算历史统计；缺失汇率需在账本编辑页补充。
 
 Web 构建产物需要通过 HTTP 服务或 nginx 部署，不能直接双击 `build/web/index.html`。
+
+Web 使用 `--no-web-resources-cdn` 把 CanvasKit 和主包放在同一域名下交付。`Dockerfile` 会同时复制仓库内的 `nginx.conf`，由它负责 gzip（含 `application/wasm`）、启动文件 `no-cache` 重验证、缺失资源返回 404，以及 `/invite/<code>` 等客户端路由回退到 `index.html`。部署时不要替换这份 nginx 配置，也不要把构建改回默认的 gstatic CanvasKit。
 
 ## 文档
 
