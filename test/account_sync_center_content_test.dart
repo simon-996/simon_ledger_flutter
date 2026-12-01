@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
 import 'package:simon_ledger_flutter/core/di/providers.dart';
+import 'package:simon_ledger_flutter/core/models/account_deletion.dart';
 import 'package:simon_ledger_flutter/core/models/local_profile.dart';
 import 'package:simon_ledger_flutter/core/network/token_store.dart';
 import 'package:simon_ledger_flutter/core/preferences/auth_welcome_preference.dart';
@@ -591,5 +592,28 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async {
     logoutCalls += 1;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<AccountDeletionPreview> accountDeletionPreview() {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> deleteAccount({
+    required String fingerprint,
+    required String confirmUuid,
+    required List<AccountDeletionSuccessor> successors,
+    required String password,
+  }) {
+    throw UnimplementedError();
   }
 }

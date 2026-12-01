@@ -1,3 +1,4 @@
+import '../models/account_deletion.dart';
 import '../network/api_client.dart';
 import '../network/token_store.dart';
 
@@ -75,6 +76,35 @@ abstract class AuthRepository {
     String? avatar,
     required int version,
   });
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  });
+
+  Future<AccountDeletionPreview> accountDeletionPreview();
+
+  Future<void> deleteAccount({
+    required String fingerprint,
+    required String confirmUuid,
+    required List<AccountDeletionSuccessor> successors,
+    required String password,
+  });
+}
+
+class AccountDeletionSuccessor {
+  const AccountDeletionSuccessor({
+    required this.ledgerUuid,
+    required this.userUuid,
+  });
+
+  final String ledgerUuid;
+  final String userUuid;
+
+  Map<String, dynamic> toJson() => {
+    'ledgerUuid': ledgerUuid,
+    'userUuid': userUuid,
+  };
 }
 
 class RemoteAuthRepository implements AuthRepository {
@@ -153,5 +183,44 @@ class RemoteAuthRepository implements AuthRepository {
       data: {'nickname': nickname, 'avatar': avatar, 'version': version},
       fromJson: AuthUser.fromJson,
     );
+  }
+
+  @override
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    await _apiClient.put<void>(
+      '/api/auth/password',
+      data: {'oldPassword': oldPassword, 'newPassword': newPassword},
+      fromJson: (_) {},
+    );
+  }
+
+  @override
+  Future<AccountDeletionPreview> accountDeletionPreview() {
+    return _apiClient.get<AccountDeletionPreview>(
+      '/api/auth/me/deletion-preview',
+      fromJson: AccountDeletionPreview.fromJson,
+    );
+  }
+
+  @override
+  Future<void> deleteAccount({
+    required String fingerprint,
+    required String confirmUuid,
+    required List<AccountDeletionSuccessor> successors,
+    required String password,
+  }) async {
+    await _apiClient.deleteVoid(
+      '/api/auth/me',
+      data: {
+        'fingerprint': fingerprint,
+        'confirmUuid': confirmUuid,
+        'successors': successors.map((item) => item.toJson()).toList(),
+        'password': password,
+      },
+    );
+    await _tokenStore.clear();
   }
 }

@@ -21,6 +21,7 @@ import '../../../ledgers/presentation/widgets/ledger_invite_widgets.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../providers/auth_provider.dart';
+import '../screens/account_security_page.dart';
 
 class AccountTab extends ConsumerWidget {
   const AccountTab({super.key});
@@ -82,8 +83,48 @@ class _SignedInPanel extends ConsumerWidget {
         const SizedBox(height: 16),
         const _CloudImportCard(),
         const SizedBox(height: 16),
+        const _AccountSecurityCard(),
+        const SizedBox(height: 16),
         const _AccountActionsSection(),
       ],
+    );
+  }
+}
+
+class _AccountSecurityCard extends StatelessWidget {
+  const _AccountSecurityCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          key: const ValueKey('account-security-entry'),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: Icon(Icons.shield_outlined, color: colorScheme.primary),
+          title: const Text(
+            '账号与安全',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          subtitle: const Text('修改密码、注销云端账号'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => const AccountSecurityPage(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
