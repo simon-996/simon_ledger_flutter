@@ -32,7 +32,7 @@
   - Milestone 1 剩余：无
   - Milestone 2：无
   - Milestone 3：无（仅剩可选待办 [图片头像选项待做项](custom-avatar-image-todo.md)）
-  - 发版验收：附录 B.2 的**物理 Android 真机 + 第二账号/浏览器**验收仍需执行；模拟器替代冒烟已完成，见 `docs/b2-smoke-evidence.md`。生产环境部署与域名/证书联调尚未执行。
+  - **上线前最终收尾（`R1`–`R6`）**：请直接按 **[v2.0 上线前收尾修复与发布实操手册](v2-release-remediation-and-checklist.md)** 逐项执行（包含：`R1` 修复 `viewer` 越权改共享分类 Bug、`R2` 补齐 `application-prod.yml.example` 的 `trusted-proxies` 说明、`R3` 递增版本号、`R4` 三仓 `git push`、`R5` 物理 Android 真机与 AI 实测、`R6` 数据库 `008–011` 检查迁移与全链路发布 SOP）。
 - **上线前额外修补项（审查新增，发版前务必完成）**：
   1. ✅ `simon_ledger_flutter/nginx.conf`：已把 `index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js` 调整为 `Cache-Control: no-cache, no-store, must-revalidate`（提交 `85806d8`）。
   2. ✅ `simon-ledger-api`：新增 `ClientIpResolver`，只有 TCP 对端命中 `ledger.auth.trusted-proxies` 时才采信 `X-Real-IP` / `X-Forwarded-For`，限流与后台审计统一使用（提交 `05a3eff`）。

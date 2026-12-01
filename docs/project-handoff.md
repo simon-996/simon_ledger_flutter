@@ -151,6 +151,7 @@ npm run build
 - [产品功能说明](product-features.md)
 - [UI 方向](ui-direction.md)
 - [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md)
+- [v2.0 上线前收尾修复与发布实操手册](v2-release-remediation-and-checklist.md)
 - [账本邀请功能](ledger-invite-feature.md)
 - [邀请链接部署](invite-link-deployment.md)
 
@@ -171,11 +172,12 @@ fix: preserve pending sync state
 
 ## 当前维护重点
 
-- **v2.0 接手主线**：直接按 [v2.0 短期旅行账本实施计划与新人开发手册](v2-travel-ledger-implementation-plan.md) 推进；其中 `T1.1`–`T1.8`、`T2.1`–`T2.5`、`T3.1`–`T3.4` 及 Android App Links（`web/.well-known/assetlinks.json`）已完成并合入 `master`。**Milestone 3 已全部完成**。附录 B.2 已完成模拟器替代冒烟并修复发现的问题（编辑者共享分类 403、结清流水误用账号 UUID、结清弹窗控制器提前释放），记录见 [B.2 冒烟记录](b2-smoke-evidence.md)；**物理 Android 真机验收仍待执行**。B.1 代码侧修补已完成：`nginx.conf` 入口文件禁止缓存、`ClientIpResolver` 可信代理 IP、`CurrencyReferenceService` 启动构造器、业务异常消息日志。剩余为清理 Admin 临时包/worktree、物理真机补测和生产部署联调。T3.4 已落地账本共享自定义分类（重命名/删除/拖拽排序与旧本地分类迁移）和完整深色模式（`AppTheme.darkTheme` + 「我的 → 外观设置」三档偏好）；数据库发版前须执行 `sql/011_add_ledger_categories.sql`。
-- **上线前必改的审查新增项**：
-  - 将 `simon_ledger_flutter/nginx.conf` 中的 Web 入口和无 hash 核心脚本（`index.html`、`flutter_bootstrap.js`、`main.dart.js`、`flutter_service_worker.js`）改为 `Cache-Control: no-cache`，避免强缓存 30 天导致发版后用户停留在旧版。
-  - 加固 `simon-ledger-api` `AuthRateLimiter.java` 的客户端 IP 解析，配合入口 Nginx 覆盖真实 IP 头防止伪造 `X-Forwarded-For` 绕过限流。
-  - 清理 `simon-ledger-admin` 下未跟踪的 `admin.tar.gz` 与旧 worktree `.worktrees/ai-bookkeeping`，并在物理 Android 真机完成冒烟验证。
+- **下一步接手入口（直接照做即可上线）**：`T1.1`–`T1.8`、`T2.1`–`T2.5`、`T3.1`–`T3.4` 及 Android App Links（`web/.well-known/assetlinks.json`）已全部完成并合入本地 `master`。接手人请直接按 **[v2.0 上线前收尾修复与发布实操手册](v2-release-remediation-and-checklist.md)** 逐项完成 `R1`–`R6`：
+  - `R1`：修复 `LedgerServiceImpl.update` 允许 `viewer` 只读成员修改账本共享分类的越权问题（并补充单测）；
+  - `R2`：在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明（线上 Docker + Nginx 必须配置 `LEDGER_AUTH_TRUSTED_PROXIES`）；
+  - `R3`–`R4`：递增 Flutter `pubspec.yaml` 版本号并将三仓尚未推送的提交推到 `origin/master`；
+  - `R5`–`R6`：物理 Android 真机与 AI 实测补齐后，按顺序完成 SQL 迁移（注意同时核对 `010_add_transaction_split_mode.sql` 与 `011_add_ledger_categories.sql`，不能只跑 `011`）、API、Admin、Web 与 APK 发布。
+- **模拟器验收基线**：附录 B.2 模拟器替代冒烟记录见 [B.2 冒烟记录](b2-smoke-evidence.md)；B.1 代码侧修补已完成（`nginx.conf` 入口文件禁止缓存、`ClientIpResolver` 可信代理 IP、`CurrencyReferenceService` 启动构造器、业务异常消息日志）。
 - 继续补齐离线同步组合场景测试，在真实多设备环境继续验证冲突恢复、重复冲突、离线选择与邀请/权限/统计口径。
 - 后台管理已接入独立 `/api/admin/*` 接口；设备同步进度与云端数据状态应区分。
 - 数据量增长后评估把本地 JSON 存储迁移到结构化本地数据库。
