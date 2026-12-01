@@ -9,12 +9,22 @@
 
 | 任务 | 性质 | 所在仓库 | 一句话说明 | 状态 |
 |---|---|---|---|---|
-| **R1** | 必改代码（高优 Bug） | `simon-ledger-api` | 禁止只读角色 `viewer` 越权修改账本共享分类，并把权限校验提前到版本冲突校验前 | `[ ]` |
-| **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[ ]` |
-| **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[ ]` |
-| **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[ ]` |
-| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装正式包，补齐真机体验、AI 文字/语音/OCR 实测并更新记录 | `[ ]` |
-| **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` |
+| **R1** | 必改代码（高优 Bug） | `simon-ledger-api` | 禁止只读角色 `viewer` 越权修改账本共享分类，并把权限校验提前到版本冲突校验前 | `[x]` |
+| **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[x]` |
+| **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[x]` |
+| **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[x]` |
+| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装正式包，补齐真机体验、AI 文字/语音/OCR 实测并更新记录 | `[ ]` 阻塞：当前无物理真机与 AI 密钥 |
+| **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 按顺序等待 R5 |
+
+### 执行记录（2026-12-01）
+
+- `R1`：提交 `1d5173d`；`mvn test` 通过 680 项，失败 0、错误 0、跳过 18。
+- `R2`：提交 `4bf1b6b`。
+- `R3`：提交 `7287f1f`；`flutter analyze` 无问题，`flutter test` 585 项通过，`flutter build web --release` 成功。
+- `R4`：三个仓库均已推送，`git status -sb` 均显示 `## master...origin/master`。
+- `R5` 准备：`flutter build apk --release` 成功，产物 `simon_ledger_flutter/build/app/outputs/flutter-apk/app-release.apk`（约 67.5 MB）；正式签名 SHA-256 与 `web/.well-known/assetlinks.json` 一致。
+- `R5` 阻塞：`adb devices -l` 仅有 `emulator-5554`，Windows 也未发现物理 Android 设备；本机未配置 AI 供应商密钥。真机与 AI 打卡表仍未执行。
+- `R6` 未开始：按手册顺序等待 `R5` 完成，未操作生产数据库与服务。
 
 ---
 
