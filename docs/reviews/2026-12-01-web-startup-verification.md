@@ -262,4 +262,4 @@ WASM 的 1,540,246 B 是旧 gzip 同域方案 2,062,566 B 的 0.747 倍，也是
 - `flutter test --no-pub`：560 项通过，exit 0。
 - `flutter build web --release --no-pub --no-web-resources-cdn`：成功。
 - `git diff --check`：无空白错误。
-- 本轮代码未发布生产；服务器只保留 18083/18084 隔离验证入口，生产 18081 未重建。
+- 本轮代码未发布生产；18083/18084 隔离验证入口在截图后已移除，`/tmp/startup-next.tar` 已删除，生产 18081 未重建（清理后仍为 200 / 1,652 B）。
