@@ -175,7 +175,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
 
   Future<void> _confirmSettlement(
     PersonSettlement settlement,
-    Map<String, Person> personMap,
+    List<Person> people,
   ) async {
     final ledger = _currentLedger;
     if (!ledger.canRecordTransactions) return;
@@ -250,11 +250,11 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
     if (amount == null || !mounted) return;
     final currentUser = ref.read(currentUserProvider).value;
     final payerPersonUuid = localPersonUuidForCanonical(
-      personMap,
+      people,
       settlement.fromPersonUuid,
     );
     final recipientPersonUuid = localPersonUuidForCanonical(
-      personMap,
+      people,
       settlement.toPersonUuid,
     );
     final record = TransactionRecord()
@@ -1083,7 +1083,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                           onPressed: () =>
                                               _confirmSettlement(
                                                 settlement,
-                                                personMap,
+                                                peoplePool,
                                               ),
                                           child: const Text('已结清'),
                                         )

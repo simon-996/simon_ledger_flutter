@@ -70,11 +70,45 @@ double personBalanceAmount(Map<String, double> balances, Person person) {
 /// Resolves a canonical aggregation key back to the local person row UUID used
 /// by transaction persistence. Aggregation may key people by their linked
 /// account UUID, while the API only accepts ledger person UUIDs.
-String localPersonUuidForCanonical(
-  Map<String, Person> peopleByUuid,
+///
+/// Prefers an exact UUID match, then a synced remote copy, then a non-local
+/// placeholder. This keeps settlements valid when duplicate person rows for the
+/// same account still exist in the local cache.
+Person? localPersonForCanonical(
+  Iterable<Person> people,
   String canonicalUuid,
 ) {
-  return peopleByUuid[canonicalUuid]?.uuid ?? canonicalUuid;
+  final candidates = people
+      .where(
+        (person) =>
+            person.uuid == canonicalUuid ||
+            person.syncedRemoteUuid == canonicalUuid ||
+            person.linkedUserUuid == canonicalUuid,
+      )
+      .toList();
+  if (candidates.isEmpty) return null;
+  int priority(Person person) {
+    if (person.uuid == canonicalUuid) return 4;
+    if (person.syncedRemoteUuid == canonicalUuid) return 3;
+    if (person.syncedRemoteUuid != null &&
+        person.syncedRemoteUuid!.isNotEmpty) {
+      return 2;
+    }
+    return person.isLocalSelf ? 0 : 1;
+  }
+
+  var best = candidates.first;
+  for (final candidate in candidates.skip(1)) {
+    if (priority(candidate) > priority(best)) best = candidate;
+  }
+  return best;
+}
+
+String localPersonUuidForCanonical(
+  Iterable<Person> people,
+  String canonicalUuid,
+) {
+  return localPersonForCanonical(people, canonicalUuid)?.uuid ?? canonicalUuid;
 }
 
 String avatarsForPeople(

@@ -68,12 +68,37 @@ void main() {
         ..linkedUserUuid = 'user-simon'
         ..syncedRemoteUuid = 'remote-simon';
 
-      final lookup = peopleByUuid([self]);
+      expect(localPersonUuidForCanonical([self], 'user-simon'), 'self');
+      expect(localPersonUuidForCanonical([self], 'remote-simon'), 'self');
+      expect(localPersonUuidForCanonical([self], 'self'), 'self');
+      expect(localPersonUuidForCanonical([self], 'missing'), 'missing');
+    });
 
-      expect(localPersonUuidForCanonical(lookup, 'user-simon'), 'self');
-      expect(localPersonUuidForCanonical(lookup, 'remote-simon'), 'self');
-      expect(localPersonUuidForCanonical(lookup, 'self'), 'self');
-      expect(localPersonUuidForCanonical(lookup, 'missing'), 'missing');
+    test('prefers the remote-backed row when account duplicates exist', () {
+      final localSelf = _person('self:account', 'Simon', 'S')
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-simon';
+      final pendingCopy = _person('self', 'Simon', 'S')
+        ..isLocalSelf = true
+        ..linkedUserUuid = 'user-simon'
+        ..syncedRemoteUuid = 'remote-simon';
+      final remoteCopy = _person('remote-simon', 'Simon', 'S')
+        ..linkedUserUuid = 'user-simon';
+
+      expect(
+        localPersonUuidForCanonical(
+          [localSelf, pendingCopy, remoteCopy],
+          'user-simon',
+        ),
+        'self',
+      );
+      expect(
+        localPersonUuidForCanonical(
+          [localSelf, pendingCopy, remoteCopy],
+          'remote-simon',
+        ),
+        'remote-simon',
+      );
     });
 
     test('returns fallback person when uuid is missing', () {
