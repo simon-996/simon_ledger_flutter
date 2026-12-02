@@ -41,11 +41,20 @@ class AccountTab extends ConsumerWidget {
       ),
       error: (error, stackTrace) => AuthPanel(
         errorText: FriendlyError.message(error, fallback: '暂时无法读取登录状态，请稍后重试。'),
+        maxWidth: AppTheme.contentWidthCompact,
+        showHeader: false,
+        showAppearanceCard: true,
+        showSyncBoundaryIntro: true,
       ),
       data: (token) {
         final isSignedIn = token != null && token.isValid;
         if (!isSignedIn) {
-          return const AuthPanel();
+          return const AuthPanel(
+            maxWidth: AppTheme.contentWidthCompact,
+            showHeader: false,
+            showAppearanceCard: true,
+            showSyncBoundaryIntro: true,
+          );
         }
 
         final user = userAsync.value;
@@ -85,9 +94,9 @@ class _SignedInPanel extends ConsumerWidget {
           syncingProfile: syncingProfile,
         ),
         const SizedBox(height: 16),
-        const _SyncCenterCard(),
-        const SizedBox(height: 16),
         const _AppearanceSettingsCard(),
+        const SizedBox(height: 16),
+        const _SyncCenterCard(),
         const SizedBox(height: 16),
         const _JoinInviteCard(),
         const SizedBox(height: 16),
@@ -1901,12 +1910,18 @@ class AuthPanel extends ConsumerStatefulWidget {
     this.onSignedIn,
     this.reserveBottomBarSpace = true,
     this.showHeader = true,
+    this.showAppearanceCard = false,
+    this.showSyncBoundaryIntro = false,
+    this.maxWidth = AppTheme.contentWidthNarrow,
   });
 
   final String? errorText;
   final VoidCallback? onSignedIn;
   final bool reserveBottomBarSpace;
   final bool showHeader;
+  final bool showAppearanceCard;
+  final bool showSyncBoundaryIntro;
+  final double maxWidth;
 
   @override
   ConsumerState<AuthPanel> createState() => _AuthPanelState();
@@ -1950,16 +1965,17 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
         : widget.reserveBottomBarSpace
         ? AppFloatingTabBar.occupiedHeight(context) + AppSpace.lg
         : AppSpace.page;
+    final topPadding = widget.showAppearanceCard
+        ? AppSpace.page
+        : AppTheme.spacingMedium;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppTheme.contentWidthNarrow,
-        ),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             AppTheme.pagePadding,
-            AppTheme.spacingMedium,
+            topPadding,
             AppTheme.pagePadding,
             bottomInset + bottomPadding,
           ),
@@ -1969,7 +1985,22 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
               const SizedBox(height: AppTheme.spacingMedium),
             ],
             const _UnifiedProfileCard(isSignedIn: false),
+            if (widget.showAppearanceCard) ...[
+              const SizedBox(height: AppSpace.lg),
+              const _AppearanceSettingsCard(),
+            ],
             const SizedBox(height: AppTheme.spacingMedium),
+            if (widget.showSyncBoundaryIntro) ...[
+              const AppSectionHeader(title: '多端同步'),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                '登录后可开启多端同步、加入共享账本与导入本机账本。本机资料、记账和外观设置始终可用。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: const [

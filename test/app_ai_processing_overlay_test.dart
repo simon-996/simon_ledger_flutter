@@ -69,6 +69,26 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ClipRRect), findsWidgets);
+    final overlay = find.byType(AppAiProcessingOverlay);
+    expect(
+      find.descendant(
+        of: overlay,
+        matching: find.byKey(const ValueKey('app-ai-processing-glow-layer')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: overlay, matching: find.byType(FadeTransition)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: overlay, matching: find.byType(ScaleTransition)),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: overlay, matching: find.byType(AnimatedBuilder)),
+      findsNothing,
+    );
     expect(find.text('正在识别小票'), findsOneWidget);
     expect(find.text('图片仅用于识别，不会保存'), findsOneWidget);
     final semanticsWidget = tester.widget<Semantics>(
@@ -96,6 +116,44 @@ void main() {
   ) async {
     await tester.pumpWidget(_host(visible: true, disableAnimations: true));
     await tester.pumpAndSettle();
+
+    final fade = tester.widget<FadeTransition>(
+      find.byKey(const ValueKey('app-ai-processing-glow-fade')),
+    );
+    final glowScale = tester.widget<ScaleTransition>(
+      find.byKey(const ValueKey('app-ai-processing-glow-scale')),
+    );
+    final markScale = tester.widget<ScaleTransition>(
+      find.byKey(const ValueKey('app-ai-processing-mark-scale')),
+    );
+    final opacityBefore = fade.opacity.value;
+    final scaleBefore = glowScale.scale.value;
+    expect(markScale.scale.value, 1);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(fade.opacity.value, opacityBefore);
+    expect(glowScale.scale.value, scaleBefore);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('full motion drives composited fade and scale transitions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(visible: true));
+    await tester.pump();
+
+    final fade = tester.widget<FadeTransition>(
+      find.byKey(const ValueKey('app-ai-processing-glow-fade')),
+    );
+    final scale = tester.widget<ScaleTransition>(
+      find.byKey(const ValueKey('app-ai-processing-glow-scale')),
+    );
+    expect(fade.opacity.value, greaterThanOrEqualTo(0.45));
+    expect(fade.opacity.value, lessThanOrEqualTo(0.90));
+    expect(scale.scale.value, greaterThanOrEqualTo(0.94));
+    expect(scale.scale.value, lessThanOrEqualTo(1.08));
+
+    await tester.pump(const Duration(milliseconds: 700));
     expect(tester.takeException(), isNull);
   });
 

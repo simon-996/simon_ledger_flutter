@@ -40,11 +40,16 @@ void main() {
       expect(shape, isNull); // theme supplies the pill shape
     });
 
-    testWidgets('secondary is 44px and outlined', (tester) async {
+    testWidgets('secondary keeps 44px visuals with a 48px tap target', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _host(AppButton.secondary(label: '再记一笔', onPressed: () {})),
       );
-      expect(tester.getSize(find.byType(OutlinedButton)).height, 44);
+      final button = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      expect(button.style?.minimumSize?.resolve({}), const Size(0, 44));
+      expect(button.style?.tapTargetSize, MaterialTapTargetSize.padded);
+      expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
       expect(find.byType(OutlinedButton), findsOneWidget);
     });
 
@@ -60,7 +65,9 @@ void main() {
       expect(style, AppTheme.lightTheme.colorScheme.error);
     });
 
-    testWidgets('subtle destructive avoids a red border', (tester) async {
+    testWidgets('subtle destructive avoids a red border and fills tap target', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _host(AppButton.subtleDestructive(label: '退出登录', onPressed: () {})),
       );
@@ -69,6 +76,51 @@ void main() {
       expect(side, BorderSide.none);
       final background = button.style!.backgroundColor!.resolve({});
       expect(background?.a, closeTo(0.10, 0.001));
+      expect(button.style?.minimumSize?.resolve({}), const Size(0, 44));
+      expect(button.style?.tapTargetSize, MaterialTapTargetSize.padded);
+      expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
+    });
+
+    testWidgets('compact secondary rows avoid overflow at 360px and 1.8x', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+            child: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AppButton.secondary(
+                        label: '保存再记一笔',
+                        onPressed: () {},
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: AppButton.subtleDestructive(
+                        label: '取消',
+                        onPressed: () {},
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(OutlinedButton).first).height,
+        greaterThanOrEqualTo(48),
+      );
     });
 
     testWidgets('loading disables taps and keeps the label width', (

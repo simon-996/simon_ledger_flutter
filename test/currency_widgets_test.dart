@@ -112,6 +112,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('large text keeps inline and collapsed switchers unclipped', (
+    tester,
+  ) async {
+    for (final currencies in const [
+      ['CNY', 'USD'],
+      ['CNY', 'USD', 'EUR'],
+      ['CNY', 'USD', 'EUR', 'JPY'],
+    ]) {
+      await tester.pumpWidget(
+        _switcherHost(
+          currencies: currencies,
+          selected: 'CNY',
+          onChanged: (_) {},
+          width: currencies.length > 3 ? 320 : 360,
+          textScale: 1.8,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final switcherSize = tester.getSize(find.byType(AppCurrencySwitcher));
+      expect(switcherSize.height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+      if (currencies.length > 3) {
+        expect(find.byKey(const ValueKey('currency-picker')), findsOneWidget);
+      } else {
+        expect(find.byType(CountryFlag), findsNWidgets(currencies.length));
+      }
+    }
+  });
+
   testWidgets('more than three currencies collapse into a search trigger', (
     tester,
   ) async {
