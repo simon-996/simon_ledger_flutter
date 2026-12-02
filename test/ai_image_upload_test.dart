@@ -61,16 +61,19 @@ void main() {
       '+08:00',
       expenseCategories: const ['餐饮', '交通'],
       incomeCategories: const [],
+      minorityLanguages: true,
     );
 
     expect(drafts, hasLength(1));
     expect(captured?.contentType, 'image/jpeg');
+    expect(captured?.receiveTimeout, const Duration(seconds: 90));
     expect(captured?.data, [0xFF, 0xD8, 0xFF, 0xE0]);
-    expect(captured?.uri.path, '/api/ledgers/ledger-1/ai-bookkeeping/parse-image');
     expect(
-      captured?.uri.queryParametersAll['expenseCategories'],
-      ['餐饮', '交通'],
+      captured?.uri.path,
+      '/api/ledgers/ledger-1/ai-bookkeeping/parse-image',
     );
+    expect(captured?.uri.queryParameters['minorityLanguages'], 'true');
+    expect(captured?.uri.queryParametersAll['expenseCategories'], ['餐饮', '交通']);
     expect(captured?.uri.queryParameters['incomeCategories'], isNull);
   });
 }

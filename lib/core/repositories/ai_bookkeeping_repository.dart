@@ -100,18 +100,21 @@ class AiBookkeepingRepository {
     String zone, {
     List<String>? expenseCategories,
     List<String>? incomeCategories,
+    bool minorityLanguages = false,
   }) async {
     final categories = await TransactionCategoryPreference.read();
     final query = <String, dynamic>{
       'zone': zone,
       'expenseCategories': expenseCategories ?? categories.expense,
       'incomeCategories': incomeCategories ?? categories.income,
+      'minorityLanguages': minorityLanguages,
     };
     return apiClient.postBytes<List<AiDraft>>(
       '${_path(ledgerUuid)}/parse-image',
       data: image,
       contentType: 'image/jpeg',
       queryParameters: query,
+      receiveTimeout: const Duration(seconds: 90),
       fromJson: (json) =>
           ((json as Map<String, dynamic>)['entries'] as List<dynamic>)
               .map((entry) => AiDraft.fromJson(entry as Map<String, dynamic>))

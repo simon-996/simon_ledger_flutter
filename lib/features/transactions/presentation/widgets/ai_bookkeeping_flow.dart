@@ -109,6 +109,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   bool _recording = false;
   bool _voiceBusy = false;
   bool _receiptBusy = false;
+  bool _minorityLanguage = false;
   int _recordingSeconds = 0;
   String? _recordingHint;
   Uint8List? _retryAudio;
@@ -137,7 +138,42 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     _remainingParse = widget.remainingParse;
     _remainingTranscribe = widget.remainingTranscribe;
     _remainingImage = widget.remainingImage;
+    _loadMinorityLanguage();
     _restore();
+  }
+
+  Future<void> _loadMinorityLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _minorityLanguage =
+          prefs.getBool('ai_bookkeeping_ocr_minority_language') ?? false;
+    });
+  }
+
+  Future<void> _setMinorityLanguage(bool value) async {
+    setState(() => _minorityLanguage = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('ai_bookkeeping_ocr_minority_language', value);
+  }
+
+  Future<void> _showMinorityLanguageInfo() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('小众语言识别'),
+        content: const Text(
+          '默认只识别中文和英文。勾选后启用腾讯云多语种 OCR，支持泰语、越南语、印尼语、马来语、高棉语、老挝语、他加禄语、俄语、阿拉伯语、印地语等 100+ 语种。\n\n'
+          '多语种识别会增加识别耗时，建议只在小票包含这些语言时勾选。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _restore() async {
@@ -233,7 +269,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       builder: (context) => AlertDialog(
         title: const Text('识别小票图片'),
         content: const Text(
-          '小票图片会发送给第三方 OCR 服务提取文字，再交给 AI 解析。图片仅用于本次识别，不保存到服务器。识别结果只生成草稿，请核对金额、币种、人员和分类后确认。',
+          '小票图片会发送给第三方 OCR 服务提取文字，再交给 AI 解析。默认识别中文和英文；小票含泰语等其他语言时，请先勾选「小众语言」。图片仅用于本次识别，不保存到服务器。识别结果只生成草稿，请核对金额、币种、人员和分类后确认。',
         ),
         actions: [
           TextButton(
@@ -280,6 +316,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         currentAiTimeZone(),
         expenseCategories: categories.expense,
         incomeCategories: categories.income,
+        minorityLanguages: _minorityLanguage,
       );
       final items = await widget.queue.add(
         widget.ledger.uuid,
@@ -1054,7 +1091,45 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpace.sm),
+                            CheckboxListTile(
+                              key: const ValueKey(
+                                'ai-receipt-minority-language',
+                              ),
+                              value: _minorityLanguage,
+                              onChanged: _busy || _voiceBusy || _receiptBusy
+                                  ? null
+                                  : (value) =>
+                                        _setMinorityLanguage(value ?? false),
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              visualDensity: VisualDensity.compact,
+                              title: Row(
+                                children: [
+                                  const Text('小众语言'),
+                                  IconButton(
+                                    key: const ValueKey(
+                                      'ai-receipt-minority-info',
+                                    ),
+                                    onPressed: _showMinorityLanguageInfo,
+                                    tooltip: '查看支持的小众语言',
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: AppIconSize.sm,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: AppSpace.xxl,
+                                      minHeight: AppSpace.xxl,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.error_outline_rounded,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              subtitle: const Text('默认中英文；勾选会增加识别耗时'),
+                            ),
+                            const SizedBox(height: AppSpace.md),
                           ],
                           if (widget.canTranscribe) ...[
                             if (_recording) ...[
