@@ -31,6 +31,7 @@ class FakeRepository extends AiBookkeepingRepository {
   Uint8List? lastImage;
   List<String>? lastExpenseCategories;
   List<String>? lastIncomeCategories;
+  bool? lastMinorityLanguages;
 
   @override
   Future<String> transcribe(String ledgerUuid, Uint8List pcm) async {
@@ -45,11 +46,13 @@ class FakeRepository extends AiBookkeepingRepository {
     String zone, {
     List<String>? expenseCategories,
     List<String>? incomeCategories,
+    bool minorityLanguages = false,
   }) async {
     imageCalls++;
     lastImage = Uint8List.fromList(image);
     lastExpenseCategories = expenseCategories;
     lastIncomeCategories = incomeCategories;
+    lastMinorityLanguages = minorityLanguages;
     return [
       const AiDraft(
         sourceText: '便利店小票',
@@ -608,7 +611,66 @@ void main() {
     expect(repository.imageCalls, 1);
     expect(repository.lastImage, isNotNull);
     expect(repository.lastImage!.length, lessThanOrEqualTo(1000000));
+    expect(repository.lastMinorityLanguages, isFalse);
     expect(find.text('今日剩余：图片 2/5'), findsOneWidget);
+  });
+
+  testWidgets('minority language checkbox explains scope and forwards opt in', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = FakeRepository();
+    final picker = FakeReceiptPicker(
+      Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 8))),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiBookkeepingFlow(
+            ledger: Ledger()
+              ..uuid = 'ledger-1'
+              ..name = '共享账本'
+              ..baseCurrencyCode = 'CNY',
+            people: const [],
+            queue: AiDraftQueue(
+              scope: const LocalDataScope.account('alice'),
+              loadTransactions: (_) async => [],
+            ),
+            repository: repository,
+            imagePicker: picker,
+            canParse: false,
+            canParseImage: true,
+            remainingImage: 3,
+            imageDailyLimit: 5,
+            onSave: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('ai-receipt-minority-language')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-receipt-minority-info')));
+    await tester.pumpAndSettle();
+    expect(find.text('小众语言识别'), findsOneWidget);
+    expect(find.textContaining('泰语'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('ai-receipt-minority-language')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-receipt-gallery')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('同意并继续'));
+    await tester.pumpAndSettle();
+
+    expect(repository.lastMinorityLanguages, isTrue);
+    expect(repository.imageCalls, 1);
   });
 
   testWidgets('keeps a failed recording and retries the same bytes', (

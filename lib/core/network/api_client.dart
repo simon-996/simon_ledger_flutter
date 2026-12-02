@@ -83,6 +83,7 @@ class ApiClient {
     required Uint8List data,
     String contentType = 'application/octet-stream',
     Map<String, dynamic>? queryParameters,
+    Duration? receiveTimeout,
     T Function(Object? json)? fromJson,
   }) {
     return _request(
@@ -92,6 +93,7 @@ class ApiClient {
         queryParameters: queryParameters,
         options: Options(
           contentType: contentType,
+          receiveTimeout: receiveTimeout,
           listFormat: ListFormat.multi,
         ),
       ),
