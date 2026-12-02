@@ -106,6 +106,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   bool _recording = false;
   bool _voiceBusy = false;
   bool _receiptBusy = false;
+  bool _minorityLanguage = false;
   int _recordingSeconds = 0;
   String? _recordingHint;
   Uint8List? _retryAudio;
@@ -134,7 +135,42 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     _remainingParse = widget.remainingParse;
     _remainingTranscribe = widget.remainingTranscribe;
     _remainingImage = widget.remainingImage;
+    _loadMinorityLanguage();
     _restore();
+  }
+
+  Future<void> _loadMinorityLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _minorityLanguage =
+          prefs.getBool('ai_bookkeeping_ocr_minority_language') ?? false;
+    });
+  }
+
+  Future<void> _setMinorityLanguage(bool value) async {
+    setState(() => _minorityLanguage = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('ai_bookkeeping_ocr_minority_language', value);
+  }
+
+  Future<void> _showMinorityLanguageInfo() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('小众语言识别'),
+        content: const Text(
+          '默认只识别中文和英文。勾选后启用腾讯云多语种 OCR，支持泰语、越南语、印尼语、马来语、高棉语、老挝语、他加禄语、俄语、阿拉伯语、印地语等 100+ 语种。\n\n'
+          '多语种识别会增加识别耗时，建议只在小票包含这些语言时勾选。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _restore() async {
@@ -230,7 +266,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       builder: (context) => AlertDialog(
         title: const Text('识别小票图片'),
         content: const Text(
-          '小票图片会发送给第三方 OCR 服务提取文字，再交给 AI 解析。图片仅用于本次识别，不保存到服务器。识别结果只生成草稿，请核对金额、币种、人员和分类后确认。',
+          '小票图片会发送给第三方 OCR 服务提取文字，再交给 AI 解析。默认识别中文和英文；小票含泰语等其他语言时，请先勾选「小众语言」。图片仅用于本次识别，不保存到服务器。识别结果只生成草稿，请核对金额、币种、人员和分类后确认。',
         ),
         actions: [
           TextButton(
@@ -250,7 +286,10 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   }
 
   Future<void> _pickReceipt(AiReceiptImageSource source) async {
-    if (_busy || _voiceBusy || _receiptBusy || _recording ||
+    if (_busy ||
+        _voiceBusy ||
+        _receiptBusy ||
+        _recording ||
         !widget.canParseImage) {
       return;
     }
@@ -274,6 +313,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         currentAiTimeZone(),
         expenseCategories: categories.expense,
         incomeCategories: categories.income,
+        minorityLanguages: _minorityLanguage,
       );
       final items = await widget.queue.add(
         widget.ledger.uuid,
@@ -307,7 +347,12 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   }
 
   Future<void> _startRecording() async {
-    if (_busy || _voiceBusy || _receiptBusy || _recording || !widget.canTranscribe) return;
+    if (_busy ||
+        _voiceBusy ||
+        _receiptBusy ||
+        _recording ||
+        !widget.canTranscribe)
+      return;
     _clearRetryAudio();
     try {
       final allowed = await _recorder.start(
@@ -902,7 +947,9 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                 ],
               ),
             ),
-            if ((widget.canParse || widget.canTranscribe || widget.canParseImage) &&
+            if ((widget.canParse ||
+                    widget.canTranscribe ||
+                    widget.canParseImage) &&
                 (widget.dailyLimit > 0 || widget.imageDailyLimit > 0))
               Padding(
                 key: const ValueKey('ai-quota-remaining'),
@@ -976,8 +1023,8 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                                 onPressed: _busy || _voiceBusy || _receiptBusy
                                     ? null
                                     : () => _pickReceipt(
-                                          AiReceiptImageSource.camera,
-                                        ),
+                                        AiReceiptImageSource.camera,
+                                      ),
                                 icon: const Icon(Icons.photo_camera_outlined),
                                 label: const Text('拍小票'),
                               ),
@@ -989,13 +1036,44 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                                 onPressed: _busy || _voiceBusy || _receiptBusy
                                     ? null
                                     : () => _pickReceipt(
-                                          AiReceiptImageSource.gallery,
-                                        ),
+                                        AiReceiptImageSource.gallery,
+                                      ),
                                 icon: const Icon(Icons.photo_library_outlined),
                                 label: const Text('相册选图'),
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          key: const ValueKey('ai-receipt-minority-language'),
+                          value: _minorityLanguage,
+                          onChanged: _busy || _voiceBusy || _receiptBusy
+                              ? null
+                              : (value) => _setMinorityLanguage(value ?? false),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          visualDensity: VisualDensity.compact,
+                          title: Row(
+                            children: [
+                              const Text('小众语言'),
+                              IconButton(
+                                key: const ValueKey('ai-receipt-minority-info'),
+                                onPressed: _showMinorityLanguageInfo,
+                                tooltip: '查看支持的小众语言',
+                                visualDensity: VisualDensity.compact,
+                                iconSize: 18,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                icon: const Icon(Icons.error_outline_rounded),
+                              ),
+                            ],
+                          ),
+                          subtitle: const Text('默认中英文；勾选会增加识别耗时'),
                         ),
                         if (_receiptBusy) ...[
                           const SizedBox(height: 8),
@@ -1080,7 +1158,8 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
                       ],
                       if (widget.canParse)
                         FilledButton(
-                          onPressed: _busy || _voiceBusy || _receiptBusy || _recording
+                          onPressed:
+                              _busy || _voiceBusy || _receiptBusy || _recording
                               ? null
                               : _parse,
                           child: Text(_busy ? '解析中…' : '生成草稿'),
