@@ -127,7 +127,7 @@ class AppButton extends StatelessWidget {
           backgroundColor: colorScheme.surfaceContainerLow,
           side: BorderSide.none,
           minimumSize: const Size(0, 44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.page,
             vertical: AppSpace.compactInset,
@@ -146,7 +146,7 @@ class AppButton extends StatelessWidget {
           disabledForegroundColor: colorScheme.error.withValues(alpha: 0.55),
           side: BorderSide.none,
           minimumSize: const Size(0, 44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.page,
             vertical: AppSpace.compactInset,

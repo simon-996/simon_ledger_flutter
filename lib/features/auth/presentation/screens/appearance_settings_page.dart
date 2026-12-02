@@ -18,70 +18,73 @@ class AppearanceSettingsPage extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('外观设置')),
-        body: ListView(
-          padding: EdgeInsets.fromLTRB(
-            AppTheme.pagePadding,
-            AppSpace.md,
-            AppTheme.pagePadding,
-            AppFloatingTabBar.occupiedHeight(context) +
-                AppSpace.xl -
-                AppSpace.xs,
-          ),
-          children: [
-            AppSectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const AppSectionHeader(title: '深色模式'),
-                  const SizedBox(height: 8),
-                  Text(
-                    '选择界面的明暗外观。默认跟随系统，切换后立即生效并保存在本机。',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+        body: AppContentFrame(
+          maxWidth: AppLayout.compactWidth,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppTheme.pagePadding,
+              AppSpace.md,
+              AppTheme.pagePadding,
+              AppFloatingTabBar.occupiedHeight(context) +
+                  AppSpace.xl -
+                  AppSpace.xs,
+            ),
+            children: [
+              AppSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const AppSectionHeader(title: '深色模式'),
+                    const SizedBox(height: 8),
+                    Text(
+                      '选择界面的明暗外观。默认跟随系统，切换后立即生效并保存在本机。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _ThemeModeOption(
-                    key: const ValueKey('appearance-mode-system'),
-                    title: '跟随系统',
-                    subtitle: '根据设备的浅色 / 深色设置自动切换',
-                    icon: Icons.brightness_auto_rounded,
-                    selected: selected == ThemeMode.system,
-                    onTap: () => ref
-                        .read(themeModeProvider.notifier)
-                        .setMode(ThemeMode.system),
-                  ),
-                  _ThemeModeOption(
-                    key: const ValueKey('appearance-mode-light'),
-                    title: '浅色',
-                    subtitle: '始终使用明亮界面',
-                    icon: Icons.light_mode_rounded,
-                    selected: selected == ThemeMode.light,
-                    onTap: () => ref
-                        .read(themeModeProvider.notifier)
-                        .setMode(ThemeMode.light),
-                  ),
-                  _ThemeModeOption(
-                    key: const ValueKey('appearance-mode-dark'),
-                    title: '深色',
-                    subtitle: '始终使用深色界面，夜间旅行记账更护眼',
-                    icon: Icons.dark_mode_rounded,
-                    selected: selected == ThemeMode.dark,
-                    onTap: () => ref
-                        .read(themeModeProvider.notifier)
-                        .setMode(ThemeMode.dark),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    _ThemeModeOption(
+                      key: const ValueKey('appearance-mode-system'),
+                      title: '跟随系统',
+                      subtitle: '根据设备的浅色 / 深色设置自动切换',
+                      icon: Icons.brightness_auto_rounded,
+                      selected: selected == ThemeMode.system,
+                      onTap: () => ref
+                          .read(themeModeProvider.notifier)
+                          .setMode(ThemeMode.system),
+                    ),
+                    _ThemeModeOption(
+                      key: const ValueKey('appearance-mode-light'),
+                      title: '浅色',
+                      subtitle: '始终使用明亮界面',
+                      icon: Icons.light_mode_rounded,
+                      selected: selected == ThemeMode.light,
+                      onTap: () => ref
+                          .read(themeModeProvider.notifier)
+                          .setMode(ThemeMode.light),
+                    ),
+                    _ThemeModeOption(
+                      key: const ValueKey('appearance-mode-dark'),
+                      title: '深色',
+                      subtitle: '始终使用深色界面，夜间旅行记账更护眼',
+                      icon: Icons.dark_mode_rounded,
+                      selected: selected == ThemeMode.dark,
+                      onTap: () => ref
+                          .read(themeModeProvider.notifier)
+                          .setMode(ThemeMode.dark),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '提示：使用「跟随系统」时，系统切换深色会自动同步，无需回到这里。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              const SizedBox(height: 12),
+              Text(
+                '提示：使用「跟随系统」时，系统切换深色会自动同步，无需回到这里。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

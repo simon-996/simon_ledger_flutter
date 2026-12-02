@@ -38,6 +38,18 @@ class _AppAiProcessingOverlayState extends State<AppAiProcessingOverlay>
     parent: _controller,
     curve: Curves.easeInOutSine,
   );
+  late final Animation<double> _glowOpacity = Tween<double>(
+    begin: 0.45,
+    end: 0.90,
+  ).animate(_breath);
+  late final Animation<double> _glowScale = Tween<double>(
+    begin: 0.94,
+    end: 1.08,
+  ).animate(_breath);
+  late final Animation<double> _markScale = Tween<double>(
+    begin: 0.98,
+    end: 1.03,
+  ).animate(_breath);
   bool _animate = true;
 
   @override
@@ -105,30 +117,29 @@ class _AppAiProcessingOverlayState extends State<AppAiProcessingOverlay>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    AnimatedBuilder(
-                      animation: _breath,
-                      builder: (context, child) {
-                        final value = _animate ? _breath.value : 0.5;
-                        final scale = 0.94 + 0.14 * value;
-                        final opacity = 0.45 + 0.45 * value;
-                        return Opacity(
-                          opacity: opacity,
-                          child: Transform.scale(scale: scale, child: child),
-                        );
-                      },
-                      child: Container(
-                        width: 168,
-                        height: 168,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              colorScheme.primary.withValues(alpha: 0.24),
-                              colors.info.withValues(alpha: 0.12),
-                              colors.settlement.withValues(alpha: 0.02),
-                              Colors.transparent,
-                            ],
-                            stops: const [0, 0.38, 0.72, 1],
+                    RepaintBoundary(
+                      key: const ValueKey('app-ai-processing-glow-layer'),
+                      child: FadeTransition(
+                        key: const ValueKey('app-ai-processing-glow-fade'),
+                        opacity: _glowOpacity,
+                        child: ScaleTransition(
+                          key: const ValueKey('app-ai-processing-glow-scale'),
+                          scale: _glowScale,
+                          child: Container(
+                            width: 168,
+                            height: 168,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  colorScheme.primary.withValues(alpha: 0.24),
+                                  colors.info.withValues(alpha: 0.12),
+                                  colors.settlement.withValues(alpha: 0.02),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0, 0.38, 0.72, 1],
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -138,7 +149,12 @@ class _AppAiProcessingOverlayState extends State<AppAiProcessingOverlay>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _BreathingMark(colorScheme: colorScheme),
+                          _BreathingMark(
+                            colorScheme: colorScheme,
+                            scale: _animate
+                                ? _markScale
+                                : const AlwaysStoppedAnimation<double>(1),
+                          ),
                           const SizedBox(height: AppSpace.xl),
                           Text(
                             widget.title,
@@ -170,32 +186,39 @@ class _AppAiProcessingOverlayState extends State<AppAiProcessingOverlay>
 }
 
 class _BreathingMark extends StatelessWidget {
-  const _BreathingMark({required this.colorScheme});
+  const _BreathingMark({required this.colorScheme, required this.scale});
 
   final ColorScheme colorScheme;
+  final Animation<double> scale;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 72,
-      height: 72,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: colorScheme.primaryContainer.withValues(alpha: 0.72),
-        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.28)),
-      ),
-      child: Center(
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colorScheme.surface.withValues(alpha: 0.72),
+    return ScaleTransition(
+      key: const ValueKey('app-ai-processing-mark-scale'),
+      scale: scale,
+      child: Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colorScheme.primaryContainer.withValues(alpha: 0.72),
+          border: Border.all(
+            color: colorScheme.primary.withValues(alpha: 0.28),
           ),
-          child: Icon(
-            Icons.auto_awesome_rounded,
-            size: AppIconSize.lg,
-            color: colorScheme.primary,
+        ),
+        child: Center(
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colorScheme.surface.withValues(alpha: 0.72),
+            ),
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              size: AppIconSize.lg,
+              color: colorScheme.primary,
+            ),
           ),
         ),
       ),

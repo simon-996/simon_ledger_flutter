@@ -246,8 +246,8 @@ class AppCurrencySwitcher extends StatelessWidget {
         final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14)
             .clamp(1.0, 2.0);
         final compact = constraints.maxWidth < options.length * 78 * textScale;
-        return SizedBox(
-          height: AppLayout.minTapTarget,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppLayout.minTapTarget),
           child: Row(
             children: [
               for (var index = 0; index < options.length; index++) ...[
@@ -370,8 +370,10 @@ class _CurrencyTrigger extends StatelessWidget {
             key: const ValueKey('currency-picker'),
             borderRadius: AppBorderRadius.pill,
             onTap: () => _open(context),
-            child: SizedBox(
-              height: AppLayout.minTapTarget,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppLayout.minTapTarget,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
                 child: Row(
