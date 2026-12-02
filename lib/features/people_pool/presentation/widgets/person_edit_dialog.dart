@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/config/avatar_config.dart';
 import '../../../../core/models/person.dart';
@@ -40,10 +41,15 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
     return Dialog(
       // Dialog already lifts itself by MediaQuery.viewInsets; adding the
       // keyboard height again would collapse the scrollable body to zero.
-      insetPadding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      insetPadding: const EdgeInsets.fromLTRB(
+        AppSpace.xl - AppSpace.xs,
+        AppSpace.xl,
+        AppSpace.xl - AppSpace.xs,
+        AppSpace.xl,
+      ),
       clipBehavior: Clip.antiAlias,
       backgroundColor: colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: AppBorderRadius.card),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440, maxHeight: 560),
         child: Column(
@@ -51,7 +57,12 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 22, 16, 10),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl,
+                AppSpace.xl - AppSpace.xxs,
+                AppSpace.lg,
+                AppSpace.compactInset,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -72,7 +83,12 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xl,
+                  0,
+                  AppSpace.xl,
+                  AppSpace.lg,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,7 +105,10 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
                         ),
                         child: Text(
                           _selectedAvatar,
-                          style: const TextStyle(fontSize: 36),
+                          style: const TextStyle(
+                            fontSize: AppAvatarSize.lg,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
@@ -123,7 +142,10 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
                             child: Center(
                               child: Text(
                                 avatar,
-                                style: const TextStyle(fontSize: 22),
+                                style: const TextStyle(
+                                  fontSize: AppAvatarSize.md,
+                                  height: 1,
+                                ),
                               ),
                             ),
                           ),
@@ -145,7 +167,12 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
             ),
             Padding(
               key: const ValueKey('person-dialog-actions'),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.md,
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.lg,
+              ),
               child: Row(
                 children: [
                   Expanded(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/utils/amount_expression.dart';
 
@@ -30,7 +31,7 @@ class BookkeepingAmountKeypad extends StatelessWidget {
               final preview = bookkeepingExpressionPreview(value.text);
               if (preview == null) return const SizedBox.shrink();
               return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: Text(
                   preview,
                   key: const ValueKey('bookkeeping-expression-preview'),
@@ -82,14 +83,7 @@ class BookkeepingAmountKeypad extends StatelessWidget {
           children: [
             _key(context, '.', () => _insert('.'), keyId: 'dot'),
             _digit(context, '0'),
-            _key(
-              context,
-              '=',
-              _equals,
-              keyId: 'equals',
-              filled: true,
-              flex: 2,
-            ),
+            _key(context, '=', _equals, keyId: 'equals', filled: true, flex: 2),
           ],
         ),
       ],

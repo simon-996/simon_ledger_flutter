@@ -322,9 +322,9 @@ class ConflictDetailContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.pagePadding,
-        12,
+        AppSpace.md,
         AppTheme.pagePadding,
-        32,
+        AppSpace.xxl,
       ),
       children: [
         _ConflictSummary(record: record),
@@ -400,9 +400,9 @@ class ConflictResolutionActions extends StatelessWidget {
         top: false,
         minimum: const EdgeInsets.fromLTRB(
           AppTheme.pagePadding,
-          10,
+          AppSpace.compactInset,
           AppTheme.pagePadding,
-          10,
+          AppSpace.compactInset,
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -413,7 +413,7 @@ class ConflictResolutionActions extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.only(top: AppSpace.compactInset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -498,12 +498,12 @@ class _ConflictStateNotice extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final failed = record.state == ConflictState.failed;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: failed
             ? colorScheme.errorContainer.withValues(alpha: 0.48)
             : colorScheme.tertiaryContainer.withValues(alpha: 0.48),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
       ),
       child: Row(
         children: [

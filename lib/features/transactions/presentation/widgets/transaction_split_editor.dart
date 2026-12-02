@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/widgets/app_components.dart';
 
@@ -36,11 +37,11 @@ class TransactionSplitEditor extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: AppSpace.md),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Column(
@@ -61,7 +62,7 @@ class TransactionSplitEditor extends StatelessWidget {
             const SizedBox(height: 12),
             for (final person in people)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: TextFormField(
                   key: ValueKey('split-$splitMode-${person.id}'),
                   initialValue: splitMode == 'EXACT'
@@ -84,7 +85,7 @@ class TransactionSplitEditor extends StatelessWidget {
             _allocationHint(context),
             if (errorText != null)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.only(top: AppSpace.sm - AppSpace.xxs),
                 child: Text(
                   errorText!,
                   style: theme.textTheme.bodySmall?.copyWith(

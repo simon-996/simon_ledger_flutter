@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/models/ledger.dart';
 import '../../../../core/models/money.dart';
@@ -68,7 +69,12 @@ class AiDraftOverview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.sm,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.sm - AppSpace.xxs,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -90,7 +96,12 @@ class AiDraftOverview extends StatelessWidget {
         SizedBox(
           height: 108,
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              0,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.compactInset,
+            ),
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -108,19 +119,19 @@ class AiDraftOverview extends StatelessWidget {
                   color: selected
                       ? colorScheme.secondaryContainer
                       : colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppBorderRadius.sm,
                   child: InkWell(
                     key: ValueKey('ai-draft-overview-${item.uuid}'),
                     onTap: busy ? null : () => onSelect(item.uuid),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppBorderRadius.sm,
                     child: Container(
                       width: 156,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: AppSpace.md,
+                        vertical: AppSpace.compactInset,
                       ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppBorderRadius.sm,
                         border: Border.all(
                           color: selected
                               ? colorScheme.secondary

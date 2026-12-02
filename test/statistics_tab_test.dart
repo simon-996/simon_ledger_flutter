@@ -441,7 +441,8 @@ void main() {
 
     expect(find.byType(BarChart), findsNothing);
     final now = DateTime.now();
-    expect(find.text('${now.year}年${now.month}月 · 统计币种 CNY'), findsOneWidget);
+    expect(find.text('${now.year}年${now.month}月 · 统计币种'), findsOneWidget);
+    expect(find.text('¥ CNY'), findsOneWidget);
     expect(find.text('这个时间段没有记录'), findsOneWidget);
   });
 

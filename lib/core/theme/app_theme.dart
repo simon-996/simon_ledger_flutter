@@ -4,72 +4,51 @@ import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_fonts.dart';
+import 'app_tokens.dart';
 
 export 'app_colors.dart';
+export 'app_tokens.dart';
 
 class AppTheme {
-  static const double navigationBreakpoint = 760;
+  static const double navigationBreakpoint = AppLayout.navigationBreakpoint;
   static const double contentMaxWidth = 1240;
   static const FontWeight headingWeight = FontWeight.w600;
   static const FontWeight emphasisWeight = FontWeight.w600;
 
-  static const double radiusSmall = 14;
-  static const double radiusMedium = 20;
-  static const double radiusLarge = 28;
-  static const double radiusXLarge = 34;
-  static const double pagePadding = 18;
+  // Backward-compatible aliases while business pages migrate to tokens.
+  static const double radiusSmall = AppRadius.control;
+  static const double radiusMedium = AppRadius.md;
+  static const double radiusLarge = AppRadius.card;
+  static const double radiusXLarge = AppRadius.sheet;
+  static const double pagePadding = AppSpace.page;
   static const double modalBarrierOpacity = 0.28;
 
   /// Centered content widths. Narrow: onboarding and sign-in entry screens.
-  static const double contentWidthNarrow = 520;
+  static const double contentWidthNarrow = AppLayout.narrowWidth;
 
   /// Compact: bookkeeping and the account tab.
-  static const double contentWidthCompact = 680;
+  static const double contentWidthCompact = AppLayout.compactWidth;
 
   /// Wide: ledger lists, statistics and ledger detail.
-  static const double contentWidthWide = 840;
+  static const double contentWidthWide = AppLayout.wideWidth;
 
   /// Card inner padding and the shared vertical rhythm.
-  static const double cardPadding = 16;
-  static const double spacingSmall = 8;
-  static const double spacingMedium = 16;
-  static const double spacingLarge = 24;
+  static const double cardPadding = AppSpace.lg;
+  static const double spacingSmall = AppSpace.sm;
+  static const double spacingMedium = AppSpace.lg;
+  static const double spacingLarge = AppSpace.xl;
 
   /// Minimum touch target for every interactive control.
-  static const double minTapTarget = 48;
+  static const double minTapTarget = AppLayout.minTapTarget;
 
   /// Shared text styles that pages should reference instead of redefining.
-  static const TextStyle onboardingTitleStyle = TextStyle(
-    fontFamily: AppFonts.family,
-    fontFamilyFallback: AppFonts.fallback,
-    fontSize: 24,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    letterSpacing: -0.2,
-  );
+  static const TextStyle onboardingTitleStyle =
+      AppTextStyles.onboardingTitleBase;
+  static const TextStyle pageTitleStyle = AppTextStyles.pageTitleBase;
+  static const TextStyle transactionAmountStyle =
+      AppTextStyles.amountInlineBase;
 
-  static const TextStyle pageTitleStyle = TextStyle(
-    fontFamily: AppFonts.family,
-    fontFamilyFallback: AppFonts.fallback,
-    fontSize: 20,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    letterSpacing: -0.2,
-  );
-
-  static const TextStyle transactionAmountStyle = TextStyle(
-    fontFamily: AppFonts.family,
-    fontFamilyFallback: AppFonts.fallback,
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-    letterSpacing: 0,
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
-
-  static const EdgeInsets pageInsets = EdgeInsets.symmetric(
-    horizontal: pagePadding,
-  );
+  static const EdgeInsets pageInsets = AppSpace.pageHorizontal;
 
   /// Height of the floating tab bar, excluding the device bottom safe area.
   static const double floatingNavigationHeight = 80;
@@ -125,106 +104,49 @@ class AppTheme {
       shadow: AppPalette.content,
     );
 
-    final textTheme = base.textTheme
-        .apply(
-          fontFamily: AppFonts.family,
-          fontFamilyFallback: AppFonts.fallback,
-          bodyColor: AppPalette.content,
-          displayColor: AppPalette.content,
-        )
-        .copyWith(
-          displayLarge: base.textTheme.displayLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 58,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1.2,
-            height: 1.0,
-          ),
-          displayMedium: base.textTheme.displayMedium?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 48,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.8,
-            height: 1.02,
-          ),
-          headlineMedium: base.textTheme.headlineMedium?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            height: 1.15,
-          ),
-          headlineSmall: base.textTheme.headlineSmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.3,
-            height: 1.25,
-          ),
-          titleLarge: base.textTheme.titleLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 20,
-            fontWeight: headingWeight,
-            letterSpacing: -0.2,
-            height: 1.25,
-          ),
-          titleMedium: base.textTheme.titleMedium?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 16,
-            fontWeight: headingWeight,
-            letterSpacing: -0.1,
-            height: 1.3,
-          ),
-          titleSmall: base.textTheme.titleSmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0,
-            height: 1.35,
-          ),
-          bodyLarge: base.textTheme.bodyLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 16,
-            fontWeight: FontWeight.w400,
-            height: 1.45,
-            letterSpacing: -0.1,
-          ),
-          bodyMedium: base.textTheme.bodyMedium?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 15,
-            fontWeight: FontWeight.w400,
-            height: 1.45,
-            letterSpacing: 0,
-          ),
-          bodySmall: base.textTheme.bodySmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            height: 1.4,
-            letterSpacing: 0,
-          ),
-          labelLarge: base.textTheme.labelLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0,
-            height: 1.3,
-          ),
-          labelMedium: base.textTheme.labelMedium?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0,
-            height: 1.3,
-          ),
-          labelSmall: base.textTheme.labelSmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            letterSpacing: 0,
-            height: 1.3,
-          ),
-        );
+    final appliedTextTheme = base.textTheme.apply(
+      fontFamily: AppFonts.family,
+      fontFamilyFallback: AppFonts.fallback,
+      bodyColor: AppPalette.content,
+      displayColor: AppPalette.content,
+    );
+    final textTheme = appliedTextTheme.copyWith(
+      displayLarge: appliedTextTheme.displayLarge?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+        fontSize: 58,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1.2,
+        height: 1.0,
+      ),
+      displayMedium: appliedTextTheme.displayMedium?.merge(
+        AppTextStyles.amountHeroBase,
+      ),
+      headlineMedium: appliedTextTheme.headlineMedium?.merge(
+        AppTextStyles.amountSummaryBase,
+      ),
+      headlineSmall: appliedTextTheme.headlineSmall?.merge(
+        AppTextStyles.onboardingTitleBase,
+      ),
+      titleLarge: appliedTextTheme.titleLarge?.merge(
+        AppTextStyles.pageTitleBase,
+      ),
+      titleMedium: appliedTextTheme.titleMedium?.merge(
+        AppTextStyles.cardTitleBase,
+      ),
+      titleSmall: appliedTextTheme.titleSmall?.merge(
+        AppTextStyles.listTitleBase,
+      ),
+      bodyLarge: appliedTextTheme.bodyLarge?.merge(AppTextStyles.inputBase),
+      bodyMedium: appliedTextTheme.bodyMedium?.merge(AppTextStyles.bodyBase),
+      bodySmall: appliedTextTheme.bodySmall?.merge(AppTextStyles.captionBase),
+      labelLarge: appliedTextTheme.labelLarge?.merge(
+        AppTextStyles.actionPrimaryBase,
+      ),
+      labelMedium: appliedTextTheme.labelMedium?.merge(
+        AppTextStyles.captionBase.copyWith(fontWeight: FontWeight.w500),
+      ),
+      labelSmall: appliedTextTheme.labelSmall?.merge(AppTextStyles.microBase),
+    );
 
     return base.copyWith(
       colorScheme: colorScheme,

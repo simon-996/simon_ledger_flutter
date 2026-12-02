@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
@@ -43,85 +45,92 @@ class _LedgerMembersPageState extends ConsumerState<LedgerMembersPage> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-        title: Text(_role == 'owner' ? '成员管理 · 群主' : '成员管理'),
-        actions: [
-          IconButton(
-            tooltip: '刷新',
-            onPressed: () => ref.invalidate(ledgerMembersProvider(_ledgerUuid)),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: AppContentFrame(
-        child: membersAsync.when(
-          loading: () =>
-              const AppLoadingState(title: '成员', icon: Icons.group_outlined),
-          error: (error, _) => AppEmptyState(
-            icon: Icons.error_outline_rounded,
-            title: '成员加载失败',
-            message: FriendlyError.message(error, fallback: '请检查网络后重试。'),
-            action: FilledButton(
+          title: Text(_role == 'owner' ? '成员管理 · 群主' : '成员管理'),
+          actions: [
+            IconButton(
+              tooltip: '刷新',
               onPressed: () =>
                   ref.invalidate(ledgerMembersProvider(_ledgerUuid)),
-              child: const Text('重试'),
+              icon: const Icon(Icons.refresh_rounded),
             ),
-          ),
-          data: (members) {
-            final selfUuid = _findSelfMemberUuid(members, currentUser?.uuid);
-            return RefreshIndicator(
-              onRefresh: () async =>
-                  ref.invalidate(ledgerMembersProvider(_ledgerUuid)),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                children: [
-                  _HeaderCard(
-                    ledger: _ledger,
-                    role: _role,
-                    count: members.length,
-                  ),
-                  const SizedBox(height: 14),
-                  for (final member in members) ...[
-                    _MemberTile(
-                      member: member,
-                      isSelf: member.uuid == selfUuid,
-                      canManage:
-                          _canManage &&
-                          member.uuid != selfUuid &&
-                          member.role != 'owner' &&
-                          (_role == 'owner' || member.role != 'admin'),
-                      canTransfer:
-                          _role == 'owner' &&
-                          member.uuid != selfUuid &&
-                          member.role != 'owner',
-                      busy: _busyMemberUuid == member.uuid,
-                      onRoleChanged: (role) => _changeRole(member, role: role),
-                      onRemove: () => _removeMember(member),
-                      onTransfer: () => _transferOwnership(member),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (_canManage) ...[
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed: _openInvite,
-                      icon: const Icon(Icons.person_add_alt_1_rounded),
-                      label: const Text('邀请成员加入'),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '邀请码可设置为可记账或仅查看，随时可在分享弹层撤销。',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
+          ],
         ),
-      ),
+        body: AppContentFrame(
+          child: membersAsync.when(
+            loading: () =>
+                const AppLoadingState(title: '成员', icon: Icons.group_outlined),
+            error: (error, _) => AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: '成员加载失败',
+              message: FriendlyError.message(error, fallback: '请检查网络后重试。'),
+              action: FilledButton(
+                onPressed: () =>
+                    ref.invalidate(ledgerMembersProvider(_ledgerUuid)),
+                child: const Text('重试'),
+              ),
+            ),
+            data: (members) {
+              final selfUuid = _findSelfMemberUuid(members, currentUser?.uuid);
+              return RefreshIndicator(
+                onRefresh: () async =>
+                    ref.invalidate(ledgerMembersProvider(_ledgerUuid)),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.lg,
+                    AppSpace.lg,
+                    AppSpace.xl + AppSpace.xs,
+                  ),
+                  children: [
+                    _HeaderCard(
+                      ledger: _ledger,
+                      role: _role,
+                      count: members.length,
+                    ),
+                    const SizedBox(height: 14),
+                    for (final member in members) ...[
+                      _MemberTile(
+                        member: member,
+                        isSelf: member.uuid == selfUuid,
+                        canManage:
+                            _canManage &&
+                            member.uuid != selfUuid &&
+                            member.role != 'owner' &&
+                            (_role == 'owner' || member.role != 'admin'),
+                        canTransfer:
+                            _role == 'owner' &&
+                            member.uuid != selfUuid &&
+                            member.role != 'owner',
+                        busy: _busyMemberUuid == member.uuid,
+                        onRoleChanged: (role) =>
+                            _changeRole(member, role: role),
+                        onRemove: () => _removeMember(member),
+                        onTransfer: () => _transferOwnership(member),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (_canManage) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _openInvite,
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('邀请成员加入'),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '邀请码可设置为可记账或仅查看，随时可在分享弹层撤销。',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -245,12 +254,9 @@ class _LedgerMembersPageState extends ConsumerState<LedgerMembersPage> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('取消'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
+          AppButton.destructive(
+            label: '确认转让',
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('确认转让'),
           ),
         ],
       ),
@@ -305,7 +311,7 @@ class _HeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: AppSpace.pageAll,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -315,7 +321,7 @@ class _HeaderCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.primary.withValues(alpha: 0.18)),
       ),
       child: Column(
@@ -381,10 +387,15 @@ class _MemberTile extends StatelessWidget {
     final displayName = name == null || name.isEmpty ? '未命名成员' : name;
     return Container(
       key: ValueKey('ledger-member-${member.uuid}'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.controlInset,
+        AppSpace.md,
+        AppSpace.sm,
+        AppSpace.md,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Row(
@@ -435,7 +446,7 @@ class _MemberTile extends StatelessWidget {
           ),
           if (busy)
             const Padding(
-              padding: EdgeInsets.all(10),
+              padding: EdgeInsets.all(AppSpace.compactInset),
               child: SizedBox.square(
                 dimension: 20,
                 child: CircularProgressIndicator(strokeWidth: 2),
@@ -542,17 +553,20 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm + AppSpace.hairline,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppBorderRadius.pill,
       ),
       child: Text(
         label,
-        style: TextStyle(
+        style: context.text.micro.copyWith(
           color: color,
-          fontSize: 11.5,
           fontWeight: FontWeight.w700,
+          height: 1,
         ),
       ),
     );

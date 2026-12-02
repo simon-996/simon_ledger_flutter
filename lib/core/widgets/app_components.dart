@@ -236,24 +236,25 @@ class AppNotice {
     });
     overlay.insert(entry);
     final hasAction = actionLabel != null && onAction != null;
-    if (!(hasAction &&
-        MediaQuery.maybeOf(context)?.accessibleNavigation == true)) {
-      _dismissTimer = Timer(
-        duration ?? _durationFor(type, hasAction: hasAction),
-        dismiss,
-      );
-    }
+    _dismissTimer = Timer(
+      duration ?? _durationFor(type, hasAction: hasAction),
+      dismiss,
+    );
   }
 
   static void dismiss() {
-    _dismissTimer?.cancel();
+    final timer = _dismissTimer;
     _dismissTimer = null;
-    _currentEntry?.remove();
+    timer?.cancel();
+    final entry = _currentEntry;
     _currentEntry = null;
+    if (entry != null && entry.mounted) {
+      entry.remove();
+    }
   }
 
   static Duration _durationFor(AppNoticeType type, {required bool hasAction}) {
-    if (hasAction) return const Duration(seconds: 6);
+    if (hasAction) return const Duration(seconds: 3);
     return switch (type) {
       AppNoticeType.success => const Duration(milliseconds: 1400),
       AppNoticeType.info => const Duration(milliseconds: 1800),
@@ -262,7 +263,7 @@ class AppNotice {
   }
 }
 
-class _AppNoticeOverlay extends StatelessWidget {
+class _AppNoticeOverlay extends StatefulWidget {
   const _AppNoticeOverlay({
     required this.message,
     required this.type,
@@ -276,6 +277,27 @@ class _AppNoticeOverlay extends StatelessWidget {
   final VoidCallback onClose;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  @override
+  State<_AppNoticeOverlay> createState() => _AppNoticeOverlayState();
+}
+
+class _AppNoticeOverlayState extends State<_AppNoticeOverlay> {
+  double _dragOffset = 0;
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    final next = (_dragOffset + details.delta.dy).clamp(-120.0, 0.0);
+    if (next == _dragOffset) return;
+    setState(() => _dragOffset = next);
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (_dragOffset < -48 || (details.primaryVelocity ?? 0) < -300) {
+      widget.onClose();
+      return;
+    }
+    setState(() => _dragOffset = 0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -314,74 +336,91 @@ class _AppNoticeOverlay extends StatelessWidget {
                 color: Colors.transparent,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: wide ? 420 : 560),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: config.borderColor),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorScheme.shadow.withValues(alpha: 0.12),
-                            blurRadius: 22,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: config.color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Icon(
-                                config.icon,
-                                size: 18,
-                                color: config.color,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                message,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: colorScheme.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                            if (actionLabel != null && onAction != null) ...[
-                              const SizedBox(width: 8),
-                              AppPressable(
-                                child: TextButton(
-                                  onPressed: onAction,
-                                  child: Text(actionLabel!),
+                  child: GestureDetector(
+                    key: const ValueKey('app-notice'),
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: _handleDragUpdate,
+                    onVerticalDragEnd: _handleDragEnd,
+                    child: Transform.translate(
+                      offset: Offset(0, _dragOffset),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerLowest,
+                            borderRadius: AppBorderRadius.md,
+                            border: Border.all(color: config.borderColor),
+                            boxShadow: [
+                              BoxShadow(
+                                color: colorScheme.shadow.withValues(
+                                  alpha: 0.12,
                                 ),
+                                blurRadius: 22,
+                                offset: const Offset(0, 10),
                               ),
                             ],
-                            const SizedBox(width: 2),
-                            AppPressable(
-                              child: IconButton(
-                                tooltip: '关闭',
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                                onPressed: onClose,
-                              ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.md,
+                              vertical: AppSpace.compactInset,
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: config.color.withValues(alpha: 0.12),
+                                    borderRadius: AppBorderRadius.pill,
+                                  ),
+                                  child: Icon(
+                                    config.icon,
+                                    size: AppIconSize.sm,
+                                    color: config.color,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpace.compactInset),
+                                Flexible(
+                                  child: Text(
+                                    widget.message,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: colorScheme.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                                if (widget.actionLabel != null &&
+                                    widget.onAction != null) ...[
+                                  const SizedBox(width: AppSpace.sm),
+                                  AppPressable(
+                                    child: TextButton(
+                                      onPressed: widget.onAction,
+                                      child: Text(widget.actionLabel!),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(width: AppSpace.xxs),
+                                AppPressable(
+                                  child: IconButton(
+                                    tooltip: '关闭',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: AppIconSize.sm,
+                                    ),
+                                    onPressed: widget.onClose,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -396,7 +435,7 @@ class _AppNoticeOverlay extends StatelessWidget {
   }
 
   _AppNoticeVisualConfig _config(ColorScheme colorScheme, AppColors colors) {
-    return switch (type) {
+    return switch (widget.type) {
       AppNoticeType.success => _AppNoticeVisualConfig(
         icon: Icons.check_rounded,
         color: colors.success,

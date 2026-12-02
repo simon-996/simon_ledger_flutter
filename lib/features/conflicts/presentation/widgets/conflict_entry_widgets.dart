@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/widgets/app_components.dart';
 
@@ -13,7 +14,7 @@ class ConflictNoticeBanner extends StatelessWidget {
     if (count <= 0) return const SizedBox.shrink();
 
     final colorScheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(18);
+    final radius = AppBorderRadius.md;
     return AnimatedSize(
       duration: AppMotion.normal,
       curve: AppMotion.standard,
@@ -25,7 +26,12 @@ class ConflictNoticeBanner extends StatelessWidget {
           onTap: onTap,
           borderRadius: radius,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md + AppSpace.hairline,
+              AppSpace.compactInset,
+              AppSpace.compactInset,
+              AppSpace.compactInset,
+            ),
             child: Row(
               children: [
                 Container(
@@ -33,7 +39,7 @@ class ConflictNoticeBanner extends StatelessWidget {
                   height: 34,
                   decoration: BoxDecoration(
                     color: colorScheme.tertiary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppBorderRadius.sm,
                   ),
                   child: Icon(
                     Icons.compare_arrows_rounded,
@@ -86,10 +92,13 @@ class LedgerConflictChip extends StatelessWidget {
     return Tooltip(
       message: '有 $count 项数据需要逐项确认',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.compactInset,
+          vertical: AppSpace.xs + AppSpace.hairline,
+        ),
         decoration: BoxDecoration(
           color: colorScheme.tertiaryContainer.withValues(alpha: 0.62),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppBorderRadius.pill,
           border: Border.all(
             color: colorScheme.tertiary.withValues(alpha: 0.2),
           ),

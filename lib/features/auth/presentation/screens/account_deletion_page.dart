@@ -114,13 +114,18 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
         .where((ledger) => ledger.deletesLedger)
         .toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.xxl,
+      ),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: AppSpace.card,
           decoration: BoxDecoration(
             color: colorScheme.errorContainer.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppBorderRadius.md,
             border: Border.all(color: colorScheme.error.withValues(alpha: 0.2)),
           ),
           child: Column(
@@ -279,10 +284,10 @@ class _SummaryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: AppSpace.card,
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Wrap(
@@ -348,10 +353,10 @@ class _TransferCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
       key: ValueKey('account-deletion-transfer-${ledger.uuid}'),
-      padding: const EdgeInsets.all(16),
+      padding: AppSpace.card,
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
@@ -425,10 +430,10 @@ class _ImpactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: ValueKey('account-deletion-impact-${ledger.uuid}'),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.controlInset),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(

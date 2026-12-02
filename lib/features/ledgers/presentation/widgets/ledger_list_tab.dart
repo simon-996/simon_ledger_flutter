@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
@@ -228,9 +229,9 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppTheme.pagePadding,
-              18,
+              AppSpace.page,
               AppTheme.pagePadding,
-              8,
+              AppSpace.sm,
             ),
             child: headerField,
           ),
@@ -260,9 +261,9 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppTheme.pagePadding,
-              18,
+              AppSpace.page,
               AppTheme.pagePadding,
-              8,
+              AppSpace.sm,
             ),
             child: headerField,
           ),
@@ -273,7 +274,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
                 AppTheme.pagePadding,
                 0,
                 AppTheme.pagePadding,
-                24,
+                AppSpace.xl,
               ),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -292,7 +293,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       header: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [headerField],
@@ -300,11 +301,11 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
       ),
       padding: EdgeInsets.fromLTRB(
         AppTheme.pagePadding,
-        18,
+        AppSpace.page,
         AppTheme.pagePadding,
         MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint
-            ? 24
-            : AppFloatingTabBar.occupiedHeight(context) + 16,
+            ? AppSpace.xl
+            : AppFloatingTabBar.occupiedHeight(context) + AppSpace.lg,
       ),
       itemCount: visibleLedgers.length,
       onReorderItem: (oldIndex, newIndex) {
@@ -322,7 +323,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
             return Material(
               color: Colors.transparent,
               elevation: elevation,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: AppBorderRadius.card,
               child: child,
             );
           },
@@ -494,8 +495,7 @@ class _LedgerSearchField extends StatelessWidget {
                   onPressed: onClear,
                 ),
           suffixText: keyword.isEmpty ? null : '$resultCount/$totalCount',
-          suffixStyle: TextStyle(
-            fontSize: 12,
+          suffixStyle: context.text.micro.copyWith(
             fontWeight: FontWeight.w500,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -504,8 +504,8 @@ class _LedgerSearchField extends StatelessWidget {
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 4,
-            vertical: 13,
+            horizontal: AppSpace.xs,
+            vertical: AppSpace.md + AppSpace.hairline,
           ),
         ),
       ),
@@ -572,7 +572,12 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
         child: SingleChildScrollView(
           child: Padding(
             key: const ValueKey('delete-ledger-panel-content'),
-            padding: EdgeInsets.fromLTRB(20, widget.compact ? 4 : 20, 20, 20),
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              widget.compact ? AppSpace.xs : AppSpace.xl - AppSpace.xs,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.xl - AppSpace.xs,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -633,10 +638,10 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
                 if (widget.transactionCount > 0) ...[
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     decoration: BoxDecoration(
                       color: actionContainerColor.withValues(alpha: 0.54),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppBorderRadius.sm,
                       border: Border.all(
                         color: actionColor.withValues(alpha: 0.18),
                       ),
@@ -688,30 +693,17 @@ class _DeleteLedgerConfirmPanelState extends State<_DeleteLedgerConfirmPanel> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: FilledButton.icon(
+                      child: AppButton(
+                        variant: isLeaveAction
+                            ? AppButtonVariant.primary
+                            : AppButtonVariant.destructive,
+                        label: _deleting
+                            ? (isLeaveAction ? '正在退出' : '正在删除')
+                            : (isLeaveAction ? '退出' : '删除'),
+                        icon: icon,
+                        loading: _deleting,
+                        expand: true,
                         onPressed: _deleting ? null : _delete,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: actionColor,
-                          foregroundColor: isLeaveAction
-                              ? colorScheme.onPrimary
-                              : colorScheme.onError,
-                        ),
-                        icon: _deleting
-                            ? SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: isLeaveAction
-                                      ? colorScheme.onPrimary
-                                      : colorScheme.onError,
-                                ),
-                              )
-                            : Icon(icon),
-                        label: Text(
-                          _deleting
-                              ? (isLeaveAction ? '正在退出' : '正在删除')
-                              : (isLeaveAction ? '退出' : '删除'),
-                        ),
                       ),
                     ),
                   ],
@@ -816,7 +808,7 @@ class _LedgerCard extends StatelessWidget {
         .map((uuid) => personOrFallback(peopleById, uuid, name: '人员'))
         .where((person) => person.linkedUserUuid == null && !person.isDeleted)
         .toList();
-    final cardRadius = BorderRadius.circular(28);
+    final cardRadius = AppBorderRadius.card;
     final cardColor = isBusy
         ? Color.alphaBlend(
             colorScheme.primary.withValues(alpha: 0.09),
@@ -828,7 +820,7 @@ class _LedgerCard extends StatelessWidget {
         : colorScheme.outlineVariant.withValues(alpha: 0.64);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: AnimatedContainer(
         key: ValueKey('ledger-card-surface-${ledger.uuid}'),
         duration: AppMotion.normal,
@@ -875,7 +867,12 @@ class _LedgerCard extends StatelessWidget {
                   child: IgnorePointer(
                     ignoring: isBusy,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.page,
+                        AppSpace.page,
+                        AppSpace.page,
+                        AppSpace.lg,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -966,7 +963,7 @@ class _LedgerCard extends StatelessWidget {
                                 elevation: 8,
                                 clipBehavior: Clip.antiAlias,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: AppBorderRadius.md,
                                   side: BorderSide(
                                     color: colorScheme.outlineVariant
                                         .withValues(alpha: 0.7),
@@ -1004,7 +1001,7 @@ class _LedgerCard extends StatelessWidget {
                                     value: _LedgerAction.details,
                                     height: 52,
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: 16,
+                                      horizontal: AppSpace.lg,
                                     ),
                                     child: _LedgerMenuItem(
                                       icon: Icons.info_outline_rounded,
@@ -1016,7 +1013,7 @@ class _LedgerCard extends StatelessWidget {
                                       value: _LedgerAction.edit,
                                       height: 52,
                                       padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
+                                        horizontal: AppSpace.lg,
                                       ),
                                       child: _LedgerMenuItem(
                                         icon: Icons.edit_outlined,
@@ -1028,7 +1025,7 @@ class _LedgerCard extends StatelessWidget {
                                       value: _LedgerAction.members,
                                       height: 52,
                                       padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
+                                        horizontal: AppSpace.lg,
                                       ),
                                       child: _LedgerMenuItem(
                                         icon: Icons.group_outlined,
@@ -1040,7 +1037,7 @@ class _LedgerCard extends StatelessWidget {
                                       value: _LedgerAction.share,
                                       height: 52,
                                       padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
+                                        horizontal: AppSpace.lg,
                                       ),
                                       child: _LedgerMenuItem(
                                         icon: Icons.ios_share_rounded,
@@ -1052,7 +1049,7 @@ class _LedgerCard extends StatelessWidget {
                                       value: _LedgerAction.remove,
                                       height: 52,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
+                                        horizontal: AppSpace.lg,
                                       ),
                                       child: _LedgerMenuItem(
                                         icon: _isLeaveLedgerAction(ledger)
@@ -1074,7 +1071,9 @@ class _LedgerCard extends StatelessWidget {
                                   child: ReorderableDragStartListener(
                                     index: index,
                                     child: Padding(
-                                      padding: const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.all(
+                                        AppSpace.md,
+                                      ),
                                       child: Icon(
                                         Icons.drag_handle_rounded,
                                         color: Theme.of(
@@ -1199,7 +1198,7 @@ class _LedgerOperationOverlay extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AppBorderRadius.pill,
               border: Border.all(
                 color: colorScheme.primary.withValues(alpha: 0.2),
               ),
@@ -1212,7 +1211,10 @@ class _LedgerOperationOverlay extends StatelessWidget {
               ],
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md - AppSpace.hairline,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1256,12 +1258,15 @@ class _MetaChip extends StatelessWidget {
     return Tooltip(
       message: tooltip ?? text,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.compactInset,
+          vertical: AppSpace.xs + AppSpace.hairline,
+        ),
         decoration: BoxDecoration(
           color: emphasized
               ? colorScheme.tertiaryContainer.withValues(alpha: 0.7)
               : colorScheme.surfaceContainerHigh.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppBorderRadius.pill,
         ),
         child: Text(
           text,
@@ -1304,10 +1309,13 @@ class _SyncMetaChip extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.compactInset,
+          vertical: AppSpace.xs + AppSpace.hairline,
+        ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppBorderRadius.pill,
           border: Border.all(color: color.withValues(alpha: 0.24)),
         ),
         child: Row(
@@ -1372,12 +1380,15 @@ class _LedgerInfoDialog extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.xl,
+        vertical: AppSpace.xl,
+      ),
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: AppBorderRadius.card,
         side: BorderSide(
           color: colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
@@ -1385,7 +1396,12 @@ class _LedgerInfoDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.page,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.page,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1398,7 +1414,7 @@ class _LedgerInfoDialog extends StatelessWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppBorderRadius.control,
                     ),
                     child: Icon(
                       Icons.menu_book_rounded,
@@ -1507,7 +1523,9 @@ class _LedgerInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpace.sm + AppSpace.hairline,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1546,10 +1564,13 @@ class _StatPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.compactInset,
+        vertical: AppSpace.compactInset,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppBorderRadius.control,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1584,13 +1605,13 @@ class _DeleteBackground extends StatelessWidget {
     final error = Theme.of(context).colorScheme.error;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
+        padding: const EdgeInsets.only(right: AppSpace.xl),
         decoration: BoxDecoration(
           color: error,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: AppBorderRadius.card,
         ),
         child: Icon(
           Icons.delete_rounded,

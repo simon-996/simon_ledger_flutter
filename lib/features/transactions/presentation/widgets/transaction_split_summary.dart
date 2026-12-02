@@ -70,7 +70,7 @@ class TransactionSplitSummary extends StatelessWidget {
     if (compact) {
       final total = _totalFor(source, source);
       return Padding(
-        padding: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.only(top: AppSpace.md),
         child: Semantics(
           liveRegion: true,
           child: Column(
@@ -108,7 +108,7 @@ class TransactionSplitSummary extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: AppSpace.compactInset),
       child: Semantics(
         liveRegion: true,
         child: Column(
@@ -167,11 +167,11 @@ class _SplitCurrencyRow extends StatelessWidget {
         '每人 $sharePrefix$currency ${total != null && participantCount > 0 ? (total! / participantCount).toStringAsFixed(2) : '—'}';
     return Container(
       key: ValueKey('split-currency-$currency'),
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+        borderRadius: AppBorderRadius.control,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

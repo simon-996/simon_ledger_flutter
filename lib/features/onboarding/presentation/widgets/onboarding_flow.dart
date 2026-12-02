@@ -83,7 +83,7 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.pagePadding,
-            12,
+            AppSpace.md,
             AppTheme.pagePadding,
             AppTheme.pagePadding,
           ),
@@ -97,12 +97,7 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
                     Expanded(
                       child: Text(
                         'Simon Ledger',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
+                        style: context.text.appBarTitle,
                       ),
                     ),
                     AppPressable(
@@ -295,7 +290,7 @@ class _OnboardingDots extends StatelessWidget {
               color: i == index
                   ? colorScheme.primary
                   : colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(99),
+              borderRadius: AppBorderRadius.pill,
             ),
           ),
           if (i != count - 1) const SizedBox(width: 7),

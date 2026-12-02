@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  testWidgets('accessible actionable notice remains until dismissed', (
+  testWidgets('accessible actionable notice still auto dismisses', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -86,8 +86,10 @@ void main() {
       ),
     );
     await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
     expect(find.text('撤销'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('撤销'), findsNothing);
   });
 }

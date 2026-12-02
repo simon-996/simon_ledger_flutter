@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
@@ -18,77 +19,82 @@ class AccountSecurityPage extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('账号与安全')),
-      body: AppContentFrame(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
-          children: [
-            _SecurityCard(
-              icon: Icons.lock_reset_rounded,
-              title: '修改密码',
-              description: '修改后当前设备立即生效；如发现异常登录，请尽快更换密码。',
-              actionLabel: '修改',
-              onAction: () => _changePassword(context, ref),
+        body: AppContentFrame(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              AppSpace.page,
+              AppSpace.page,
+              AppSpace.xxl,
             ),
-            const SizedBox(height: 14),
-            _SecurityCard(
-              icon: Icons.manage_accounts_outlined,
-              title: '登录账号',
-              description:
-                  ref.watch(currentUserProvider).value?.email ??
-                  ref.watch(currentUserProvider).value?.phone ??
-                  '当前账号',
-              actionLabel: null,
-              onAction: null,
-            ),
-            const SizedBox(height: 26),
-            Text(
-              '危险区',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: colorScheme.error,
-                fontWeight: FontWeight.w600,
+            children: [
+              _SecurityCard(
+                icon: Icons.lock_reset_rounded,
+                title: '修改密码',
+                description: '修改后当前设备立即生效；如发现异常登录，请尽快更换密码。',
+                actionLabel: '修改',
+                onAction: () => _changePassword(context, ref),
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: colorScheme.error.withValues(alpha: 0.18),
+              const SizedBox(height: 14),
+              _SecurityCard(
+                icon: Icons.manage_accounts_outlined,
+                title: '登录账号',
+                description:
+                    ref.watch(currentUserProvider).value?.email ??
+                    ref.watch(currentUserProvider).value?.phone ??
+                    '当前账号',
+                actionLabel: null,
+                onAction: null,
+              ),
+              const SizedBox(height: 26),
+              Text(
+                '危险区',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              child: Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  key: const ValueKey('account-deletion-entry'),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer.withValues(alpha: 0.06),
+                  borderRadius: AppBorderRadius.md,
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.18),
                   ),
-                  leading: Icon(
-                    Icons.person_off_outlined,
-                    color: colorScheme.error,
-                  ),
-                  title: Text(
-                    '注销云端账号',
-                    style: TextStyle(
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    key: const ValueKey('account-deletion-entry'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.sm,
+                    ),
+                    leading: Icon(
+                      Icons.person_off_outlined,
                       color: colorScheme.error,
-                      fontWeight: FontWeight.w600,
                     ),
-                  ),
-                  subtitle: const Text('永久删除账号与数据，请先查看影响预览'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => const AccountDeletionPage(),
+                    title: Text(
+                      '注销云端账号',
+                      style: TextStyle(
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text('永久删除账号与数据，请先查看影响预览'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => const AccountDeletionPage(),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -126,15 +132,15 @@ class _SecurityCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Material(
         color: Colors.transparent,
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
           ),
           leading: Icon(icon, color: colorScheme.primary),
           title: Text(

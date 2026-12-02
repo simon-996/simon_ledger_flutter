@@ -99,7 +99,7 @@ class _TransactionTypeButton extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppBorderRadius.sm,
               onTap: selected ? null : () => onChanged(value),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -214,7 +214,7 @@ class _PaymentModeOption extends StatelessWidget {
           height: 44,
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppBorderRadius.sm,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
@@ -297,8 +297,8 @@ class CurrencySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (currencies.length == 1) {
-      final currency = currencies.first;
+    final options = [for (final code in currencies) code.trim().toUpperCase()];
+    if (options.length == 1) {
       return ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: transactionAmountControlHeight,
@@ -306,205 +306,24 @@ class CurrencySelector extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           heightFactor: 1,
-          child: CurrencyLabel(
-            code: currency,
+          child: AppCurrencyBadge(
+            code: options.first,
+            mode: AppCurrencyBadgeMode.detailed,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (currencies.length > 4 ||
-            constraints.maxWidth < 150 ||
-            (currencies.length > 2 &&
-                constraints.maxWidth < currencies.length * 88)) {
-          return OutlinedButton.icon(
-            key: const ValueKey('currency-picker'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, transactionAmountControlHeight),
-            ),
-            icon: CurrencyFlag(code: selectedCurrency),
-            label: Text(
-              currencyDisplayLabel(selectedCurrency),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onPressed: () async {
-              Widget picker(BuildContext context) => _CurrencySearchSheet(
-                currencies: currencies,
-                selected: selectedCurrency,
-              );
-              final choice = MediaQuery.sizeOf(context).width >= 720
-                  ? await showDialog<String>(
-                      context: context,
-                      builder: (context) => Dialog(
-                        child: SizedBox(
-                          width: 420,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 20),
-                            child: picker(context),
-                          ),
-                        ),
-                      ),
-                    )
-                  : await showModalBottomSheet<String>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      showDragHandle: true,
-                      builder: picker,
-                    );
-              if (context.mounted &&
-                  choice != null &&
-                  choice != selectedCurrency) {
-                onChanged(choice);
-              }
-            },
-          );
-        }
-
-        if (currencies.length <= 4) {
-          // The quick option has two text lines; keep room for accessibility
-          // text scaling instead of clipping the currency name.
-          final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14)
-              .clamp(1.0, double.infinity);
-          return SizedBox(
-            height: transactionAmountControlHeight * textScale,
-            child: Row(
-              children: [
-                for (var index = 0; index < currencies.length; index++) ...[
-                  if (index > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _CurrencyQuickItem(
-                      currency: currencies[index],
-                      selected: currencies[index] == selectedCurrency,
-                      fillWidth: true,
-                      onTap: () {
-                        final currency = currencies[index];
-                        if (currency != selectedCurrency) {
-                          onChanged(currency);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        }
-
-        return const SizedBox.shrink();
-      },
-    );
-  }
-}
-
-class _CurrencyQuickItem extends StatelessWidget {
-  const _CurrencyQuickItem({
-    required this.currency,
-    required this.selected,
-    required this.fillWidth,
-    required this.onTap,
-  });
-
-  final String currency;
-  final bool selected;
-  final bool fillWidth;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final label = currency.trim().toUpperCase();
-    final displayName = currencyName(label);
-    final mutedColor = colorScheme.onSurfaceVariant;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 112;
-        return Semantics(
-          button: true,
-          selected: selected,
-          label: currencyDisplayLabel(currency),
-          child: ExcludeSemantics(
-            child: SizedBox(
-              width: fillWidth ? double.infinity : null,
-              child: AppLiquidLens(
-                key: ValueKey('currency-option-$label'),
-                selected: selected,
-                borderRadius: 12,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: onTap,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: fillWidth ? 8 : 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisSize: fillWidth
-                            ? MainAxisSize.max
-                            : MainAxisSize.min,
-                        mainAxisAlignment: fillWidth
-                            ? MainAxisAlignment.center
-                            : MainAxisAlignment.start,
-                        children: [
-                          if (!compact) ...[
-                            CurrencyFlag(code: currency, width: 18),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  compact
-                                      ? label
-                                      : '${currencySymbol(label)} $label'
-                                            .trim(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: selected
-                                            ? colorScheme.primary
-                                            : mutedColor,
-                                        fontWeight: selected
-                                            ? AppTheme.emphasisWeight
-                                            : FontWeight.w500,
-                                      ),
-                                ),
-                                Text(
-                                  compact ? currencySymbol(label) : displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: selected
-                                            ? colorScheme.onSurfaceVariant
-                                            : mutedColor,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return SizedBox(
+      height: transactionAmountControlHeight,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AppCurrencySwitcher(
+          currencies: options,
+          selected: selectedCurrency,
+          onChanged: onChanged,
+        ),
+      ),
     );
   }
 }
@@ -604,15 +423,18 @@ class _AddCategoryQuickItem extends StatelessWidget {
         curve: AppMotion.standard,
         decoration: BoxDecoration(
           color: accent.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppBorderRadius.sm,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppBorderRadius.sm,
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.md,
+                vertical: AppSpace.sm,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -681,7 +503,12 @@ class _CategoryCreateSheetState extends State<_CategoryCreateSheet> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            0,
+            AppSpace.lg,
+            AppSpace.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -773,12 +600,12 @@ class _CategoryQuickItem extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppBorderRadius.sm,
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.sm,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -834,7 +661,7 @@ class TransactionSaveButton extends StatelessWidget {
         curve: AppMotion.standard,
         height: 56,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppBorderRadius.pill,
           boxShadow: enabled
               ? [
                   BoxShadow(
@@ -848,18 +675,6 @@ class TransactionSaveButton extends StatelessWidget {
         ),
         child: FilledButton(
           onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            disabledBackgroundColor: colorScheme.surfaceContainerHighest,
-            disabledForegroundColor: colorScheme.onSurfaceVariant,
-            textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: AppTheme.headingWeight,
-              fontSize: 16,
-            ),
-          ),
           child: AnimatedSwitcher(
             duration: AppMotion.fast,
             child: loading
@@ -949,82 +764,6 @@ Widget transactionTopFadeSlideTransition(
   );
 }
 
-class _CurrencySearchSheet extends StatefulWidget {
-  const _CurrencySearchSheet({
-    required this.currencies,
-    required this.selected,
-  });
-  final List<String> currencies;
-  final String selected;
-  @override
-  State<_CurrencySearchSheet> createState() => _CurrencySearchSheetState();
-}
-
-class _CurrencySearchSheetState extends State<_CurrencySearchSheet> {
-  String _query = '';
-  @override
-  Widget build(BuildContext context) {
-    final choices = widget.currencies
-        .where(
-          (code) => currencyDisplayLabel(
-            code,
-          ).toLowerCase().contains(_query.trim().toLowerCase()),
-        )
-        .toList();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-        final height = (constraints.maxHeight - keyboard - 20).clamp(
-          0.0,
-          MediaQuery.sizeOf(context).height * .7,
-        );
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, keyboard + 20),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('选择币种', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  TextField(
-                    decoration: const InputDecoration(
-                      labelText: '搜索币种',
-                      hintText: '名称、代码或符号',
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (value) => setState(() => _query = value),
-                  ),
-                  if (choices.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: Text('没有匹配的币种')),
-                    ),
-                  for (final code in choices)
-                    Semantics(
-                      selected: code == widget.selected,
-                      button: true,
-                      child: ListTile(
-                        leading: CurrencyFlag(code: code),
-                        title: Text(currencyDisplayLabel(code)),
-                        trailing: code == widget.selected
-                            ? const Icon(Icons.check_rounded)
-                            : null,
-                        onTap: () => Navigator.pop(context, code),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class TransactionFieldError extends StatelessWidget {
   const TransactionFieldError({super.key, required this.message});
   final String? message;
@@ -1032,7 +771,7 @@ class TransactionFieldError extends StatelessWidget {
   Widget build(BuildContext context) => message == null
       ? const SizedBox.shrink()
       : Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpace.sm),
           child: Semantics(
             liveRegion: true,
             child: Text(

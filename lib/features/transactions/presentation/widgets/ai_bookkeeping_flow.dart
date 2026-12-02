@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_ai_processing_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/models/ai_draft.dart';
@@ -99,6 +101,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
   final Set<String> _editFailedUuids = {};
   final Map<String, int> _editRevisionByUuid = {};
   bool _busy = false;
+  bool _parsing = false;
   bool _loaded = false;
   bool _restoreFailed = false;
   String? _error;
@@ -351,8 +354,9 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         _voiceBusy ||
         _receiptBusy ||
         _recording ||
-        !widget.canTranscribe)
+        !widget.canTranscribe) {
       return;
+    }
     _clearRetryAudio();
     try {
       final allowed = await _recorder.start(
@@ -553,6 +557,7 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
     if (!await _confirmDisclosure()) return;
     setState(() {
       _busy = true;
+      _parsing = true;
       _error = null;
     });
     try {
@@ -606,7 +611,12 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _parsing = false;
+        });
+      }
     }
   }
 
@@ -918,260 +928,313 @@ class _AiBookkeepingFlowState extends State<AiBookkeepingFlow> {
       if (widget.canTranscribe) '语音 $_remainingTranscribe/${widget.dailyLimit}',
       if (widget.canParseImage) '图片 $_remainingImage/${widget.imageDailyLimit}',
     ];
+    final processing = _receiptBusy || _voiceBusy || _parsing;
+    final processingTitle = _receiptBusy
+        ? '正在识别小票'
+        : _voiceBusy
+        ? '正在转写语音'
+        : '正在解析记账描述';
+    final processingSubtitle = _receiptBusy
+        ? '图片仅用于识别，不会保存'
+        : _voiceBusy
+        ? '录音仅用于转写，完成后即清除'
+        : '正在整理金额、分类和参与人';
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_requestClose());
       },
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'AI 记账 · ${widget.ledger.name}',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.xl - AppSpace.xs,
+                    AppSpace.xs,
+                    AppSpace.md,
+                    AppSpace.xs,
                   ),
-                  IconButton(
-                    tooltip: '关闭 AI 记账',
-                    onPressed: _busy || _voiceBusy || _receiptBusy
-                        ? null
-                        : _requestClose,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
-            if ((widget.canParse ||
-                    widget.canTranscribe ||
-                    widget.canParseImage) &&
-                (widget.dailyLimit > 0 || widget.imageDailyLimit > 0))
-              Padding(
-                key: const ValueKey('ai-quota-remaining'),
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.bolt_rounded,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '今日剩余：${quotaParts.join(' · ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            if (!_loaded)
-              Expanded(
-                child: Center(
-                  child: _restoreFailed
-                      ? OutlinedButton(
-                          onPressed: _restore,
-                          child: const Text('重试恢复草稿'),
-                        )
-                      : const CircularProgressIndicator(),
-                ),
-              ),
-            if (_loaded && activeItem != null)
-              Expanded(child: _buildDraftReview(activeItem)),
-            if (_loaded && _items.isEmpty)
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Row(
                     children: [
-                      const Text('描述一笔或多笔流水，生成后逐笔复核。'),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _text,
-                        enabled: !_busy,
-                        maxLines: 4,
-                        maxLength: 1000,
-                        onChanged: _persistInput,
-                        decoration: const InputDecoration(
-                          labelText: '描述要记的流水',
-                          hintText:
-                              '例如：张三吃早餐花了20元，所有人一起坐地铁花了30泰铢，所有人吃零食花了80元，李四垫付的',
+                      Expanded(
+                        child: Text(
+                          'AI 记账 · ${widget.ledger.name}',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      if (widget.canParseImage) ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                key: const ValueKey('ai-receipt-camera'),
-                                onPressed: _busy || _voiceBusy || _receiptBusy
-                                    ? null
-                                    : () => _pickReceipt(
-                                        AiReceiptImageSource.camera,
-                                      ),
-                                icon: const Icon(Icons.photo_camera_outlined),
-                                label: const Text('拍小票'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                key: const ValueKey('ai-receipt-gallery'),
-                                onPressed: _busy || _voiceBusy || _receiptBusy
-                                    ? null
-                                    : () => _pickReceipt(
-                                        AiReceiptImageSource.gallery,
-                                      ),
-                                icon: const Icon(Icons.photo_library_outlined),
-                                label: const Text('相册选图'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        CheckboxListTile(
-                          key: const ValueKey('ai-receipt-minority-language'),
-                          value: _minorityLanguage,
-                          onChanged: _busy || _voiceBusy || _receiptBusy
-                              ? null
-                              : (value) => _setMinorityLanguage(value ?? false),
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          visualDensity: VisualDensity.compact,
-                          title: Row(
-                            children: [
-                              const Text('小众语言'),
-                              IconButton(
-                                key: const ValueKey('ai-receipt-minority-info'),
-                                onPressed: _showMinorityLanguageInfo,
-                                tooltip: '查看支持的小众语言',
-                                visualDensity: VisualDensity.compact,
-                                iconSize: 18,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 32,
-                                  minHeight: 32,
-                                ),
-                                icon: const Icon(Icons.error_outline_rounded),
-                              ),
-                            ],
-                          ),
-                          subtitle: const Text('默认中英文；勾选会增加识别耗时'),
-                        ),
-                        if (_receiptBusy) ...[
-                          const SizedBox(height: 8),
-                          const LinearProgressIndicator(
-                            key: ValueKey('ai-receipt-busy'),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text('正在识别小票，图片不会保存…'),
-                        ],
-                        const SizedBox(height: 12),
-                      ],
-                      if (widget.canTranscribe) ...[
-                        if (_recording) ...[
-                          Text(
-                            '录音中 ${(_recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_recordingSeconds % 60).toString().padLeft(2, '0')} / 01:00',
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.mic_rounded,
-                                size: 18,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ValueListenableBuilder<double>(
-                                  valueListenable: _recorder.level,
-                                  builder: (context, level, _) =>
-                                      LinearProgressIndicator(
-                                        key: const ValueKey(
-                                          'ai-recording-level',
-                                        ),
-                                        value: level,
-                                        minHeight: 6,
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_recordingHint != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              _recordingHint!,
-                              key: const ValueKey('ai-recording-hint'),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.tertiary,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          FilledButton.tonal(
-                            onPressed: _stopAndTranscribe,
-                            child: const Text('结束录音并转写'),
-                          ),
-                          TextButton(
-                            onPressed: _cancelRecording,
-                            child: const Text('取消录音'),
-                          ),
-                        ] else ...[
-                          OutlinedButton.icon(
-                            onPressed: _voiceBusy || _busy
-                                ? null
-                                : _startRecording,
-                            icon: const Icon(Icons.mic_none_rounded),
-                            label: Text(_voiceBusy ? '转写中' : '开始语音输入'),
-                          ),
-                          if (_retryAudio != null) ...[
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              key: const ValueKey('ai-voice-retry'),
-                              onPressed: _voiceBusy || _busy
-                                  ? null
-                                  : _retryTranscribe,
-                              icon: const Icon(Icons.replay_rounded),
-                              label: const Text('重试转写上次录音'),
-                            ),
-                          ],
-                        ],
-                        const SizedBox(height: 12),
-                      ],
-                      if (widget.canParse)
-                        FilledButton(
-                          onPressed:
-                              _busy || _voiceBusy || _receiptBusy || _recording
-                              ? null
-                              : _parse,
-                          child: Text(_busy ? '解析中…' : '生成草稿'),
-                        )
-                      else
-                        const Text('当前未获 AI 记账授权，已保存的草稿仍可手动确认。'),
+                      IconButton(
+                        tooltip: '关闭 AI 记账',
+                        onPressed: _busy || _voiceBusy || _receiptBusy
+                            ? null
+                            : _requestClose,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
                     ],
                   ),
                 ),
-              ),
-          ],
-        ),
+                if ((widget.canParse ||
+                        widget.canTranscribe ||
+                        widget.canParseImage) &&
+                    (widget.dailyLimit > 0 || widget.imageDailyLimit > 0))
+                  Padding(
+                    key: const ValueKey('ai-quota-remaining'),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.xl - AppSpace.xs,
+                      0,
+                      AppSpace.xl - AppSpace.xs,
+                      AppSpace.sm - AppSpace.xxs,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.bolt_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '今日剩余：${quotaParts.join(' · ')}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.xl - AppSpace.xs,
+                      0,
+                      AppSpace.xl - AppSpace.xs,
+                      AppSpace.sm,
+                    ),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (!_loaded)
+                  Expanded(
+                    child: Center(
+                      child: _restoreFailed
+                          ? OutlinedButton(
+                              onPressed: _restore,
+                              child: const Text('重试恢复草稿'),
+                            )
+                          : const CircularProgressIndicator(),
+                    ),
+                  ),
+                if (_loaded && activeItem != null)
+                  Expanded(child: _buildDraftReview(activeItem)),
+                if (_loaded && _items.isEmpty)
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpace.xl - AppSpace.xs),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('描述一笔或多笔流水，生成后逐笔复核。'),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _text,
+                            enabled: !_busy,
+                            maxLines: 4,
+                            maxLength: 1000,
+                            onChanged: _persistInput,
+                            decoration: const InputDecoration(
+                              labelText: '描述要记的流水',
+                              hintText:
+                                  '例如：张三吃早餐花了20元，所有人一起坐地铁花了30泰铢，所有人吃零食花了80元，李四垫付的',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (widget.canParseImage) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    key: const ValueKey('ai-receipt-camera'),
+                                    onPressed:
+                                        _busy || _voiceBusy || _receiptBusy
+                                        ? null
+                                        : () => _pickReceipt(
+                                            AiReceiptImageSource.camera,
+                                          ),
+                                    icon: const Icon(
+                                      Icons.photo_camera_outlined,
+                                    ),
+                                    label: const Text('拍小票'),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    key: const ValueKey('ai-receipt-gallery'),
+                                    onPressed:
+                                        _busy || _voiceBusy || _receiptBusy
+                                        ? null
+                                        : () => _pickReceipt(
+                                            AiReceiptImageSource.gallery,
+                                          ),
+                                    icon: const Icon(
+                                      Icons.photo_library_outlined,
+                                    ),
+                                    label: const Text('相册选图'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpace.sm),
+                            CheckboxListTile(
+                              key: const ValueKey(
+                                'ai-receipt-minority-language',
+                              ),
+                              value: _minorityLanguage,
+                              onChanged: _busy || _voiceBusy || _receiptBusy
+                                  ? null
+                                  : (value) =>
+                                        _setMinorityLanguage(value ?? false),
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              visualDensity: VisualDensity.compact,
+                              title: Row(
+                                children: [
+                                  const Text('小众语言'),
+                                  IconButton(
+                                    key: const ValueKey(
+                                      'ai-receipt-minority-info',
+                                    ),
+                                    onPressed: _showMinorityLanguageInfo,
+                                    tooltip: '查看支持的小众语言',
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: AppIconSize.sm,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: AppSpace.xxl,
+                                      minHeight: AppSpace.xxl,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.error_outline_rounded,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              subtitle: const Text('默认中英文；勾选会增加识别耗时'),
+                            ),
+                            const SizedBox(height: AppSpace.md),
+                          ],
+                          if (widget.canTranscribe) ...[
+                            if (_recording) ...[
+                              Text(
+                                '录音中 ${(_recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_recordingSeconds % 60).toString().padLeft(2, '0')} / 01:00',
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.mic_rounded,
+                                    size: 18,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ValueListenableBuilder<double>(
+                                      valueListenable: _recorder.level,
+                                      builder: (context, level, _) =>
+                                          LinearProgressIndicator(
+                                            key: const ValueKey(
+                                              'ai-recording-level',
+                                            ),
+                                            value: level,
+                                            minHeight: 6,
+                                            borderRadius: AppBorderRadius.pill,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_recordingHint != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  _recordingHint!,
+                                  key: const ValueKey('ai-recording-hint'),
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.tertiary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              FilledButton.tonal(
+                                onPressed: _stopAndTranscribe,
+                                child: const Text('结束录音并转写'),
+                              ),
+                              TextButton(
+                                onPressed: _cancelRecording,
+                                child: const Text('取消录音'),
+                              ),
+                            ] else ...[
+                              OutlinedButton.icon(
+                                onPressed: _voiceBusy || _busy
+                                    ? null
+                                    : _startRecording,
+                                icon: const Icon(Icons.mic_none_rounded),
+                                label: Text(_voiceBusy ? '转写中' : '开始语音输入'),
+                              ),
+                              if (_retryAudio != null) ...[
+                                const SizedBox(height: 8),
+                                OutlinedButton.icon(
+                                  key: const ValueKey('ai-voice-retry'),
+                                  onPressed: _voiceBusy || _busy
+                                      ? null
+                                      : _retryTranscribe,
+                                  icon: const Icon(Icons.replay_rounded),
+                                  label: const Text('重试转写上次录音'),
+                                ),
+                              ],
+                            ],
+                            const SizedBox(height: 12),
+                          ],
+                          if (widget.canParse)
+                            FilledButton(
+                              onPressed:
+                                  _busy ||
+                                      _voiceBusy ||
+                                      _receiptBusy ||
+                                      _recording
+                                  ? null
+                                  : _parse,
+                              child: Text(_busy ? '解析中…' : '生成草稿'),
+                            )
+                          else
+                            const Text('当前未获 AI 记账授权，已保存的草稿仍可手动确认。'),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: AppAiProcessingOverlay(
+              key: const ValueKey('app-ai-processing-overlay'),
+              visible: processing,
+              title: processingTitle,
+              subtitle: processingSubtitle,
+            ),
+          ),
+        ],
       ),
     );
   }

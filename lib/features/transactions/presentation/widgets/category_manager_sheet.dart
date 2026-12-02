@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/widgets/app_components.dart';
 
@@ -101,9 +103,7 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
         : '${widget.ledgerName} · 同名账本成员会同步这些分类；删除不会改动历史流水。';
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.78,
@@ -113,7 +113,12 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 14, 10),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl - AppSpace.xs,
+                0,
+                AppSpace.controlInset,
+                AppSpace.compactInset,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -122,23 +127,22 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                       children: [
                         Text(
                           title,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           subtitle,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
                   TextButton(
                     key: const ValueKey('category-manager-done'),
-                    onPressed: () => Navigator.of(context).pop(List.of(_categories)),
+                    onPressed: () =>
+                        Navigator.of(context).pop(List.of(_categories)),
                     child: const Text('完成'),
                   ),
                 ],
@@ -147,7 +151,12 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
             Flexible(
               child: _categories.isEmpty
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.xl - AppSpace.xs,
+                        AppSpace.lg,
+                        AppSpace.xl - AppSpace.xs,
+                        AppSpace.xl,
+                      ),
                       child: Text(
                         '还没有自定义分类。用下面的按钮添加第一个。',
                         key: const ValueKey('category-manager-empty'),
@@ -160,7 +169,12 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                       key: const ValueKey('category-manager-list'),
                       shrinkWrap: true,
                       buildDefaultDragHandles: false,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.lg,
+                        0,
+                        AppSpace.lg,
+                        AppSpace.sm,
+                      ),
                       itemCount: _categories.length,
                       onReorderItem: (oldIndex, newIndex) {
                         setState(() {
@@ -172,13 +186,13 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                         final category = _categories[index];
                         return Padding(
                           key: ValueKey('category-manager-item-$category'),
-                          padding: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.only(bottom: AppSpace.sm),
                           child: Material(
                             color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: AppBorderRadius.control,
                             child: ListTile(
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: AppBorderRadius.control,
                               ),
                               leading: ReorderableDragStartListener(
                                 index: index,
@@ -189,7 +203,9 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                               ),
                               title: Text(category),
                               trailing: PopupMenuButton<String>(
-                                key: ValueKey('category-manager-menu-$category'),
+                                key: ValueKey(
+                                  'category-manager-menu-$category',
+                                ),
                                 tooltip: '分类操作',
                                 onSelected: (action) {
                                   if (action == 'rename') {
@@ -226,15 +242,18 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-              child: OutlinedButton.icon(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.sm,
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.xl - AppSpace.xs,
+              ),
+              child: AppButton.secondary(
                 key: const ValueKey('category-manager-add'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                ),
+                label: '添加自定义分类',
+                icon: Icons.add_rounded,
+                expand: true,
                 onPressed: _add,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('添加自定义分类'),
               ),
             ),
           ],
@@ -261,15 +280,14 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
   Future<String?> _askName({required String title, String? initial}) async {
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => _CategoryNameDialog(
-        title: title,
-        initial: initial,
-      ),
+      builder: (context) => _CategoryNameDialog(title: title, initial: initial),
     );
     final name = result?.trim();
     if (name == null || name.isEmpty) return null;
     if (name.length > maxCustomCategoryNameLength) {
-      if (mounted) AppNotice.error(context, '分类名称不能超过 $maxCustomCategoryNameLength 个字符');
+      if (mounted) {
+        AppNotice.error(context, '分类名称不能超过 $maxCustomCategoryNameLength 个字符');
+      }
       return null;
     }
     if (_categories.contains(name)) {

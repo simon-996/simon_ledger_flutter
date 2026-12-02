@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1097,7 +1098,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                       AppTheme.pagePadding,
                       AppTheme.pagePadding,
                       AppTheme.pagePadding,
-                      8,
+                      AppSpace.sm,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1341,7 +1342,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                           hiddenKey: 'payment-mode-empty',
                                           child: Padding(
                                             padding: const EdgeInsets.only(
-                                              bottom: 10,
+                                              bottom: AppSpace.compactInset,
                                             ),
                                             child: PaymentModePanel(
                                               paidByPerson:
@@ -1375,14 +1376,14 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                           hiddenKey: 'payer-person-empty',
                                           child: Padding(
                                             padding: const EdgeInsets.only(
-                                              bottom: 10,
+                                              bottom: AppSpace.compactInset,
                                             ),
                                             child: DecoratedBox(
                                               decoration: BoxDecoration(
                                                 color: colorScheme
                                                     .surfaceContainerLow,
                                                 borderRadius:
-                                                    BorderRadius.circular(16),
+                                                    AppBorderRadius.control,
                                                 border: Border.all(
                                                   color: colorScheme
                                                       .outlineVariant
@@ -1391,7 +1392,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                               ),
                                               child: Padding(
                                                 padding: const EdgeInsets.all(
-                                                  12,
+                                                  AppSpace.md,
                                                 ),
                                                 child: Column(
                                                   crossAxisAlignment:
@@ -1428,9 +1429,8 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                             key: const ValueKey(
                                               'single-person-split-collapsed',
                                             ),
-                                            borderRadius: BorderRadius.circular(
-                                              14,
-                                            ),
+                                            borderRadius:
+                                                AppBorderRadius.control,
                                             onTap: () => setState(
                                               () => _singlePersonSplitExpanded =
                                                   true,
@@ -1438,14 +1438,14 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                             child: Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 12,
+                                                    horizontal: AppSpace.md,
+                                                    vertical: AppSpace.md,
                                                   ),
                                               decoration: BoxDecoration(
                                                 color: colorScheme
                                                     .surfaceContainerLow,
                                                 borderRadius:
-                                                    BorderRadius.circular(14),
+                                                    AppBorderRadius.control,
                                                 border: Border.all(
                                                   color: colorScheme
                                                       .outlineVariant
@@ -1675,10 +1675,10 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                   ),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      18,
-                      18,
-                      18,
-                      12 + navigationReserve,
+                      AppSpace.page,
+                      AppSpace.page,
+                      AppSpace.page,
+                      AppSpace.md + navigationReserve,
                     ),
                     child: AppAnimatedSwitcher(
                       child: selectedLedger == null
@@ -1717,21 +1717,15 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                   const SizedBox(width: 8),
                                   Tooltip(
                                     message: '保存再记一笔',
-                                    child: OutlinedButton(
+                                    child: AppButton.secondary(
                                       key: const ValueKey('save-and-next'),
+                                      label: '再记一笔',
                                       onPressed: _savingTransaction
                                           ? null
                                           : () => _saveTransaction(
                                               peoplePool,
                                               saveAndNext: true,
                                             ),
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size(0, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                      ),
-                                      child: const Text('再记一笔'),
                                     ),
                                   ),
                                 ],
@@ -1879,7 +1873,7 @@ class _SettlementPeopleSection extends StatelessWidget {
         .where((choice) => choice.id != payerUuid)
         .toList();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1973,13 +1967,18 @@ class _BookkeepingAmountPanelState extends State<_BookkeepingAmountPanel> {
       key: const ValueKey('bookkeeping-amount-panel'),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.45),
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.controlInset,
+          AppSpace.controlInset,
+          AppSpace.controlInset,
+          AppSpace.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -2002,11 +2001,11 @@ class _BookkeepingAmountPanelState extends State<_BookkeepingAmountPanel> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontSize: widget.currencies.length <= 1 ? 34 : 26,
-                      height: 1.05,
-                      fontWeight: AppTheme.emphasisWeight,
-                    ),
+                    style:
+                        (widget.currencies.length <= 1
+                                ? context.text.amountInputLarge
+                                : context.text.amountInputCompact)
+                            .copyWith(height: 1.05),
                     decoration: InputDecoration(
                       labelText: '金额',
                       errorText: widget.errorText,
@@ -2069,7 +2068,7 @@ class _BookkeepingAmountPanelState extends State<_BookkeepingAmountPanel> {
                 final preview = bookkeepingExpressionPreview(value.text);
                 if (preview == null) return const SizedBox.shrink();
                 return Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Text(
                     preview,
                     key: const ValueKey('bookkeeping-expression-preview'),
@@ -2110,10 +2109,13 @@ class _BookkeepingSyncBanner extends StatelessWidget {
     final color = failed ? colorScheme.error : colorScheme.tertiary;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm + AppSpace.hairline,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppBorderRadius.sm,
         border: Border.all(color: color.withValues(alpha: 0.18)),
       ),
       child: Row(
@@ -2167,10 +2169,13 @@ class _QuickEntryHeader extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         onTap: () => _showLedgerPicker(context),
         child: AppSectionCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.controlInset,
+            vertical: AppSpace.md,
+          ),
           color: colorScheme.surfaceContainerLow.withValues(alpha: 0.46),
           borderColor: highlight
               ? colorScheme.error.withValues(alpha: 0.72)
@@ -2278,7 +2283,12 @@ class _LedgerPickerSheetState extends State<_LedgerPickerSheet> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            0,
+            AppSpace.lg,
+            AppSpace.lg,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2387,13 +2397,13 @@ class _LedgerPickerSearchField extends StatelessWidget {
                 ),
           filled: true,
           fillColor: colorScheme.surfaceContainerLow,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
             borderSide: BorderSide(color: colorScheme.outlineVariant),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
             borderSide: BorderSide(color: colorScheme.outlineVariant),
           ),
         ),
@@ -2439,18 +2449,21 @@ class _LedgerPickerItem extends StatelessWidget {
       curve: AppMotion.standard,
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         border: Border.all(color: borderColor, width: selected ? 1.3 : 1),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppBorderRadius.control,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.compactInset,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2523,10 +2536,13 @@ class _LedgerMetaChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppBorderRadius.pill,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

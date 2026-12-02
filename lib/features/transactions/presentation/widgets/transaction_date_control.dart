@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 /// Changing the day keeps the displayed time and finer precision.
 DateTime transactionDateOnDay(DateTime day, DateTime previous) {
@@ -92,7 +93,7 @@ class TransactionDateControl extends StatelessWidget {
                   width: width,
                   child: Material(
                     elevation: 8,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: AppBorderRadius.card,
                     clipBehavior: Clip.antiAlias,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -210,7 +211,12 @@ class _TransactionDatePickerState extends State<_TransactionDatePicker> {
       top: false,
       child: Padding(
         key: const ValueKey('transaction-date-picker'),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl - AppSpace.xs,
+          AppSpace.xl - AppSpace.xs,
+          AppSpace.xl - AppSpace.xs,
+          AppSpace.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -270,7 +276,7 @@ class _TransactionDatePickerState extends State<_TransactionDatePicker> {
                       ),
                     if (!widget.allowDateOnly)
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
                         child: Text('时间 · 24 小时制'),
                       ),
                     if (_hasTime)

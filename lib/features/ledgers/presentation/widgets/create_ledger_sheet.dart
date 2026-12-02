@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/models/ledger.dart';
@@ -433,12 +434,9 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('取消'),
           ),
-          FilledButton(
+          AppButton.destructive(
+            label: '删除',
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('删除'),
           ),
         ],
       ),
@@ -574,10 +572,10 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 8,
-        bottom: bottomInset + 16,
+        left: AppSpace.lg,
+        right: AppSpace.lg,
+        top: AppSpace.sm,
+        bottom: bottomInset + AppSpace.lg,
       ),
       child: SafeArea(
         top: false,
@@ -671,7 +669,9 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                             ),
                             if (_referenceNotice != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 6),
+                                padding: const EdgeInsets.only(
+                                  top: AppSpace.sm - AppSpace.xxs,
+                                ),
                                 child: Text(
                                   _referenceNotice!,
                                   key: const ValueKey('ledger-reference-note'),
@@ -1258,10 +1258,13 @@ class _CountPill extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm + AppSpace.hairline,
+        vertical: AppSpace.xs + AppSpace.hairline,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppBorderRadius.pill,
       ),
       child: Text(
         '$count 人',
@@ -1375,19 +1378,22 @@ class _PersonSelectTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         onTap: onTap,
         onLongPress: onLongPress,
         child: AnimatedContainer(
           key: ValueKey('person-select-tile-${person.name}'),
           duration: AppMotion.fast,
           curve: AppMotion.standard,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.compactInset,
+            vertical: AppSpace.sm + AppSpace.hairline,
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? colorScheme.primary.withValues(alpha: 0.12)
                 : colorScheme.surfaceContainerHigh.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
           ),
           child: Row(
             children: [
@@ -1396,10 +1402,7 @@ class _PersonSelectTile extends StatelessWidget {
                 backgroundColor: selected
                     ? colorScheme.primary.withValues(alpha: 0.12)
                     : colorScheme.surfaceContainerHigh,
-                child: Text(
-                  person.avatar,
-                  style: const TextStyle(fontSize: 17),
-                ),
+                child: Text(person.avatar, style: context.text.appBarTitle),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1442,10 +1445,13 @@ class _InfoStrip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.compactInset,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Row(
@@ -1534,13 +1540,16 @@ class _SyncToCloudSwitch extends StatelessWidget {
     return Material(
       color: colorScheme.primary.withValues(alpha: 0.06),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.12)),
       ),
       clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
         key: const ValueKey('ledger-sync-to-cloud-toggle'),
-        contentPadding: const EdgeInsets.only(left: 12, right: 4),
+        contentPadding: const EdgeInsets.only(
+          left: AppSpace.md,
+          right: AppSpace.xs,
+        ),
         dense: true,
         value: value,
         onChanged: onChanged,
@@ -1710,16 +1719,23 @@ class _RateDirectionOption extends StatelessWidget {
       selected: selected,
       child: OutlinedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: selected ? colors.primary : colors.onSurfaceVariant,
-          backgroundColor: selected
-              ? colors.primaryContainer
-              : colors.surfaceContainerLowest,
-          side: BorderSide.none,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+        style: ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(
+            selected ? colors.primary : colors.onSurfaceVariant,
+          ),
+          backgroundColor: WidgetStatePropertyAll(
+            selected ? colors.primaryContainer : colors.surfaceContainerLowest,
+          ),
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.md,
+            ),
+          ),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppBorderRadius.control),
           ),
         ),
         child: Text(
@@ -1758,10 +1774,10 @@ class _AddCurrencySheetState extends State<_AddCurrencySheet> {
         .toList();
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
+        AppSpace.xl - AppSpace.xs,
         0,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
+        AppSpace.xl - AppSpace.xs,
+        MediaQuery.viewInsetsOf(context).bottom + AppSpace.xl - AppSpace.xs,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

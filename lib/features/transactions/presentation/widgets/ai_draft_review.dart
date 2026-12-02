@@ -442,10 +442,10 @@ class _AiDraftReviewState extends State<AiDraftReview> {
         .toList();
     return AppSectionCard(
       key: ValueKey('ai-issue-${issue.id}'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       padding: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -649,7 +649,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
   }
 
   Widget _section(String title, Widget child) => Padding(
-    padding: const EdgeInsets.only(top: 20),
+    padding: const EdgeInsets.only(top: AppSpace.xl - AppSpace.xs),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -682,7 +682,12 @@ class _AiDraftReviewState extends State<AiDraftReview> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.sm,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -723,10 +728,10 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppBorderRadius.sm,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -766,7 +771,12 @@ class _AiDraftReviewState extends State<AiDraftReview> {
         const Divider(height: 1),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              0,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.xl,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -859,7 +869,7 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                       children: [
                         if (unknownSuggestion && _category == null)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.only(bottom: AppSpace.sm),
                             child: Text('AI 建议「$suggestion」不在现有分类中，请选择或新建分类。'),
                           ),
                         CategorySelector(
@@ -880,7 +890,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                         ),
                         TransactionFieldError(message: _categoryError),
                         Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(
+                            top: AppSpace.sm - AppSpace.xxs,
+                          ),
                           child: Text(
                             _category == null ? '尚未选择分类' : '已选分类：$_category',
                             style: Theme.of(context).textTheme.bodySmall,
@@ -928,7 +940,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                                   ? _payer == match.personUuid
                                   : _people.contains(match.personUuid)))
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpace.sm,
+                              ),
                               child: Text(
                                 '“${match.sourceName}”已近似匹配为“${match.matchedName ?? match.sourceName}”，可在下方修改。',
                               ),
@@ -960,7 +974,9 @@ class _AiDraftReviewState extends State<AiDraftReview> {
                           const SizedBox(height: 8),
                           for (final name in [..._unresolved])
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpace.sm,
+                              ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -1197,7 +1213,12 @@ class _AiDraftReviewState extends State<AiDraftReview> {
         ),
         const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.compactInset,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.md,
+          ),
           child: Row(
             children: [
               TextButton(

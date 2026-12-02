@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/models/ai_draft.dart';
 import '../../../../core/models/ledger.dart';
@@ -146,7 +148,12 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.sm,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -169,16 +176,21 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
         const Divider(height: 1),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.lg,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.xl,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 InkWell(
                   key: const ValueKey('ai-summary-edit-category'),
                   onTap: widget.busy ? null : () => widget.onEdit('category'),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppBorderRadius.sm,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                     child: Text(
                       _draft.categorySuggestion ?? '待选择分类',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -193,9 +205,9 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                 InkWell(
                   key: const ValueKey('ai-summary-edit-amount'),
                   onTap: widget.busy ? null : () => widget.onEdit('amount'),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppBorderRadius.sm,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                     child: Text(
                       _amountLabel,
                       style: Theme.of(context).textTheme.headlineSmall
@@ -239,7 +251,12 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                   ),
                   if (_splitLabel != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.md,
+                        0,
+                        AppSpace.md,
+                        AppSpace.compactInset,
+                      ),
                       child: Text(
                         _splitLabel!,
                         style: Theme.of(context).textTheme.bodySmall,
@@ -258,11 +275,11 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                   InkWell(
                     key: const ValueKey('ai-summary-edit-note'),
                     onTap: widget.busy ? null : () => widget.onEdit('note'),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppBorderRadius.sm,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: AppSpace.md,
+                        vertical: AppSpace.compactInset,
                       ),
                       child: Row(
                         children: [
@@ -289,22 +306,23 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                   ),
                 if (source != null && source.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  TextButton.icon(
+                  AppButton.text(
+                    label: _showOriginal ? '收起原文' : '查看原文',
+                    icon: _showOriginal
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    alignment: Alignment.centerLeft,
                     onPressed: () =>
                         setState(() => _showOriginal = !_showOriginal),
-                    icon: Icon(
-                      _showOriginal
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                    ),
-                    label: Text(_showOriginal ? '收起原文' : '查看原文'),
-                    style: TextButton.styleFrom(
-                      alignment: Alignment.centerLeft,
-                    ),
                   ),
                   if (_showOriginal)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.md,
+                        0,
+                        AppSpace.md,
+                        AppSpace.md,
+                      ),
                       child: Text(source),
                     ),
                 ],
@@ -313,12 +331,12 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                   Container(
                     decoration: BoxDecoration(
                       color: colorScheme.errorContainer.withValues(alpha: 0.46),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppBorderRadius.sm,
                       border: Border.all(
                         color: colorScheme.error.withValues(alpha: 0.22),
                       ),
                     ),
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -328,16 +346,14 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         for (final field in blockers)
-                          TextButton.icon(
+                          AppButton.text(
                             key: ValueKey('ai-summary-issue-$field'),
+                            label: _blockerLabel(field),
+                            icon: Icons.edit_outlined,
+                            alignment: Alignment.centerLeft,
                             onPressed: widget.busy
                                 ? null
                                 : () => widget.onEdit(field),
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: Text(_blockerLabel(field)),
-                            style: TextButton.styleFrom(
-                              alignment: Alignment.centerLeft,
-                            ),
                           ),
                       ],
                     ),
@@ -349,7 +365,12 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
         ),
         const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.compactInset,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.md,
+          ),
           child: Row(
             children: [
               TextButton(
@@ -381,7 +402,7 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
     final colorScheme = Theme.of(context).colorScheme;
     return AppSectionCard(
       key: ValueKey('ai-summary-card-$field'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       padding: EdgeInsets.zero,
       color: blocked
           ? colorScheme.errorContainer.withValues(alpha: 0.34)
@@ -390,11 +411,14 @@ class _AiDraftSummaryState extends State<AiDraftSummary> {
       child: InkWell(
         key: ValueKey('ai-summary-edit-$field'),
         onTap: widget.busy ? null : () => widget.onEdit(field),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppBorderRadius.sm,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.md,
+            ),
             child: Row(
               crossAxisAlignment: multiline
                   ? CrossAxisAlignment.start
