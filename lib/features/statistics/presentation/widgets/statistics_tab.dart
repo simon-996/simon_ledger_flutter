@@ -211,6 +211,14 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
     TimeFilter.all => null,
   };
 
+  String get _rangeLabel => switch (_timeFilter) {
+    TimeFilter.custom => _customRange?.label ?? '自定义时间',
+    TimeFilter.all => '全部时间',
+    TimeFilter.week => '近 7 天',
+    TimeFilter.year => '${_calendarMonth.year}年',
+    TimeFilter.month => '${_calendarMonth.year}年${_calendarMonth.month}月',
+  };
+
   Future<void> _updateRates(Ledger ledger) async {
     final result = await showModalBottomSheet<CreateLedgerResult>(
       context: context,
@@ -304,518 +312,547 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
       personProvider(includeDeleted: true, ledgerUuid: currentLedger.uuid),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppTheme.pagePadding,
-            18,
-            AppTheme.pagePadding,
-            12,
-          ),
-          child: _StatsFilterPanel(
-            ledger: currentLedger,
-            transactionType: _transactionType,
-            timeFilter: _timeFilter,
-            calendarMonth: _calendarMonth,
-            customRange: _customRange,
-            onMonthChanged: (month) {
-              setState(() {
-                _calendarMonth = month;
-                if (_timeFilter != TimeFilter.year) {
-                  _timeFilter = TimeFilter.month;
-                }
-              });
-              _persistPreference();
-            },
-            onCustomChanged: (range) {
-              setState(() {
-                _customRange = range;
-                _timeFilter = TimeFilter.custom;
-              });
-              _persistPreference();
-            },
-            onReset: _resetFilters,
-            onLedgerTap: _showLedgerPicker,
-            onTypeChanged: (type) {
-              setState(() => _transactionType = type);
-              _persistPreference();
-            },
-            onTimeChanged: (filter) {
-              setState(() {
-                _timeFilter = filter;
-                if (filter == TimeFilter.month || filter == TimeFilter.year) {
-                  _calendarMonth = DateTime.now();
-                }
-              });
-              _persistPreference();
-            },
-          ),
-        ),
-        Expanded(
-          child: transactionsAsyncValue.when(
-            loading: () => const AppLoadingState(
-              title: '统计',
-              icon: Icons.pie_chart_outline_rounded,
+    return AppContentFrame(
+      maxWidth: AppTheme.contentWidthWide,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.pagePadding,
+              18,
+              AppTheme.pagePadding,
+              12,
             ),
-            error: (err, stack) => AppEmptyState(
-              icon: Icons.error_outline_rounded,
-              title: '加载统计失败',
-              message: FriendlyError.message(err, fallback: '暂时无法加载统计，请稍后重试。'),
+            child: _StatsFilterPanel(
+              ledger: currentLedger,
+              transactionType: _transactionType,
+              timeFilter: _timeFilter,
+              rangeLabel: _rangeLabel,
+              calendarMonth: _calendarMonth,
+              customRange: _customRange,
+              onCustomChanged: (range) {
+                setState(() {
+                  _customRange = range;
+                  _timeFilter = TimeFilter.custom;
+                });
+                _persistPreference();
+              },
+              onReset: _resetFilters,
+              onLedgerTap: _showLedgerPicker,
+              onTypeChanged: (type) {
+                setState(() => _transactionType = type);
+                _persistPreference();
+              },
+              onTimeChanged: (filter) {
+                setState(() {
+                  _timeFilter = filter;
+                  if (filter == TimeFilter.month || filter == TimeFilter.year) {
+                    _calendarMonth = DateTime.now();
+                  }
+                });
+                _persistPreference();
+              },
             ),
-            data: (allTransactions) {
-              final filtered = _filterTransactions(allTransactions);
-              final range = _selectedRange;
-              final previous = range?.previous;
-              final comparisonTransactions = previous == null
-                  ? <TransactionRecord>[]
-                  : allTransactions
-                        .where(
-                          (t) =>
-                              t.type == _transactionType &&
-                              previous.contains(t.createdAt),
-                        )
-                        .toList();
-              final rateScope = <TransactionRecord>[
-                ...filtered,
-                ...comparisonTransactions,
-              ];
-              final missingRates = missingCurrencyRates(
-                rateScope,
-                currentLedger,
-              );
-              if (missingRates.isNotEmpty) {
-                return AppEmptyState(
-                  icon: Icons.currency_exchange_rounded,
-                  title: '需要补充汇率',
-                  message: '在账本设置里补充 ${missingRates.join('、')} 汇率。',
-                  action: FilledButton.icon(
-                    key: const ValueKey('statistics-update-rates'),
-                    onPressed: () => _updateRates(currentLedger),
-                    icon: const Icon(Icons.currency_exchange_rounded),
-                    label: const Text('更新汇率'),
+          ),
+          Expanded(
+            child: transactionsAsyncValue.when(
+              loading: () => const AppLoadingState(
+                title: '统计',
+                icon: Icons.pie_chart_outline_rounded,
+              ),
+              error: (err, stack) => AppEmptyState(
+                icon: Icons.error_outline_rounded,
+                title: '加载统计失败',
+                message: FriendlyError.message(
+                  err,
+                  fallback: '暂时无法加载统计，请稍后重试。',
+                ),
+              ),
+              data: (allTransactions) {
+                final filtered = _filterTransactions(allTransactions);
+                final range = _selectedRange;
+                final previous = range?.previous;
+                final comparisonTransactions = previous == null
+                    ? <TransactionRecord>[]
+                    : allTransactions
+                          .where(
+                            (t) =>
+                                t.type == _transactionType &&
+                                previous.contains(t.createdAt),
+                          )
+                          .toList();
+                final rateScope = <TransactionRecord>[
+                  ...filtered,
+                  ...comparisonTransactions,
+                ];
+                final missingRates = missingCurrencyRates(
+                  rateScope,
+                  currentLedger,
+                );
+                if (missingRates.isNotEmpty) {
+                  return AppEmptyState(
+                    icon: Icons.currency_exchange_rounded,
+                    title: '需要补充汇率',
+                    message: '在账本设置里补充 ${missingRates.join('、')} 汇率。',
+                    action: FilledButton.icon(
+                      key: const ValueKey('statistics-update-rates'),
+                      onPressed: () => _updateRates(currentLedger),
+                      icon: const Icon(Icons.currency_exchange_rounded),
+                      label: const Text('更新汇率'),
+                    ),
+                  );
+                }
+                try {
+                  for (final transaction in rateScope) {
+                    transactionAmountForDisplay(
+                      transaction,
+                      currentLedger,
+                      _displayCurrency,
+                    );
+                  }
+                } on FormatException catch (error) {
+                  return AppEmptyState(
+                    icon: Icons.info_outline,
+                    title: '金额暂无法统计',
+                    message: error.message,
+                  );
+                }
+                final displayCurrencies = supportedCurrenciesForLedger(
+                  currentLedger,
+                );
+                if (!displayCurrencies.contains(_displayCurrency)) {
+                  _displayCurrency = 'CNY';
+                }
+                final categoryMap = _aggregateByCategory(
+                  filtered,
+                  currentLedger,
+                  _displayCurrency,
+                );
+                final sortedCategories = categoryMap.entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value));
+                final totalAmount = sortedCategories.fold<double>(
+                  0,
+                  (sum, item) => sum + item.value,
+                );
+                final sortedTransactions = List<TransactionRecord>.from(
+                  filtered,
+                )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                final averageAmount = sortedTransactions.isEmpty
+                    ? 0.0
+                    : totalAmount / sortedTransactions.length;
+                final previousAmount = comparisonTransactions.fold<double>(
+                  0,
+                  (sum, t) =>
+                      sum +
+                      transactionAmountForDisplay(
+                        t,
+                        currentLedger,
+                        _displayCurrency,
+                      ),
+                );
+                final comparison = PeriodComparison(
+                  current: totalAmount,
+                  previous: previousAmount,
+                  previousCount: comparisonTransactions.length,
+                );
+                final scope = _displayCurrency;
+                final dailyGroups = groupTransactionsByDay(
+                  sortedTransactions,
+                  amountOf: (t) => transactionAmountForDisplay(
+                    t,
+                    currentLedger,
+                    _displayCurrency,
                   ),
                 );
-              }
-              try {
-                for (final transaction in rateScope) {
-                  transactionAmountForDisplay(
+
+                final personStats = calculatePersonTransactionStats(
+                  sortedTransactions,
+                  canonicalPersonUuidOf: (uuid) => canonicalPersonUuidFor(
+                    peopleAsyncValue.value
+                        ?.where((person) => person.uuid == uuid)
+                        .firstOrNull,
+                    uuid,
+                  ),
+                  amountOf: (transaction) => transactionAmountForDisplay(
                     transaction,
                     currentLedger,
                     _displayCurrency,
-                  );
-                }
-              } on FormatException catch (error) {
-                return AppEmptyState(
-                  icon: Icons.info_outline,
-                  title: '金额暂无法统计',
-                  message: error.message,
+                  ),
                 );
-              }
-              final displayCurrencies = supportedCurrenciesForLedger(
-                currentLedger,
-              );
-              if (!displayCurrencies.contains(_displayCurrency)) {
-                _displayCurrency = 'CNY';
-              }
-              final categoryMap = _aggregateByCategory(
-                filtered,
-                currentLedger,
-                _displayCurrency,
-              );
-              final sortedCategories = categoryMap.entries.toList()
-                ..sort((a, b) => b.value.compareTo(a.value));
-              final totalAmount = sortedCategories.fold<double>(
-                0,
-                (sum, item) => sum + item.value,
-              );
-              final sortedTransactions = List<TransactionRecord>.from(filtered)
-                ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-              final averageAmount = sortedTransactions.isEmpty
-                  ? 0.0
-                  : totalAmount / sortedTransactions.length;
-              final previousAmount = comparisonTransactions.fold<double>(
-                0,
-                (sum, t) =>
-                    sum +
-                    transactionAmountForDisplay(
-                      t,
-                      currentLedger,
-                      _displayCurrency,
-                    ),
-              );
-              final comparison = PeriodComparison(
-                current: totalAmount,
-                previous: previousAmount,
-                previousCount: comparisonTransactions.length,
-              );
-              final scope = _displayCurrency;
-              final dailyGroups = groupTransactionsByDay(
-                sortedTransactions,
-                amountOf: (t) => transactionAmountForDisplay(
-                  t,
-                  currentLedger,
-                  _displayCurrency,
-                ),
-              );
+                final personBalances = personStats.personBalances;
 
-              final personStats = calculatePersonTransactionStats(
-                sortedTransactions,
-                canonicalPersonUuidOf: (uuid) => canonicalPersonUuidFor(
-                  peopleAsyncValue.value
-                      ?.where((person) => person.uuid == uuid)
-                      .firstOrNull,
-                  uuid,
-                ),
-                amountOf: (transaction) => transactionAmountForDisplay(
-                  transaction,
-                  currentLedger,
-                  _displayCurrency,
-                ),
-              );
-              final personBalances = personStats.personBalances;
-
-              return CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: _SummaryChartCard(
-                        title: switch (_transactionType) {
-                          0 => '总支出',
-                          1 => '总收入',
-                          _ => '总结清',
-                        },
-                        scope: scope,
-                        comparison: previous == null
-                            ? '全部时间不做上期比较'
-                            : comparison.label(_displayCurrency),
-                        previousScope: null,
-                        trend: dailyGroups.length > 1
-                            ? _DailyTrend(
-                                groups: dailyGroups,
-                                range: range,
-                                transactionType: _transactionType,
-                                currency: _displayCurrency,
-                              )
-                            : null,
-                        amount: formatMoney(_displayCurrency, totalAmount),
-                        transactionCount: sortedTransactions.length,
-                        averageAmount: formatMoney(
-                          _displayCurrency,
-                          averageAmount,
-                        ),
-                        isExpense: _transactionType == 0,
-                        categories: sortedCategories,
-                        totalAmount: totalAmount,
-                        displayCurrencies: displayCurrencies,
-                        selectedCurrency: _displayCurrency,
-                        onCurrencyChanged: (currency) {
-                          setState(() => _displayCurrency = currency);
-                          _persistPreference();
-                        },
-                      ),
-                    ),
-                  ),
-                  if (filtered.isEmpty)
+                return CustomScrollView(
+                  slivers: [
                     SliverToBoxAdapter(
-                      child: AppEmptyState(
-                        icon: Icons.pie_chart_outline_rounded,
-                        title: '这个时间段没有记录',
-                        message: '换个时间范围试试。',
-                        action: TextButton(
-                          onPressed: _resetFilters,
-                          child: const Text('重置'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.pagePadding,
+                          0,
+                          AppTheme.pagePadding,
+                          14,
+                        ),
+                        child: _SummaryChartCard(
+                          title: switch (_transactionType) {
+                            0 => '总支出',
+                            1 => '总收入',
+                            _ => '总结清',
+                          },
+                          rangeLabel: _rangeLabel,
+                          scope: scope,
+                          comparison: previous == null
+                              ? '全部时间不做上期比较'
+                              : comparison.label(_displayCurrency),
+                          previousScope: null,
+                          trend: dailyGroups.length > 1
+                              ? _DailyTrend(
+                                  groups: dailyGroups,
+                                  range: range,
+                                  transactionType: _transactionType,
+                                  currency: _displayCurrency,
+                                )
+                              : null,
+                          amount: formatMoney(_displayCurrency, totalAmount),
+                          transactionCount: sortedTransactions.length,
+                          averageAmount: formatMoney(
+                            _displayCurrency,
+                            averageAmount,
+                          ),
+                          isExpense: _transactionType == 0,
+                          categories: sortedCategories,
+                          totalAmount: totalAmount,
+                          displayCurrencies: displayCurrencies,
+                          selectedCurrency: _displayCurrency,
+                          onCurrencyChanged: (currency) {
+                            setState(() => _displayCurrency = currency);
+                            _persistPreference();
+                          },
                         ),
                       ),
                     ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: AppSectionHeader(
-                        title: '分类占比',
-                        trailing: Text(
-                          '${sortedCategories.length} 类',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
+                    if (filtered.isEmpty)
+                      SliverToBoxAdapter(
+                        child: AppEmptyState(
+                          icon: Icons.pie_chart_outline_rounded,
+                          title: '这个时间段没有记录',
+                          message: '换个时间范围试试。',
+                          action: TextButton(
+                            onPressed: _resetFilters,
+                            child: const Text('重置'),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  SliverList.builder(
-                    itemCount: sortedCategories.length,
-                    itemBuilder: (context, index) {
-                      final entry = sortedCategories[index];
-                      final percentage = totalAmount == 0
-                          ? 0.0
-                          : entry.value / totalAmount * 100;
-                      return _CategoryBreakdownTile(
-                        key: ValueKey('statistics-category-${entry.key}'),
-                        onTap: () => _openCategory(currentLedger, entry.key),
-                        color: AppColors.of(context).chartColorFor(entry.key),
-                        category: entry.key,
-                        amount: formatMoney(_displayCurrency, entry.value),
-                        percentage: '${percentage.toStringAsFixed(1)}%',
-                        progress: percentage / 100,
-                      );
-                    },
-                  ),
-                  peopleAsyncValue.when(
-                    loading: () => const SliverToBoxAdapter(
+                    SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: AppInlineLoadingCard(message: '人员结余'),
-                      ),
-                    ),
-                    error: (e, st) => SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: AppSectionCard(
-                          child: Text(
-                            FriendlyError.message(
-                              e,
-                              fallback: '人员结余加载失败，请稍后重试。',
-                            ),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.pagePadding,
+                          0,
+                          AppTheme.pagePadding,
+                          8,
+                        ),
+                        child: AppSectionHeader(
+                          title: '分类占比',
+                          trailing: Text(
+                            '${sortedCategories.length} 类',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
                       ),
                     ),
-                    data: (peoplePool) {
-                      final personMap = peopleByUuid(peoplePool);
-                      final peopleInLedger = personBalances.keys.map((pid) {
-                        return personOrFallback(personMap, pid);
-                      }).toList();
-
-                      if (peopleInLedger.isEmpty) {
-                        return const SliverToBoxAdapter(
-                          child: SizedBox.shrink(),
+                    SliverList.builder(
+                      itemCount: sortedCategories.length,
+                      itemBuilder: (context, index) {
+                        final entry = sortedCategories[index];
+                        final percentage = totalAmount == 0
+                            ? 0.0
+                            : entry.value / totalAmount * 100;
+                        return _CategoryBreakdownTile(
+                          key: ValueKey('statistics-category-${entry.key}'),
+                          onTap: () => _openCategory(currentLedger, entry.key),
+                          color: AppColors.of(context).chartColorFor(entry.key),
+                          category: entry.key,
+                          amount: formatMoney(_displayCurrency, entry.value),
+                          percentage: '${percentage.toStringAsFixed(1)}%',
+                          progress: percentage / 100,
                         );
-                      }
+                      },
+                    ),
+                    peopleAsyncValue.when(
+                      loading: () => const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppTheme.pagePadding,
+                          ),
+                          child: AppInlineLoadingCard(message: '人员结余'),
+                        ),
+                      ),
+                      error: (e, st) => SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.pagePadding,
+                          ),
+                          child: AppSectionCard(
+                            child: Text(
+                              FriendlyError.message(
+                                e,
+                                fallback: '人员结余加载失败，请稍后重试。',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      data: (peoplePool) {
+                        final personMap = peopleByUuid(peoplePool);
+                        final peopleInLedger = personBalances.keys.map((pid) {
+                          return personOrFallback(personMap, pid);
+                        }).toList();
 
-                      return SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-                              child: Text(
-                                _transactionType == 0 ? '人员分摊' : '人员收入',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            SizedBox(
-                              height: 112,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                itemCount: peopleInLedger.length,
-                                separatorBuilder: (context, index) =>
-                                    const SizedBox(width: 10),
-                                itemBuilder: (context, index) {
-                                  final p = peopleInLedger[index];
-                                  final pBalance = personBalanceAmount(
-                                    personBalances,
-                                    p,
-                                  );
-                                  return AppPersonBalanceCard(
-                                    avatar: p.avatar,
-                                    name: p.name,
-                                    balance: formatMoney(
-                                      _displayCurrency,
-                                      pBalance,
-                                      signed: true,
-                                    ),
-                                    isPositive: pBalance >= 0,
-                                  );
-                                },
-                              ),
-                            ),
-                            if ((_minimumSettlements
-                                    ? personStats.minimumSettlements
-                                    : personStats.settlements)
-                                .isNotEmpty)
+                        if (peopleInLedger.isEmpty) {
+                          return const SliverToBoxAdapter(
+                            child: SizedBox.shrink(),
+                          );
+                        }
+
+                        return SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  12,
-                                  16,
-                                  0,
+                                  AppTheme.pagePadding,
+                                  18,
+                                  AppTheme.pagePadding,
+                                  8,
                                 ),
-                                child: AppSectionCard(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Text(
-                                        '代付结算',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleMedium,
+                                child: Text(
+                                  _transactionType == 0 ? '人员分摊' : '人员收入',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                              ),
+                              SizedBox(
+                                height: 112,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  itemCount: peopleInLedger.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(width: 10),
+                                  itemBuilder: (context, index) {
+                                    final p = peopleInLedger[index];
+                                    final pBalance = personBalanceAmount(
+                                      personBalances,
+                                      p,
+                                    );
+                                    return AppPersonBalanceCard(
+                                      avatar: p.avatar,
+                                      name: p.name,
+                                      balance: formatMoney(
+                                        _displayCurrency,
+                                        pBalance,
+                                        signed: true,
                                       ),
-                                      const SizedBox(height: 8),
-                                      SegmentedButton<bool>(
-                                        key: const ValueKey(
-                                          'statistics-settlement-mode',
+                                      isPositive: pBalance >= 0,
+                                    );
+                                  },
+                                ),
+                              ),
+                              if ((_minimumSettlements
+                                      ? personStats.minimumSettlements
+                                      : personStats.settlements)
+                                  .isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    0,
+                                  ),
+                                  child: AppSectionCard(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Text(
+                                          '代付结算',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
                                         ),
-                                        showSelectedIcon: false,
-                                        style: SegmentedButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        segments: const [
-                                          ButtonSegment(
-                                            value: true,
-                                            label: Text('最少转账'),
+                                        const SizedBox(height: 8),
+                                        SegmentedButton<bool>(
+                                          key: const ValueKey(
+                                            'statistics-settlement-mode',
                                           ),
-                                          ButtonSegment(
-                                            value: false,
-                                            label: Text('按代付明细'),
+                                          showSelectedIcon: false,
+                                          style: SegmentedButton.styleFrom(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
                                           ),
-                                        ],
-                                        selected: {_minimumSettlements},
-                                        onSelectionChanged: (selection) =>
-                                            setState(
-                                              () => _minimumSettlements =
-                                                  selection.first,
+                                          segments: const [
+                                            ButtonSegment(
+                                              value: true,
+                                              label: Text('最少转账'),
                                             ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      ...(_minimumSettlements
-                                              ? personStats.minimumSettlements
-                                              : personStats.settlements)
-                                          .map((settlement) {
-                                            final from = personOrFallback(
-                                              personMap,
-                                              settlement.fromPersonUuid,
-                                            );
-                                            final to = personOrFallback(
-                                              personMap,
-                                              settlement.toPersonUuid,
-                                            );
-                                            return Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 8,
+                                            ButtonSegment(
+                                              value: false,
+                                              label: Text('按代付明细'),
+                                            ),
+                                          ],
+                                          selected: {_minimumSettlements},
+                                          onSelectionChanged: (selection) =>
+                                              setState(
+                                                () => _minimumSettlements =
+                                                    selection.first,
                                               ),
-                                              child: AppSettlementTile(
-                                                fromAvatar: from.avatar,
-                                                fromName: from.name,
-                                                toAvatar: to.avatar,
-                                                toName: to.name,
-                                                amount: formatMoney(
-                                                  _displayCurrency,
-                                                  settlement.amount,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        ...(_minimumSettlements
+                                                ? personStats.minimumSettlements
+                                                : personStats.settlements)
+                                            .map((settlement) {
+                                              final from = personOrFallback(
+                                                personMap,
+                                                settlement.fromPersonUuid,
+                                              );
+                                              final to = personOrFallback(
+                                                personMap,
+                                                settlement.toPersonUuid,
+                                              );
+                                              return Padding(
+                                                padding: const EdgeInsets.only(
+                                                  bottom: 8,
                                                 ),
-                                              ),
-                                            );
-                                          }),
-                                    ],
+                                                child: AppSettlementTile(
+                                                  fromAvatar: from.avatar,
+                                                  fromName: from.name,
+                                                  toAvatar: to.avatar,
+                                                  toName: to.name,
+                                                  amount: formatMoney(
+                                                    _displayCurrency,
+                                                    settlement.amount,
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.pagePadding,
+                          24,
+                          AppTheme.pagePadding,
+                          8,
                         ),
-                      );
-                    },
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                      child: AppSectionHeader(
-                        title: '明细记录',
-                        trailing: Text(
-                          '${sortedTransactions.length} 条',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
+                        child: AppSectionHeader(
+                          title: '明细记录',
+                          trailing: Text(
+                            '${sortedTransactions.length} 条',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  peopleAsyncValue.when(
-                    loading: () =>
-                        const SliverToBoxAdapter(child: SizedBox.shrink()),
-                    error: (e, st) =>
-                        const SliverToBoxAdapter(child: SizedBox.shrink()),
-                    data: (peoplePool) {
-                      final personMap = peopleByUuid(peoplePool);
-                      final now = DateTime.now();
-                      return SliverList.builder(
-                        itemCount: sortedTransactions.length,
-                        itemBuilder: (context, index) {
-                          final t = sortedTransactions[index];
-                          final dateStr = transactionRowDate(
-                            t.createdAt,
-                            now,
-                            datePrecision: t.datePrecision,
-                          );
-                          final peopleStr = avatarsForPeople(
-                            personMap,
-                            t.personUuids,
-                          );
+                    peopleAsyncValue.when(
+                      loading: () =>
+                          const SliverToBoxAdapter(child: SizedBox.shrink()),
+                      error: (e, st) =>
+                          const SliverToBoxAdapter(child: SizedBox.shrink()),
+                      data: (peoplePool) {
+                        final personMap = peopleByUuid(peoplePool);
+                        final now = DateTime.now();
+                        return SliverList.builder(
+                          itemCount: sortedTransactions.length,
+                          itemBuilder: (context, index) {
+                            final t = sortedTransactions[index];
+                            final dateStr = transactionRowDate(
+                              t.createdAt,
+                              now,
+                              datePrecision: t.datePrecision,
+                            );
+                            final peopleStr = avatarsForPeople(
+                              personMap,
+                              t.personUuids,
+                            );
 
-                          return AppTransactionTile(
-                            category: t.category,
-                            date: dateStr,
-                            people: peopleStr,
-                            note: t.note,
-                            createdByText: t.createdByNickname,
-                            createdByAvatar: t.createdByAvatar,
-                            amount: formatTransactionPrimaryAmount(t),
-                            convertedAmount: formatTransactionConvertedAmount(
-                              t,
-                              currentLedger,
-                            ),
-                            isExpense: t.type == 0,
-                            transactionType: t.type,
-                            syncStatus: _syncStatusFor(t),
-                            syncError: t.syncError,
-                            compactSyncStatus: true,
-                            onTap: () async {
-                              final deleted = await showModalBottomSheet<bool>(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (context) => TransactionDetailSheet(
-                                  transaction: t,
-                                  peoplePool: peoplePool,
-                                  ledger: currentLedger,
-                                ),
-                              );
-                              if (deleted == true && context.mounted) {
-                                AppNotice.success(context, '明细已删除');
-                              }
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height:
-                          MediaQuery.sizeOf(context).width >=
-                              AppTheme.navigationBreakpoint
-                          ? 24
-                          : AppFloatingTabBar.occupiedHeight(context) + 16,
+                            return AppTransactionTile(
+                              category: t.category,
+                              date: dateStr,
+                              people: peopleStr,
+                              note: t.note,
+                              createdByText: t.createdByNickname,
+                              createdByAvatar: t.createdByAvatar,
+                              amount: formatTransactionPrimaryAmount(t),
+                              convertedAmount: formatTransactionConvertedAmount(
+                                t,
+                                currentLedger,
+                              ),
+                              isExpense: t.type == 0,
+                              transactionType: t.type,
+                              syncStatus: _syncStatusFor(t),
+                              syncError: t.syncError,
+                              compactSyncStatus: true,
+                              onTap: () async {
+                                final deleted =
+                                    await showModalBottomSheet<bool>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.transparent,
+                                      builder: (context) =>
+                                          TransactionDetailSheet(
+                                            transaction: t,
+                                            peoplePool: peoplePool,
+                                            ledger: currentLedger,
+                                          ),
+                                    );
+                                if (deleted == true && context.mounted) {
+                                  AppNotice.success(context, '明细已删除');
+                                }
+                              },
+                            );
+                          },
+                        );
+                      },
                     ),
-                  ),
-                ],
-              );
-            },
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height:
+                            MediaQuery.sizeOf(context).width >=
+                                AppTheme.navigationBreakpoint
+                            ? 24
+                            : AppFloatingTabBar.occupiedHeight(context) + 16,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -834,6 +871,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
 class _SummaryChartCard extends StatelessWidget {
   const _SummaryChartCard({
     required this.title,
+    required this.rangeLabel,
     required this.amount,
     required this.transactionCount,
     required this.averageAmount,
@@ -850,6 +888,7 @@ class _SummaryChartCard extends StatelessWidget {
   });
 
   final String title;
+  final String rangeLabel;
   final String amount;
   final int transactionCount;
   final String averageAmount;
@@ -901,7 +940,6 @@ class _SummaryChartCard extends StatelessWidget {
                             ?.copyWith(
                               fontWeight: AppTheme.emphasisWeight,
                               color: accent,
-                              height: 1.08,
                             ),
                       ),
                     ),
@@ -927,7 +965,7 @@ class _SummaryChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            '统计币种 · $scope',
+            '$rangeLabel · 统计币种 $scope',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -1414,12 +1452,12 @@ class _StatsFilterPanel extends StatelessWidget {
     required this.ledger,
     required this.transactionType,
     required this.timeFilter,
+    required this.rangeLabel,
     required this.onLedgerTap,
     required this.onTypeChanged,
     required this.onTimeChanged,
     required this.calendarMonth,
     required this.customRange,
-    required this.onMonthChanged,
     required this.onCustomChanged,
     required this.onReset,
   });
@@ -1427,173 +1465,162 @@ class _StatsFilterPanel extends StatelessWidget {
   final Ledger ledger;
   final int transactionType;
   final TimeFilter timeFilter;
+  final String rangeLabel;
   final VoidCallback onLedgerTap;
   final ValueChanged<int> onTypeChanged;
   final ValueChanged<TimeFilter> onTimeChanged;
   final DateTime calendarMonth;
   final TransactionDateRange? customRange;
-  final ValueChanged<DateTime> onMonthChanged;
   final ValueChanged<TransactionDateRange> onCustomChanged;
   final VoidCallback onReset;
+
+  Future<void> _pickCustomRange(BuildContext context) async {
+    final range = await showTransactionDateRangePicker(
+      context,
+      month: calendarMonth,
+      initialRange: customRange,
+    );
+    if (range != null) {
+      onCustomChanged(range);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final rangeLabel = switch (timeFilter) {
-      TimeFilter.custom => customRange?.label ?? '自定义日期',
-      TimeFilter.all => '全部时间',
-      TimeFilter.week => '近 7 天',
-      TimeFilter.year => '${calendarMonth.year}年',
-      TimeFilter.month => '${calendarMonth.year}年${calendarMonth.month}月 · 整月',
-    };
+    final monthIsCurrent =
+        calendarMonth.year == DateTime.now().year &&
+        calendarMonth.month == DateTime.now().month;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final stackHeader = MediaQuery.sizeOf(context).width < 380 || largeText;
 
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: onLedgerTap,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colorScheme.outlineVariant),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                ledger.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      fontWeight: AppTheme.emphasisWeight,
-                                    ),
-                              ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 18,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    style: SegmentedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('支出')),
-                      ButtonSegment(value: 1, label: Text('收入')),
-                      ButtonSegment(value: 2, label: Text('结清')),
-                    ],
-                    selected: {transactionType},
-                    onSelectionChanged: (selection) =>
-                        onTypeChanged(selection.first),
-                  ),
-                  IconButton(
-                    tooltip: '重置筛选 · $rangeLabel',
-                    onPressed: onReset,
-                    icon: const Icon(Icons.restart_alt_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              SingleChildScrollView(
-                key: const ValueKey('statistics-filter-scroll'),
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _TimeFilterChips(
-                      selected: timeFilter,
-                      monthIsCurrent:
-                          calendarMonth.year == DateTime.now().year &&
-                          calendarMonth.month == DateTime.now().month,
-                      onChanged: onTimeChanged,
-                    ),
-                    const SizedBox(width: 8),
-                    TransactionDateControls(
-                      month: calendarMonth,
-                      yearMode: timeFilter == TimeFilter.year,
-                      customRange: timeFilter == TimeFilter.custom
-                          ? customRange
-                          : null,
-                      showPeriodNavigation:
-                          timeFilter == TimeFilter.month ||
-                          timeFilter == TimeFilter.year ||
-                          timeFilter == TimeFilter.custom,
-                      onMonthChanged: onMonthChanged,
-                      onCustomChanged: onCustomChanged,
-                    ),
-                  ],
+    final ledgerPicker = InkWell(
+      onTap: onLedgerTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                ledger.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: AppTheme.emphasisWeight,
                 ),
               ),
-            ],
-          ),
+            ),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );
-  }
-}
+    final typeSelector = SegmentedButton<int>(
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      segments: const [
+        ButtonSegment(value: 0, label: Text('支出')),
+        ButtonSegment(value: 1, label: Text('收入')),
+        ButtonSegment(value: 2, label: Text('结清')),
+      ],
+      selected: {transactionType},
+      onSelectionChanged: (selection) => onTypeChanged(selection.first),
+    );
+    final resetButton = IconButton(
+      tooltip: '重置筛选 · $rangeLabel',
+      onPressed: onReset,
+      icon: const Icon(Icons.restart_alt_rounded),
+    );
 
-class _TimeFilterChips extends StatelessWidget {
-  const _TimeFilterChips({
-    required this.selected,
-    required this.onChanged,
-    this.monthIsCurrent = true,
-  });
-
-  final TimeFilter selected;
-  final bool monthIsCurrent;
-  final ValueChanged<TimeFilter> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = const [
-      (TimeFilter.week, '近7天'),
-      (TimeFilter.month, '本月'),
-      (TimeFilter.year, '本年'),
-      (TimeFilter.all, '全部'),
-    ];
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var index = 0; index < items.length; index++) ...[
-          if (index > 0) const SizedBox(width: 6),
-          ChoiceChip(
-            showCheckmark: false,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            visualDensity: VisualDensity.compact,
-            label: Text(
-              items[index].$2,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            selected:
-                selected == items[index].$1 &&
-                (selected != TimeFilter.month || monthIsCurrent),
-            onSelected: (_) => onChanged(items[index].$1),
+        if (stackHeader)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ledgerPicker,
+              const SizedBox(height: AppTheme.spacingSmall),
+              Row(
+                children: [
+                  Expanded(child: typeSelector),
+                  resetButton,
+                ],
+              ),
+            ],
+          )
+        else
+          Row(
+            children: [
+              Expanded(child: ledgerPicker),
+              const SizedBox(width: AppTheme.spacingSmall),
+              typeSelector,
+              resetButton,
+            ],
           ),
-        ],
+        const SizedBox(height: AppTheme.spacingSmall),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final (filter, label) in const [
+              (TimeFilter.week, '近7天'),
+              (TimeFilter.month, '本月'),
+              (TimeFilter.year, '本年'),
+              (TimeFilter.all, '全部'),
+            ])
+              ChoiceChip(
+                showCheckmark: false,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                selected:
+                    timeFilter == filter &&
+                    (filter != TimeFilter.month || monthIsCurrent),
+                onSelected: (_) => onTimeChanged(filter),
+              ),
+            Semantics(
+              label: '自定义时间',
+              button: true,
+              excludeSemantics: true,
+              child: IconButton(
+                key: const ValueKey('statistics-custom-date'),
+                tooltip: '自定义时间',
+                onPressed: () => _pickCustomRange(context),
+                icon: const Icon(Icons.calendar_month_outlined),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          rangeLabel,
+          key: const ValueKey('statistics-range-label'),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }

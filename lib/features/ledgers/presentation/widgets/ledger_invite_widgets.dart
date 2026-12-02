@@ -158,7 +158,7 @@ class _LedgerInviteShareSheetState
               invite.code,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -230,7 +230,7 @@ class _LedgerInviteShareSheetState
         '有效期',
         style: Theme.of(
           context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       SegmentedButton<int>(
@@ -251,7 +251,7 @@ class _LedgerInviteShareSheetState
         '加入后权限',
         style: Theme.of(
           context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       SegmentedButton<String>(
@@ -272,7 +272,7 @@ class _LedgerInviteShareSheetState
         '使用次数',
         style: Theme.of(
           context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       Container(
@@ -299,7 +299,7 @@ class _LedgerInviteShareSheetState
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             IconButton.filledTonal(
@@ -575,7 +575,7 @@ class _SheetHeader extends StatelessWidget {
                 title,
                 style: Theme.of(
                   context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
               Text(
@@ -680,7 +680,7 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
           '确认加入共享账本',
           style: Theme.of(
             context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(
@@ -923,7 +923,7 @@ class LedgerInviteOverview extends StatelessWidget {
           invite.ledgerName,
           style: Theme.of(
             context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 3),
         Text(
@@ -964,7 +964,7 @@ class LedgerInviteOverview extends StatelessWidget {
                             : Theme.of(context).textTheme.titleLarge)
                         ?.copyWith(
                           color: colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
               ),
             ],
@@ -998,7 +998,7 @@ class LedgerInviteOverview extends StatelessWidget {
           '当前共享成员',
           style: Theme.of(
             context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         if (members.isEmpty)

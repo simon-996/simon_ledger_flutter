@@ -11,6 +11,8 @@ import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/person.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/network/token_store.dart';
+import 'package:simon_ledger_flutter/core/preferences/feature_tip_preference.dart';
+import 'package:simon_ledger_flutter/core/preferences/onboarding_preference.dart';
 import 'package:simon_ledger_flutter/core/widgets/app_glass.dart';
 import 'package:simon_ledger_flutter/features/ledgers/presentation/widgets/ledger_list_tab.dart';
 
@@ -929,5 +931,81 @@ void main() {
 
     expect(find.text('本机账本'), findsOneWidget);
     expect(find.text('待核对 1 项'), findsOneWidget);
+  });
+
+  testWidgets('empty ledger list shows the create tip and remembers it', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      OnboardingPreference.completedKey: true,
+    });
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    var createCalls = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: LedgerListTab(
+              ledgers: const [],
+              ledgerStats: const {},
+              isActive: true,
+              onTap: (_) {},
+              onEdit: (_) {},
+              onShare: (_) async {},
+              onDelete: (_) async {},
+              onCreate: () => createCalls++,
+              onSync: (_) async {},
+              autoSyncEnabled: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('先建一个账本，记下第一笔开销。'), findsOneWidget);
+    await tester.tap(find.text('新建账本'));
+    await tester.pumpAndSettle();
+
+    expect(createCalls, 1);
+    expect(find.text('先建一个账本，记下第一笔开销。'), findsNothing);
+    expect(await FeatureTipPreference.hasSeen(null, 'create_ledger'), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: LedgerListTab(
+              ledgers: const [],
+              ledgerStats: const {},
+              isActive: true,
+              onTap: (_) {},
+              onEdit: (_) {},
+              onShare: (_) async {},
+              onDelete: (_) async {},
+              onCreate: () {},
+              onSync: (_) async {},
+              autoSyncEnabled: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('先建一个账本，记下第一笔开销。'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

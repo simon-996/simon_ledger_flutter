@@ -8,6 +8,7 @@ import 'package:simon_ledger_flutter/core/di/providers.dart';
 import 'package:simon_ledger_flutter/core/models/ledger.dart';
 import 'package:simon_ledger_flutter/core/models/transaction_record.dart';
 import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
+import 'package:simon_ledger_flutter/core/utils/transaction_date.dart';
 import 'package:simon_ledger_flutter/core/widgets/app_components.dart';
 import 'package:simon_ledger_flutter/features/statistics/presentation/widgets/statistics_tab.dart';
 import 'package:simon_ledger_flutter/features/statistics/presentation/widgets/statistics_date_preference.dart';
@@ -107,77 +108,83 @@ void main() {
     expect(find.text('2025年7月'), findsOneWidget);
     expect(find.text('2024年2月'), findsNothing);
   });
-  testWidgets(
-    'calendar browsing and category drilldown preserve statistics context',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      await tester.binding.setSurfaceSize(const Size(900, 1100));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final database = DatabaseService();
-      final now = DateTime.now();
-      final ledger = Ledger()
-        ..uuid = 'drilldown-ledger'
-        ..name = '分类账本'
-        ..baseCurrencyCode = 'CNY';
-      await database.saveLedger(ledger);
-      for (final (id, category, monthOffset) in [
-        ('a', '餐饮', -1),
-        ('b', '交通', -1),
-        ('c', '餐饮', 0),
-      ]) {
-        await database.saveTransaction(
-          TransactionRecord()
-            ..uuid = id
-            ..ledgerUuid = ledger.uuid
-            ..amount = 20
-            ..type = 0
-            ..currencyCode = 'CNY'
-            ..category = category
-            ..note = '记录$id'
-            ..createdAt = DateTime(now.year, now.month + monthOffset, 5),
-        );
-      }
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(database),
-            authTokenProvider.overrideWith((ref) async => null),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
-          ),
+  testWidgets('statistics keeps the restored range across calendar drilldown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(900, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    final now = DateTime.now();
+    final previous = DateTime(now.year, now.month - 1);
+    final ledger = Ledger()
+      ..uuid = 'drilldown-ledger'
+      ..name = '分类账本'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+    await StatisticsDatePreference(
+      month: previous,
+      mode: 'month',
+    ).write(ledger.uuid);
+    for (final (id, category, monthOffset) in [
+      ('a', '餐饮', -1),
+      ('b', '交通', -1),
+      ('c', '餐饮', 0),
+    ]) {
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = id
+          ..ledgerUuid = ledger.uuid
+          ..amount = 20
+          ..type = 0
+          ..currencyCode = 'CNY'
+          ..category = category
+          ..note = '记录$id'
+          ..createdAt = DateTime(now.year, now.month + monthOffset, 5),
+      );
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('上个月'));
-      await tester.pumpAndSettle();
-      final previous = DateTime(now.year, now.month - 1);
-      expect(find.text('${previous.year}年${previous.month}月'), findsOneWidget);
-      expect(find.textContaining('无上期记录'), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('statistics-category-餐饮')),
-      );
-      await tester.tap(find.byKey(const ValueKey('statistics-category-餐饮')));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('筛选流水'), findsOneWidget);
-      await tester.drag(
-        find.byType(CustomScrollView).last,
-        const Offset(0, -500),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('记录a'), findsOneWidget);
-      expect(find.text('记录b'), findsNothing);
-      expect(find.text('记录c'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('${previous.year}年${previous.month}月'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('statistics-summary-card')),
-        findsOneWidget,
-      );
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('${previous.year}年${previous.month}月'), findsOneWidget);
+    expect(find.byTooltip('上个月'), findsNothing);
+    expect(find.byTooltip('下个月'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('statistics-custom-date')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('statistics-category-餐饮')),
+    );
+    await tester.tap(find.byKey(const ValueKey('statistics-category-餐饮')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('筛选流水'), findsOneWidget);
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('记录a'), findsOneWidget);
+    expect(find.text('记录b'), findsNothing);
+    expect(find.text('记录c'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('${previous.year}年${previous.month}月'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('statistics-summary-card')),
+      findsOneWidget,
+    );
+  });
   testWidgets(
     'statistics filters stay complete before a ledger preference loads',
     (tester) async {
@@ -208,7 +215,14 @@ void main() {
 
       expect(find.text('正在准备统计'), findsNothing);
       expect(find.text('旅行账本'), findsOneWidget);
-      expect(find.byKey(const ValueKey('statistics-filter-scroll')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('statistics-filter-scroll')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('statistics-custom-date')),
+        findsOneWidget,
+      );
       expect(find.text('近7天'), findsOneWidget);
       expect(find.text('本月'), findsOneWidget);
       expect(find.text('本年'), findsOneWidget);
@@ -226,6 +240,13 @@ void main() {
         tester.getTopLeft(find.text('全部')).dy,
         moreOrLessEquals(timeFilterTop),
       );
+      final now = DateTime.now();
+      expect(find.text('${now.year}年${now.month}月'), findsOneWidget);
+      final customButtonSize = tester.getSize(
+        find.byKey(const ValueKey('statistics-custom-date')),
+      );
+      expect(customButtonSize.width, greaterThanOrEqualTo(48));
+      expect(customButtonSize.height, greaterThanOrEqualTo(48));
     },
   );
 
@@ -419,7 +440,141 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.byType(BarChart), findsNothing);
-    expect(find.text('统计币种 · CNY'), findsOneWidget);
+    final now = DateTime.now();
+    expect(find.text('${now.year}年${now.month}月 · 统计币种 CNY'), findsOneWidget);
     expect(find.text('这个时间段没有记录'), findsOneWidget);
+  });
+
+  testWidgets('the single calendar action opens the date range picker', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'picker-stats-ledger'
+      ..name = '日期账本'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('statistics-custom-date')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('选择日期范围（含起止日）'), findsOneWidget);
+    expect(find.text('应用'), findsOneWidget);
+  });
+
+  testWidgets('custom range preference keeps its plain text label', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final database = DatabaseService();
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month - 1, 1);
+    final end = DateTime(now.year, now.month, 0);
+    final ledger = Ledger()
+      ..uuid = 'custom-range-ledger'
+      ..name = '自定义范围'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+    await database.saveTransaction(
+      TransactionRecord()
+        ..uuid = 'custom-a'
+        ..ledgerUuid = ledger.uuid
+        ..amount = 88
+        ..type = 0
+        ..currencyCode = 'CNY'
+        ..category = '餐饮'
+        ..note = '范围内的记录'
+        ..createdAt = DateTime(start.year, start.month, 8),
+    );
+    await StatisticsDatePreference(
+      month: now,
+      mode: 'custom',
+      custom: TransactionDateRange.custom(start, end),
+    ).write(ledger.uuid);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '${start.year}/${start.month}/${start.day} – '
+        '${end.year}/${end.month}/${end.day}',
+      ),
+      findsWidgets,
+    );
+    expect(find.text('全部'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360x640 at 1.5x text keeps the filter usable', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = DatabaseService();
+    final ledger = Ledger()
+      ..uuid = 'large-text-stats'
+      ..name = '很长很长的账本名称用于验证截断'
+      ..baseCurrencyCode = 'CNY';
+    await database.saveLedger(ledger);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          authTokenProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            );
+          },
+          home: Scaffold(body: StatisticsTab(ledgers: [ledger])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('近7天'), findsOneWidget);
+    expect(find.text('本月'), findsOneWidget);
+    expect(find.text('本年'), findsOneWidget);
+    expect(find.text('全部'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('statistics-custom-date')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

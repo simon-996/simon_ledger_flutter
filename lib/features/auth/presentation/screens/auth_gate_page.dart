@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../widgets/account_tab.dart';
 
 /// Lightweight sign-in route used by invite links.
@@ -21,14 +22,10 @@ class AuthGatePage extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppTheme.contentMaxWidth,
-            ),
-            child: AuthPanel(
-              onSignedIn: () => Navigator.of(context).maybePop(true),
-            ),
+        child: AppContentFrame(
+          maxWidth: AppTheme.contentWidthNarrow,
+          child: AuthPanel(
+            onSignedIn: () => Navigator.of(context).maybePop(true),
           ),
         ),
       ),

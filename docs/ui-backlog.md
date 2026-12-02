@@ -23,3 +23,4 @@
 
 - 新增字号和字重待办，统一页面基线、间距、按钮规格和首屏布局。后续开发从 Flutter 主题与公共组件取样式。
 - 开源源码、商用界面对照、首启参考和验收条件见 [Simon Ledger 统一 UI 方案](ui-system.md)。
+- 落地拆解、阶段验证与合并门禁见 [Simon Ledger UI 统一改造实施计划](ui-implementation-plan.md)。

@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('统计'));
     await tester.pumpAndSettle();
-    final customRange = find.text('自定义日期');
+    final customRange = find.byKey(const ValueKey('statistics-custom-date'));
     await tester.ensureVisible(customRange);
     await tester.tap(customRange);
     await tester.pumpAndSettle();
