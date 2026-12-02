@@ -9,6 +9,7 @@ import '../../../../core/network/friendly_error.dart';
 import '../../../../core/repositories/invite_repository.dart';
 import '../../../../core/services/invite_link_service.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../presentation/providers/ledger_provider.dart';
 import '../../presentation/providers/ledger_stats_provider.dart';
 import '../../../auth/presentation/screens/auth_gate_page.dart';
@@ -632,17 +633,20 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
   Widget build(BuildContext context) {
     final invite = _invite;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('账本邀请')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: _buildBody(context, invite),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('账本邀请')),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: _buildBody(context, invite),
+            ),
           ),
         ),
+        bottomNavigationBar: invite == null ? null : _buildBottomAction(invite),
       ),
-      bottomNavigationBar: invite == null ? null : _buildBottomAction(invite),
     );
   }
 

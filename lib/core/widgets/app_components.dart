@@ -7,7 +7,6 @@ import '../models/ledger.dart';
 import '../models/person.dart';
 import '../network/friendly_error.dart';
 import '../theme/app_theme.dart';
-import 'app_glass.dart';
 
 class AppMotion {
   static const Duration micro = Duration(milliseconds: 100);
@@ -885,25 +884,24 @@ class AppSectionCard extends StatelessWidget {
     final radius = AppTheme.radiusLarge;
 
     return RepaintBoundary(
-      child: AnimatedContainer(
-        duration: AppMotion.normal,
-        curve: AppMotion.standard,
+      child: Container(
         margin: margin,
+        padding: padding,
         decoration: BoxDecoration(
           color: color,
           gradient: color == null
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: highContrast
-                      ? [
-                          colorScheme.surface.withValues(alpha: 0.94),
-                          colorScheme.surface.withValues(alpha: 0.94),
-                        ]
-                      : [
-                          colorScheme.surface.withValues(alpha: 0.74),
-                          colorScheme.surface.withValues(alpha: 0.54),
-                        ],
+                  colors: [
+                    colorScheme.surface,
+                    Color.alphaBlend(
+                      colorScheme.surfaceContainerLow.withValues(
+                        alpha: highContrast ? 0.15 : 0.72,
+                      ),
+                      colorScheme.surface,
+                    ),
+                  ],
                 )
               : null,
           borderRadius: BorderRadius.circular(radius),
@@ -913,37 +911,14 @@ class AppSectionCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.08),
-              blurRadius: 28,
-              spreadRadius: -10,
-              offset: const Offset(0, 12),
-            ),
-            BoxShadow(
-              color: colorScheme.primary.withValues(alpha: 0.04),
-              blurRadius: 32,
-              spreadRadius: -18,
+              color: colorScheme.shadow.withValues(alpha: 0.06),
+              blurRadius: 12,
+              spreadRadius: -6,
               offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: AppSpecularRimPainter(
-                      borderRadius: radius,
-                      dark: colorScheme.brightness == Brightness.dark,
-                    ),
-                  ),
-                ),
-              ),
-              Padding(padding: padding, child: child),
-            ],
-          ),
-        ),
+        child: child,
       ),
     );
   }

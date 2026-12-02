@@ -11,7 +11,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'uploads compressed audio with auth and explicit content type',
+    'uploads PCM audio with auth, sample rate and explicit content type',
     () async {
       SharedPreferences.setMockInitialValues({});
       final tokens = TokenStore();
@@ -49,7 +49,8 @@ void main() {
       ).transcribe('ledger-1', Uint8List.fromList([1, 2, 3, 4]));
       expect(text, '早餐花了十八元');
       expect(captured?.headers['simon-ledger'], 'test-token');
-      expect(captured?.contentType, 'audio/aac');
+      expect(captured?.contentType, 'application/octet-stream');
+      expect(captured?.queryParameters['sampleRate'], 22050);
       expect(captured?.data, [1, 2, 3, 4]);
     },
   );

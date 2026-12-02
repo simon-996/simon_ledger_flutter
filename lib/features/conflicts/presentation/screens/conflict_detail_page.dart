@@ -8,6 +8,7 @@ import '../../../../core/network/friendly_error.dart';
 import '../../../../core/services/conflict_coordinator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../ledgers/presentation/providers/ledger_provider.dart';
 import '../../../ledgers/presentation/providers/ledger_stats_provider.dart';
@@ -75,25 +76,28 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
         identityLabels[linkedUserUuid] = label;
       }
     }
-    return Scaffold(
-      appBar: AppBar(title: Text('${_entityLabel(_record.entityType)}待核对')),
-      body: AppContentFrame(
-        child: ConflictDetailContent(
-          record: _record,
-          identityLabels: identityLabels,
-          showIdentical: _showIdentical,
-          onToggleIdentical: () {
-            setState(() => _showIdentical = !_showIdentical);
-          },
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: Text('${_entityLabel(_record.entityType)}待核对')),
+        body: AppContentFrame(
+          child: ConflictDetailContent(
+            record: _record,
+            identityLabels: identityLabels,
+            showIdentical: _showIdentical,
+            onToggleIdentical: () {
+              setState(() => _showIdentical = !_showIdentical);
+            },
+          ),
         ),
-      ),
-      bottomNavigationBar: ConflictResolutionActions(
-        busy: _busy,
-        keepLocalLabel: _record.operation == ConflictOperation.delete
-            ? '继续删除'
-            : '保留本机版本',
-        onUseRemote: _useRemote,
-        onKeepLocal: _keepLocal,
+        bottomNavigationBar: ConflictResolutionActions(
+          busy: _busy,
+          keepLocalLabel: _record.operation == ConflictOperation.delete
+              ? '继续删除'
+              : '保留本机版本',
+          onUseRemote: _useRemote,
+          onKeepLocal: _keepLocal,
+        ),
       ),
     );
   }

@@ -89,7 +89,8 @@ class AiBookkeepingRepository {
       apiClient.postBytes<String>(
         '${_path(ledgerUuid)}/transcribe',
         data: audio,
-        contentType: 'audio/aac',
+        queryParameters: const {'sampleRate': 22050},
+        contentType: 'application/octet-stream',
         fromJson: (json) => (json as Map<String, dynamic>)['text'] as String,
       );
 

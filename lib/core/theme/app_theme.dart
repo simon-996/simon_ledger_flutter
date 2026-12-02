@@ -173,7 +173,7 @@ class AppTheme {
       colorScheme: colorScheme,
       extensions: const [AppColors.light],
       textTheme: textTheme,
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: AppPalette.backdrop,
       canvasColor: AppPalette.background,
       visualDensity: VisualDensity.standard,
       splashFactory: NoSplash.splashFactory,
@@ -475,7 +475,7 @@ class AppTheme {
       extensions: const [AppColors.dark],
       textTheme: textTheme,
       canvasColor: AppPalette.darkBackground,
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: AppPalette.darkBackdrop,
       hoverColor: AppPalette.darkPrimary.withValues(alpha: 0.08),
       focusColor: AppPalette.darkPrimary.withValues(alpha: 0.12),
       appBarTheme: light.appBarTheme.copyWith(

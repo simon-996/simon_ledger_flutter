@@ -6,10 +6,6 @@
         android:label="Simon Ledger"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- Enable 120Hz/high refresh rate support on Android -->
-        <meta-data
-            android:name="flutter_embedding_v2_enable_hardware_acceleration"
-            android:value="true" />
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="true" />

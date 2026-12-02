@@ -56,17 +56,15 @@ class AppFloatingTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced ? Duration.zero : AppMotion.slow;
+    final duration = reduced ? Duration.zero : AppMotion.normal;
 
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedSlide(
-        offset: visible ? Offset.zero : const Offset(0, 1.35),
-        duration: duration,
-        curve: AppMotion.emphasized,
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: reduced ? Duration.zero : AppMotion.fast,
+    return RepaintBoundary(
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : const Offset(0, 1.35),
+          duration: duration,
+          curve: AppMotion.emphasized,
           child: SafeArea(
             top: false,
             minimum: const EdgeInsets.fromLTRB(6, 6, 6, 8),
@@ -159,7 +157,8 @@ class AppFloatingTabBar extends StatelessWidget {
                       child: AppGlassSurface(
                         borderRadius: 999,
                         padding: const EdgeInsets.all(5),
-                        blurSigma: 30,
+                        blurSigma: 10,
+                        enableBlur: visible,
                         child: SizedBox(
                           height: 56,
                           child: selectionProgress == null
@@ -296,13 +295,15 @@ class AppGlassSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
-      child: AppGlassSurface(
-        borderRadius: 28,
-        padding: const EdgeInsets.fromLTRB(7, 14, 7, 14),
-        blurSigma: 28,
-        child: SizedBox(
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
+        child: AppGlassSurface(
+          borderRadius: 28,
+          padding: const EdgeInsets.fromLTRB(7, 14, 7, 14),
+          blurSigma: 10,
+          enableBlur: true,
+          child: SizedBox(
           width: 54,
           child: Column(
             children: [
@@ -360,6 +361,7 @@ class AppGlassSidebar extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

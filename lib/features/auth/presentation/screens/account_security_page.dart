@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../providers/auth_provider.dart';
 import 'account_deletion_page.dart';
 
@@ -13,8 +14,10 @@ class AccountSecurityPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('账号与安全')),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('账号与安全')),
       body: AppContentFrame(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
@@ -85,6 +88,7 @@ class AccountSecurityPage extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
