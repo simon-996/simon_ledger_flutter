@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_glass.dart';
 
@@ -78,73 +81,100 @@ class _SimonOnboardingFlowState extends State<SimonOnboardingFlow> {
       backgroundColor: Theme.of(context).canvasColor,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Simon Ledger',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.pagePadding,
+            12,
+            AppTheme.pagePadding,
+            AppTheme.pagePadding,
+          ),
+          child: AppContentFrame(
+            maxWidth: AppTheme.contentWidthNarrow,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Simon Ledger',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
+                      ),
+                    ),
+                    AppPressable(
+                      child: TextButton(
+                        onPressed: () => _finish(OnboardingAction.done),
+                        child: const Text('跳过'),
+                      ),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _controller,
+                    onPageChanged: (index) => setState(() => _index = index),
+                    itemCount: _steps.length,
+                    itemBuilder: (context, index) {
+                      return _OnboardingStepView(
+                        step: _steps[index],
+                        selected: index == _index,
+                      );
+                    },
+                  ),
+                ),
+                _OnboardingDots(count: _steps.length, index: _index),
+                const SizedBox(height: 20),
+                AppPressable(
+                  pressedScale: 0.98,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      if (isLast) {
+                        _finish(OnboardingAction.createLedger);
+                      } else {
+                        _controller.nextPage(
+                          duration: AppMotion.normal,
+                          curve: AppMotion.emphasized,
+                        );
+                      }
+                    },
+                    icon: Icon(
+                      isLast ? Icons.add_rounded : Icons.arrow_forward,
+                    ),
+                    label: Text(isLast ? '创建账本' : '继续'),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingSmall),
+                // Keep the secondary entry slot on every page so the first two
+                // pages reserve the same height and the centered artwork never
+                // jumps when the last page adds "先登录同步".
+                SizedBox(
+                  height: AppTheme.minTapTarget,
+                  child: Visibility(
+                    visible: isLast,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: IgnorePointer(
+                      ignoring: !isLast,
+                      child: AnimatedOpacity(
+                        duration: AppMotion.fast,
+                        curve: AppMotion.standard,
+                        opacity: isLast ? 1 : 0,
+                        child: TextButton.icon(
+                          onPressed: () => _finish(OnboardingAction.account),
+                          icon: const Icon(Icons.login_rounded),
+                          label: const Text('先登录同步'),
+                        ),
                       ),
                     ),
                   ),
-                  AppPressable(
-                    child: TextButton(
-                      onPressed: () => _finish(OnboardingAction.done),
-                      child: const Text('跳过'),
-                    ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _controller,
-                  onPageChanged: (index) => setState(() => _index = index),
-                  itemCount: _steps.length,
-                  itemBuilder: (context, index) {
-                    return _OnboardingStepView(
-                      step: _steps[index],
-                      selected: index == _index,
-                    );
-                  },
-                ),
-              ),
-              _OnboardingDots(count: _steps.length, index: _index),
-              const SizedBox(height: 20),
-              AppPressable(
-                pressedScale: 0.98,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    if (isLast) {
-                      _finish(OnboardingAction.createLedger);
-                    } else {
-                      _controller.nextPage(
-                        duration: AppMotion.normal,
-                        curve: AppMotion.emphasized,
-                      );
-                    }
-                  },
-                  icon: Icon(isLast ? Icons.add_rounded : Icons.arrow_forward),
-                  label: Text(isLast ? '创建账本' : '继续'),
-                ),
-              ),
-              if (isLast) ...[
-                const SizedBox(height: 8),
-                AppPressable(
-                  child: TextButton.icon(
-                    onPressed: () => _finish(OnboardingAction.account),
-                    icon: const Icon(Icons.login_rounded),
-                    label: const Text('先登录同步'),
-                  ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -170,49 +200,73 @@ class _OnboardingStepView extends StatelessWidget {
       duration: AppMotion.normal,
       curve: AppMotion.standard,
       opacity: selected ? 1 : 0.58,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1 : 0.96,
-                duration: AppMotion.slow,
-                curve: AppMotion.emphasized,
-                child: AppGlassSurface(
-                  borderRadius: 34,
-                  padding: EdgeInsets.zero,
-                  blurSigma: 26,
-                  child: SizedBox(
-                    width: 128,
-                    height: 128,
-                    child: Icon(
-                      step.icon,
-                      size: 56,
-                      color: colorScheme.primary,
-                    ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Small screens and 1.5x text scaling get a tighter visual block so
+          // the title and actions always stay on screen.
+          final compact = constraints.maxHeight < 460;
+          final visualSize = compact ? 88.0 : 128.0;
+          final glyphSize = compact ? 40.0 : 56.0;
+          final visualGap = compact ? AppTheme.spacingMedium : 30.0;
+          final minHeight = math.max(
+            0.0,
+            constraints.maxHeight - AppTheme.spacingMedium,
+          );
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              vertical: AppTheme.spacingSmall,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppTheme.contentWidthNarrow,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedScale(
+                        scale: selected ? 1 : 0.96,
+                        duration: AppMotion.slow,
+                        curve: AppMotion.emphasized,
+                        child: AppGlassSurface(
+                          borderRadius: 34,
+                          padding: EdgeInsets.zero,
+                          child: SizedBox(
+                            width: visualSize,
+                            height: visualSize,
+                            child: Icon(
+                              step.icon,
+                              size: glyphSize,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: visualGap),
+                      Text(
+                        step.title,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        step.message,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 30),
-              Text(
-                step.title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                step.message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -58,7 +58,7 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
                     child: Text(
                       widget.person == null ? '新增人员' : '编辑人员',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -108,7 +108,7 @@ class _PersonEditDialogState extends State<PersonEditDialog> {
                     Text(
                       '选择头像',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 10),

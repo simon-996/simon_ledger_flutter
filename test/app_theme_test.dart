@@ -36,6 +36,72 @@ void main() {
     );
   });
 
+  test('AppTheme exposes the unified type, spacing and button specs', () {
+    final theme = AppTheme.lightTheme;
+    final textTheme = theme.textTheme;
+
+    expect(AppTheme.contentWidthNarrow, 520);
+    expect(AppTheme.contentWidthCompact, 680);
+    expect(AppTheme.contentWidthWide, 840);
+    expect(AppTheme.pagePadding, 18);
+    expect(AppTheme.cardPadding, 16);
+    expect(AppTheme.spacingSmall, 8);
+    expect(AppTheme.spacingMedium, 16);
+    expect(AppTheme.spacingLarge, 24);
+
+    expect(textTheme.headlineSmall?.fontSize, 24);
+    expect(textTheme.headlineSmall?.fontWeight, FontWeight.w600);
+    expect(textTheme.headlineSmall?.height, 1.25);
+    expect(textTheme.titleLarge?.fontSize, 20);
+    expect(textTheme.titleLarge?.fontWeight, FontWeight.w600);
+    expect(textTheme.titleMedium?.fontSize, 16);
+    expect(textTheme.titleMedium?.fontWeight, FontWeight.w600);
+    expect(textTheme.titleSmall?.fontSize, 15);
+    expect(textTheme.titleSmall?.fontWeight, FontWeight.w500);
+    expect(textTheme.titleSmall?.height, 1.35);
+    expect(textTheme.bodyMedium?.fontSize, 15);
+    expect(textTheme.bodyMedium?.fontWeight, FontWeight.w400);
+    expect(textTheme.bodyMedium?.height, 1.45);
+    expect(textTheme.bodySmall?.fontSize, 13);
+    expect(textTheme.bodySmall?.fontWeight, FontWeight.w400);
+    expect(AppTheme.transactionAmountStyle.fontSize, 16);
+    expect(AppTheme.transactionAmountStyle.fontWeight, FontWeight.w600);
+
+    final filled = theme.filledButtonTheme.style!;
+    expect(filled.minimumSize!.resolve(<WidgetState>{}), const Size(0, 48));
+    expect(
+      (filled.shape!.resolve(<WidgetState>{})! as RoundedRectangleBorder)
+          .borderRadius,
+      BorderRadius.circular(999),
+    );
+    final outlined = theme.outlinedButtonTheme.style!;
+    expect(outlined.minimumSize!.resolve(<WidgetState>{}), const Size(0, 44));
+    expect(outlined.textStyle!.resolve(<WidgetState>{})!.fontSize, 14);
+    final textButton = theme.textButtonTheme.style!;
+    expect(
+      textButton.minimumSize!.resolve(<WidgetState>{}),
+      const Size(48, 48),
+    );
+    final iconButton = theme.iconButtonTheme.style!;
+    expect(iconButton.iconSize!.resolve(<WidgetState>{}), 20);
+    expect(
+      iconButton.minimumSize!.resolve(<WidgetState>{}),
+      const Size(48, 48),
+    );
+
+    final destructive = AppTheme.destructiveFilledButtonStyle(
+      theme.colorScheme,
+    );
+    expect(
+      destructive.backgroundColor!.resolve(<WidgetState>{}),
+      theme.colorScheme.error,
+    );
+    expect(
+      destructive.minimumSize!.resolve(<WidgetState>{}),
+      const Size(0, 48),
+    );
+  });
+
   test('AppTheme uses crystal options with hairline borders', () {
     final theme = AppTheme.lightTheme;
     final chipTheme = theme.chipTheme;

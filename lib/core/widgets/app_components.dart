@@ -865,7 +865,7 @@ class AppSectionCard extends StatelessWidget {
   const AppSectionCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppTheme.cardPadding),
     this.margin = EdgeInsets.zero,
     this.color,
     this.borderColor,
@@ -966,7 +966,9 @@ class AppPageTitle extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: Theme.of(context).textTheme.headlineMedium,
+              style: AppTheme.pageTitleStyle.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
           ),
           // ignore: use_null_aware_elements, build_runner's analyzer cannot parse ?element yet.
@@ -1444,10 +1446,7 @@ class AppSettlementTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (action != null) ...[
-                    const SizedBox(width: 8),
-                    action!,
-                  ],
+                  if (action != null) ...[const SizedBox(width: 8), action!],
                 ],
               ),
             ),
@@ -1734,9 +1733,8 @@ class AppTransactionTile extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Text(
               amount,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              style: AppTheme.transactionAmountStyle.copyWith(
                 color: amountColor,
-                fontWeight: AppTheme.headingWeight,
               ),
             ),
           ),
@@ -1749,7 +1747,7 @@ class AppTransactionTile extends StatelessWidget {
               textAlign: TextAlign.right,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -1779,7 +1777,10 @@ class AppTransactionTile extends StatelessWidget {
               return Row(
                 children: [
                   leading ??
-                      _TypeBadge(transactionType: effectiveType, color: amountColor),
+                      _TypeBadge(
+                        transactionType: effectiveType,
+                        color: amountColor,
+                      ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: compact

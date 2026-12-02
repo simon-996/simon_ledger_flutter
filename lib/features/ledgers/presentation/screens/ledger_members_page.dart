@@ -325,7 +325,7 @@ class _HeaderCard extends StatelessWidget {
             ledger.name,
             style: Theme.of(
               context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -396,7 +396,7 @@ class _MemberTile extends StatelessWidget {
               displayName.substring(0, 1),
               style: TextStyle(
                 color: colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -413,7 +413,7 @@ class _MemberTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

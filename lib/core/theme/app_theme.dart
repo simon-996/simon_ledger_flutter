@@ -20,6 +20,57 @@ class AppTheme {
   static const double pagePadding = 18;
   static const double modalBarrierOpacity = 0.28;
 
+  /// Centered content widths. Narrow: onboarding and sign-in entry screens.
+  static const double contentWidthNarrow = 520;
+
+  /// Compact: bookkeeping and the account tab.
+  static const double contentWidthCompact = 680;
+
+  /// Wide: ledger lists, statistics and ledger detail.
+  static const double contentWidthWide = 840;
+
+  /// Card inner padding and the shared vertical rhythm.
+  static const double cardPadding = 16;
+  static const double spacingSmall = 8;
+  static const double spacingMedium = 16;
+  static const double spacingLarge = 24;
+
+  /// Minimum touch target for every interactive control.
+  static const double minTapTarget = 48;
+
+  /// Shared text styles that pages should reference instead of redefining.
+  static const TextStyle onboardingTitleStyle = TextStyle(
+    fontFamily: AppFonts.family,
+    fontFamilyFallback: AppFonts.fallback,
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: -0.2,
+  );
+
+  static const TextStyle pageTitleStyle = TextStyle(
+    fontFamily: AppFonts.family,
+    fontFamilyFallback: AppFonts.fallback,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: -0.2,
+  );
+
+  static const TextStyle transactionAmountStyle = TextStyle(
+    fontFamily: AppFonts.family,
+    fontFamilyFallback: AppFonts.fallback,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: 0,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const EdgeInsets pageInsets = EdgeInsets.symmetric(
+    horizontal: pagePadding,
+  );
+
   /// Height of the floating tab bar, excluding the device bottom safe area.
   static const double floatingNavigationHeight = 80;
 
@@ -98,74 +149,80 @@ class AppTheme {
           ),
           headlineMedium: base.textTheme.headlineMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 32,
+            fontSize: 30,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.6,
-            height: 1.08,
+            letterSpacing: -0.5,
+            height: 1.15,
           ),
           headlineSmall: base.textTheme.headlineSmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            height: 1.1,
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.3,
+            height: 1.25,
           ),
           titleLarge: base.textTheme.titleLarge?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 22,
+            fontSize: 20,
             fontWeight: headingWeight,
             letterSpacing: -0.2,
-            height: 1.16,
+            height: 1.25,
           ),
           titleMedium: base.textTheme.titleMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: headingWeight,
             letterSpacing: -0.1,
-            height: 1.2,
+            height: 1.3,
           ),
           titleSmall: base.textTheme.titleSmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 15,
-            fontWeight: headingWeight,
+            fontWeight: FontWeight.w500,
             letterSpacing: 0,
-            height: 1.2,
+            height: 1.35,
           ),
           bodyLarge: base.textTheme.bodyLarge?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 17,
-            height: 1.4,
+            fontSize: 16,
+            fontWeight: FontWeight.w400,
+            height: 1.45,
             letterSpacing: -0.1,
           ),
           bodyMedium: base.textTheme.bodyMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 15,
-            height: 1.42,
+            fontWeight: FontWeight.w400,
+            height: 1.45,
             letterSpacing: 0,
           ),
           bodySmall: base.textTheme.bodySmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 13,
-            height: 1.35,
+            fontWeight: FontWeight.w400,
+            height: 1.4,
             letterSpacing: 0,
           ),
           labelLarge: base.textTheme.labelLarge?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 15,
-            fontWeight: headingWeight,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
             letterSpacing: 0,
+            height: 1.3,
           ),
           labelMedium: base.textTheme.labelMedium?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 13,
-            fontWeight: headingWeight,
+            fontWeight: FontWeight.w500,
             letterSpacing: 0,
+            height: 1.3,
           ),
           labelSmall: base.textTheme.labelSmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 12,
-            fontWeight: headingWeight,
+            fontWeight: FontWeight.w400,
             letterSpacing: 0,
+            height: 1.3,
           ),
         );
 
@@ -329,15 +386,17 @@ class AppTheme {
           backgroundColor: AppPalette.surface.withValues(alpha: 0.52),
           foregroundColor: AppPalette.primary,
           side: BorderSide(color: AppPalette.cardBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          minimumSize: const Size(0, 44),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
             fontFamily: AppFonts.family,
             fontFamilyFallback: AppFonts.fallback,
-            fontSize: 16,
-            fontWeight: emphasisWeight,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
             letterSpacing: 0,
           ),
         ).copyWith(overlayColor: _tintedButtonOverlayColor(AppPalette.primary)),
@@ -345,16 +404,30 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppPalette.primary,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: const TextStyle(
             fontFamily: AppFonts.family,
             fontFamilyFallback: AppFonts.fallback,
-            fontWeight: emphasisWeight,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
             letterSpacing: 0,
           ),
         ).copyWith(overlayColor: _tintedButtonOverlayColor(AppPalette.primary)),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(minTapTarget, minTapTarget),
+          ),
+          iconSize: const WidgetStatePropertyAll(20),
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
           overlayColor: _tintedButtonOverlayColor(AppPalette.primary),
         ),
       ),
@@ -427,43 +500,44 @@ class AppTheme {
 
   static ThemeData get darkTheme {
     final light = lightTheme;
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppPalette.darkPrimary,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: AppPalette.darkPrimary,
-      onPrimary: AppPalette.darkOnPrimary,
-      primaryContainer: AppPalette.darkPrimaryContainer,
-      onPrimaryContainer: AppPalette.darkOnPrimaryContainer,
-      secondary: AppPalette.darkSecondary,
-      onSecondary: AppPalette.darkOnPrimary,
-      secondaryContainer: AppPalette.darkSurfaceMuted,
-      onSecondaryContainer: AppPalette.darkContent,
-      tertiary: AppPalette.darkWarning,
-      onTertiary: AppPalette.darkOnPrimary,
-      tertiaryContainer: AppPalette.darkWarningContainer,
-      onTertiaryContainer: AppPalette.darkOnWarningContainer,
-      error: AppPalette.darkError,
-      onError: AppPalette.darkOnPrimary,
-      errorContainer: AppPalette.darkErrorContainer,
-      onErrorContainer: AppPalette.darkOnErrorContainer,
-      inverseSurface: AppPalette.darkContent,
-      onInverseSurface: AppPalette.darkSurface,
-      inversePrimary: AppPalette.darkPrimary,
-      scrim: Colors.black,
-      surface: AppPalette.darkSurface,
-      surfaceContainerLowest: AppPalette.darkBackground,
-      surfaceContainerLow: AppPalette.darkSurfaceLow,
-      surfaceContainer: AppPalette.darkSurface,
-      surfaceContainerHigh: AppPalette.darkSurfaceMuted,
-      surfaceContainerHighest: AppPalette.darkSurfaceStrong,
-      onSurface: AppPalette.darkContent,
-      onSurfaceVariant: AppPalette.darkSecondary,
-      outline: AppPalette.darkOutline,
-      outlineVariant: AppPalette.darkDivider,
-      surfaceTint: Colors.transparent,
-      shadow: Colors.black,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppPalette.darkPrimary,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: AppPalette.darkPrimary,
+          onPrimary: AppPalette.darkOnPrimary,
+          primaryContainer: AppPalette.darkPrimaryContainer,
+          onPrimaryContainer: AppPalette.darkOnPrimaryContainer,
+          secondary: AppPalette.darkSecondary,
+          onSecondary: AppPalette.darkOnPrimary,
+          secondaryContainer: AppPalette.darkSurfaceMuted,
+          onSecondaryContainer: AppPalette.darkContent,
+          tertiary: AppPalette.darkWarning,
+          onTertiary: AppPalette.darkOnPrimary,
+          tertiaryContainer: AppPalette.darkWarningContainer,
+          onTertiaryContainer: AppPalette.darkOnWarningContainer,
+          error: AppPalette.darkError,
+          onError: AppPalette.darkOnPrimary,
+          errorContainer: AppPalette.darkErrorContainer,
+          onErrorContainer: AppPalette.darkOnErrorContainer,
+          inverseSurface: AppPalette.darkContent,
+          onInverseSurface: AppPalette.darkSurface,
+          inversePrimary: AppPalette.darkPrimary,
+          scrim: Colors.black,
+          surface: AppPalette.darkSurface,
+          surfaceContainerLowest: AppPalette.darkBackground,
+          surfaceContainerLow: AppPalette.darkSurfaceLow,
+          surfaceContainer: AppPalette.darkSurface,
+          surfaceContainerHigh: AppPalette.darkSurfaceMuted,
+          surfaceContainerHighest: AppPalette.darkSurfaceStrong,
+          onSurface: AppPalette.darkContent,
+          onSurfaceVariant: AppPalette.darkSecondary,
+          outline: AppPalette.darkOutline,
+          outlineVariant: AppPalette.darkDivider,
+          surfaceTint: Colors.transparent,
+          shadow: Colors.black,
+        );
     final textTheme = light.textTheme.apply(
       bodyColor: AppPalette.darkContent,
       displayColor: AppPalette.darkContent,
@@ -487,10 +561,7 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
         ),
-        iconTheme: const IconThemeData(
-          color: AppPalette.darkContent,
-          size: 22,
-        ),
+        iconTheme: const IconThemeData(color: AppPalette.darkContent, size: 22),
         actionsIconTheme: const IconThemeData(
           color: AppPalette.darkContent,
           size: 22,
@@ -524,9 +595,7 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            color: selected
-                ? AppPalette.darkPrimary
-                : AppPalette.darkSecondary,
+            color: selected ? AppPalette.darkPrimary : AppPalette.darkSecondary,
             fontWeight: selected ? emphasisWeight : FontWeight.w500,
             fontSize: 12,
             letterSpacing: 0,
@@ -535,9 +604,7 @@ class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected
-                ? AppPalette.darkPrimary
-                : AppPalette.darkSecondary,
+            color: selected ? AppPalette.darkPrimary : AppPalette.darkSecondary,
             size: selected ? 24 : 23,
           );
         }),
@@ -615,36 +682,54 @@ class AppTheme {
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: AppPalette.darkSurface.withValues(alpha: 0.52),
-          foregroundColor: AppPalette.darkPrimary,
-          side: const BorderSide(color: AppPalette.darkCardBorder),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: emphasisWeight,
-            letterSpacing: 0,
-          ),
-        ).copyWith(
-          overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              backgroundColor: AppPalette.darkSurface.withValues(alpha: 0.52),
+              foregroundColor: AppPalette.darkPrimary,
+              side: const BorderSide(color: AppPalette.darkCardBorder),
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0,
+              ),
+            ).copyWith(
+              overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppPalette.darkPrimary,
-          textStyle: const TextStyle(
-            fontWeight: emphasisWeight,
-            letterSpacing: 0,
-          ),
-        ).copyWith(
-          overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
-        ),
+        style:
+            TextButton.styleFrom(
+              foregroundColor: AppPalette.darkPrimary,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0,
+              ),
+            ).copyWith(
+              overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
+            ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(minTapTarget, minTapTarget),
+          ),
+          iconSize: const WidgetStatePropertyAll(20),
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
           overlayColor: _tintedButtonOverlayColor(AppPalette.darkPrimary),
         ),
       ),
@@ -752,13 +837,34 @@ class AppTheme {
       disabledBackgroundColor: disabledBackground,
       disabledForegroundColor: disabledForeground,
       elevation: 0,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+      minimumSize: const Size(0, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       textStyle: const TextStyle(
         fontFamily: AppFonts.family,
         fontFamilyFallback: AppFonts.fallback,
-        fontSize: 16,
-        fontWeight: emphasisWeight,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+      ),
+    ).copyWith(overlayColor: _filledButtonOverlayColor());
+  }
+
+  /// Confirmation/destructive action that reuses the primary button footprint.
+  static ButtonStyle destructiveFilledButtonStyle(ColorScheme colorScheme) {
+    return FilledButton.styleFrom(
+      backgroundColor: colorScheme.error,
+      foregroundColor: colorScheme.onError,
+      minimumSize: const Size(0, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      textStyle: const TextStyle(
+        fontFamily: AppFonts.family,
+        fontFamilyFallback: AppFonts.fallback,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         letterSpacing: 0,
       ),
     ).copyWith(overlayColor: _filledButtonOverlayColor());

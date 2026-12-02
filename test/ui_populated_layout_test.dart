@@ -123,7 +123,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('北海道秋日旅行'), findsOneWidget);
-      expect(find.byTooltip('上个月'), findsOneWidget);
+      expect(find.byTooltip('上个月'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('statistics-custom-date')),
+        findsOneWidget,
+      );
       await tester.runAsync(
         () => _capture(boundaryKey, 'statistics-${width.toInt()}'),
       );

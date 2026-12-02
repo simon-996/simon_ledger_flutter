@@ -153,7 +153,7 @@ class _TransactionDetailSheetState
                             ),
                             style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: accent,
                                 ),
                           ),
@@ -366,7 +366,7 @@ class _TransactionDetailSheetState
                                   style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(
                                         color: accent,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                 ),
                               ],
@@ -399,7 +399,7 @@ class _TransactionDetailSheetState
             child: const Text('取消'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
+            style: AppTheme.destructiveFilledButtonStyle(colorScheme),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('删除'),
           ),

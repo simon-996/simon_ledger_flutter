@@ -352,7 +352,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                   Text(
                     '汇总币种',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),

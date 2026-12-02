@@ -223,10 +223,7 @@ class _ConflictDetailPageState extends ConsumerState<ConflictDetailPage> {
               child: const Text('取消'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-              ),
+              style: AppTheme.destructiveFilledButtonStyle(colorScheme),
               onPressed: () => Navigator.of(context).pop(true),
               child: Text(actionLabel),
             ),
@@ -341,7 +338,7 @@ class ConflictDetailContent extends StatelessWidget {
           changed.isEmpty ? '版本差异' : '不同字段 ${changed.length} 项',
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
         if (changed.isEmpty)
@@ -473,7 +470,7 @@ class _ConflictSummary extends StatelessWidget {
                   '需要你的选择',
                   style: Theme.of(
                     context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -557,7 +554,7 @@ class _FieldComparisonCard extends StatelessWidget {
                   field.label,
                   style: Theme.of(
                     context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               if (changed)
@@ -565,7 +562,7 @@ class _FieldComparisonCard extends StatelessWidget {
                   '有差异',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colorScheme.primary,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
             ],

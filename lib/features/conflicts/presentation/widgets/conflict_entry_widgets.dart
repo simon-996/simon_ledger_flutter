@@ -100,7 +100,7 @@ class LedgerConflictChip extends StatelessWidget {
           softWrap: false,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: colorScheme.onTertiaryContainer,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

@@ -1,6 +1,27 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/transaction_date.dart';
 
+/// Shared date-range picker used by statistics and ledger-detail filters.
+Future<TransactionDateRange?> showTransactionDateRangePicker(
+  BuildContext context, {
+  required DateTime month,
+  TransactionDateRange? initialRange,
+}) async {
+  final range = await showDateRangePicker(
+    context: context,
+    firstDate: DateTime(1),
+    lastDate: DateTime(9999, 12, 31),
+    initialDateRange: DateTimeRange(
+      start: initialRange?.start ?? TransactionDateRange.month(month).start,
+      end: initialRange?.end ?? TransactionDateRange.month(month).end,
+    ),
+    helpText: '选择日期范围（含起止日）',
+    saveText: '应用',
+  );
+  if (range == null) return null;
+  return TransactionDateRange.custom(range.start, range.end);
+}
+
 /// Calendar browsing is independent of presets, so a concrete month can be
 /// revisited without losing the selected transaction type or currency.
 class TransactionDateControls extends StatelessWidget {
@@ -21,19 +42,13 @@ class TransactionDateControls extends StatelessWidget {
   final ValueChanged<TransactionDateRange> onCustomChanged;
 
   Future<void> _pickCustomRange(BuildContext context) async {
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(1),
-      lastDate: DateTime(9999, 12, 31),
-      initialDateRange: DateTimeRange(
-        start: customRange?.start ?? TransactionDateRange.month(month).start,
-        end: customRange?.end ?? TransactionDateRange.month(month).end,
-      ),
-      helpText: '选择日期范围（含起止日）',
-      saveText: '应用',
+    final range = await showTransactionDateRangePicker(
+      context,
+      month: month,
+      initialRange: customRange,
     );
     if (range != null) {
-      onCustomChanged(TransactionDateRange.custom(range.start, range.end));
+      onCustomChanged(range);
     }
   }
 
@@ -57,8 +72,7 @@ class TransactionDateControls extends StatelessWidget {
           children: [
             IconButton(
               tooltip: yearMode ? '上一年' : '上个月',
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.chevron_left),
               onPressed: () => onMonthChanged(
                 yearMode
@@ -72,8 +86,7 @@ class TransactionDateControls extends StatelessWidget {
             ),
             IconButton(
               tooltip: yearMode ? '下一年' : '下个月',
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.chevron_right),
               onPressed: () => onMonthChanged(
                 yearMode

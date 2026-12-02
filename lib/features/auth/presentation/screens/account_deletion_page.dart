@@ -5,6 +5,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/models/account_deletion.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/repositories/auth_repository.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_glass.dart';
 import '../../../ledgers/presentation/providers/ledger_provider.dart';
@@ -93,7 +94,10 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                   icon: Icons.error_outline_rounded,
                   title: '预览加载失败',
                   message: _loadError!,
-                  action: FilledButton(onPressed: _load, child: const Text('重试')),
+                  action: FilledButton(
+                    onPressed: _load,
+                    child: const Text('重试'),
+                  ),
                 )
               : _buildBody(context, colorScheme),
         ),
@@ -126,7 +130,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
                 '这是不可撤销的操作',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: colorScheme.error,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
@@ -150,7 +154,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
             '账本影响',
             style: Theme.of(
               context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           for (final ledger in ownedTransfers) ...[
@@ -190,7 +194,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
           '安全确认',
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -216,10 +220,7 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
         const SizedBox(height: 10),
         FilledButton(
           key: const ValueKey('account-deletion-submit'),
-          style: FilledButton.styleFrom(
-            backgroundColor: colorScheme.error,
-            foregroundColor: colorScheme.onError,
-          ),
+          style: AppTheme.destructiveFilledButtonStyle(colorScheme),
           onPressed: _canSubmit ? _deleteAccount : null,
           child: Text(_submitting ? '注销中…' : '永久注销账号'),
         ),
@@ -316,7 +317,7 @@ class _SummaryItem extends StatelessWidget {
             '$value',
             style: Theme.of(
               context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
           Text(
@@ -363,7 +364,7 @@ class _TransferCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${ledger.name} · 需指定接手人',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],

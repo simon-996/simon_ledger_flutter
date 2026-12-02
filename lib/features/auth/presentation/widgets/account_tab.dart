@@ -124,7 +124,7 @@ class _AppearanceSettingsCard extends ConsumerWidget {
           leading: Icon(Icons.contrast_rounded, color: colorScheme.primary),
           title: const Text(
             '外观设置',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: Text('深色模式 · 当前$label'),
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -139,7 +139,8 @@ class _AppearanceSettingsCard extends ConsumerWidget {
   }
 }
 
-class _AccountSecurityCard extends StatelessWidget {  const _AccountSecurityCard();
+class _AccountSecurityCard extends StatelessWidget {
+  const _AccountSecurityCard();
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +162,7 @@ class _AccountSecurityCard extends StatelessWidget {  const _AccountSecurityCard
           leading: Icon(Icons.shield_outlined, color: colorScheme.primary),
           title: const Text(
             '账号与安全',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: const Text('修改密码、注销云端账号'),
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -300,10 +301,7 @@ class _LogoutConfirmSheet extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () => Navigator.pop(context, true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colorScheme.error,
-                      foregroundColor: colorScheme.onError,
-                    ),
+                    style: AppTheme.destructiveFilledButtonStyle(colorScheme),
                     icon: const Icon(Icons.logout_rounded),
                     label: const Text('退出登录'),
                   ),
@@ -796,7 +794,7 @@ class _AccountLoadingOverlay extends StatelessWidget {
                                         .labelLarge
                                         ?.copyWith(
                                           color: colorScheme.onSurface,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                   ),
                                 ],
@@ -1307,7 +1305,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -1821,6 +1819,50 @@ class _CloudImportDialogState extends ConsumerState<_CloudImportDialog> {
   }
 }
 
+class _AuthPageHeader extends StatelessWidget {
+  const _AuthPageHeader({required this.isRegister});
+
+  final bool isRegister;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(
+            Icons.lock_person_outlined,
+            size: 28,
+            color: colorScheme.primary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          isRegister ? '创建账号' : '登录 Simon Ledger',
+          textAlign: TextAlign.center,
+          style: AppTheme.onboardingTitleStyle.copyWith(
+            color: colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '登录后即可在多台设备同步账本。',
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
 class AuthPanel extends ConsumerStatefulWidget {
   const AuthPanel({super.key, this.errorText, this.onSignedIn});
 
@@ -1868,125 +1910,143 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
         ? 18.0
         : AppFloatingTabBar.occupiedHeight(context) + 16;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomInset + bottomPadding),
-      children: [
-        const _UnifiedProfileCard(isSignedIn: false),
-        const SizedBox(height: 16),
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('登录')),
-            ButtonSegment(value: true, label: Text('注册')),
-          ],
-          selected: {_isRegister},
-          onSelectionChanged: _submitting
-              ? null
-              : (value) {
-                  setState(() {
-                    _isRegister = value.first;
-                    _errorText = null;
-                  });
-                  if (_isRegister) {
-                    _applyLocalProfileToRegister();
-                  }
-                },
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppTheme.contentWidthNarrow,
         ),
-        const SizedBox(height: 16),
-        AppSectionCard(
-          child: _AccountLoadingOverlay(
-            loading: _submitting,
-            message: _isRegister ? '注册中' : '登录中',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_isRegister) ...[
-                  TextField(
-                    controller: _nicknameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '昵称',
-                      prefixIcon: Icon(Icons.badge_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '邮箱',
-                      prefixIcon: Icon(Icons.mail_outline_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '手机号',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                ] else
-                  TextField(
-                    controller: _accountController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: '邮箱或手机号',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: !_passwordVisible,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: '密码',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      key: const ValueKey('password-visibility-toggle'),
-                      tooltip: _passwordVisible ? '隐藏密码' : '显示密码',
-                      onPressed: () =>
-                          setState(() => _passwordVisible = !_passwordVisible),
-                      icon: Icon(
-                        _passwordVisible
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            AppTheme.pagePadding,
+            AppTheme.spacingMedium,
+            AppTheme.pagePadding,
+            bottomInset + bottomPadding,
+          ),
+          children: [
+            _AuthPageHeader(isRegister: _isRegister),
+            const SizedBox(height: AppTheme.spacingMedium),
+            const _UnifiedProfileCard(isSignedIn: false),
+            const SizedBox(height: AppTheme.spacingMedium),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('登录')),
+                ButtonSegment(value: true, label: Text('注册')),
+              ],
+              selected: {_isRegister},
+              onSelectionChanged: _submitting
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _isRegister = value.first;
+                        _errorText = null;
+                      });
+                      if (_isRegister) {
+                        _applyLocalProfileToRegister();
+                      }
+                    },
+            ),
+            const SizedBox(height: AppTheme.spacingMedium),
+            AppSectionCard(
+              child: _AccountLoadingOverlay(
+                loading: _submitting,
+                message: _isRegister ? '注册中' : '登录中',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_isRegister) ...[
+                      TextField(
+                        controller: _nicknameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: '昵称',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: '邮箱',
+                          prefixIcon: Icon(Icons.mail_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: '手机号',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                        ),
+                      ),
+                    ] else
+                      TextField(
+                        controller: _accountController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: '邮箱或手机号',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: !_passwordVisible,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: '密码',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        suffixIcon: IconButton(
+                          key: const ValueKey('password-visibility-toggle'),
+                          tooltip: _passwordVisible ? '隐藏密码' : '显示密码',
+                          onPressed: () => setState(
+                            () => _passwordVisible = !_passwordVisible,
+                          ),
+                          icon: Icon(
+                            _passwordVisible
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    if (_errorText != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorText!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                if (_errorText != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _errorText!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: AppTheme.spacingMedium),
+            FilledButton.icon(
+              key: const ValueKey('auth-submit'),
+              onPressed: _submitting ? null : _submit,
+              icon: Icon(
+                _isRegister ? Icons.person_add_alt_rounded : Icons.login,
+              ),
+              label: Text(
+                _submitting
+                    ? (_isRegister ? '注册中' : '登录中')
+                    : (_isRegister ? '注册' : '登录'),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _submitting ? null : _submit,
-          icon: Icon(_isRegister ? Icons.person_add_alt_rounded : Icons.login),
-          label: Text(
-            _submitting
-                ? (_isRegister ? '注册中' : '登录中')
-                : (_isRegister ? '注册' : '登录'),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -2190,7 +2250,7 @@ class _AuthWelcomeItem extends StatelessWidget {
                   title,
                   style: Theme.of(
                     context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(

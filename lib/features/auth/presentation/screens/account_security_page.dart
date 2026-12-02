@@ -45,7 +45,7 @@ class AccountSecurityPage extends ConsumerWidget {
               '危险区',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: colorScheme.error,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 8),
@@ -73,7 +73,7 @@ class AccountSecurityPage extends ConsumerWidget {
                     '注销云端账号',
                     style: TextStyle(
                       color: colorScheme.error,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   subtitle: const Text('永久删除账号与数据，请先查看影响预览'),
@@ -139,7 +139,7 @@ class _SecurityCard extends StatelessWidget {
           leading: Icon(icon, color: colorScheme.primary),
           title: Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.w800),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: Text(description),
           trailing: actionLabel == null

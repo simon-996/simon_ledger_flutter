@@ -123,7 +123,7 @@ class _CategoryManagerSheetState extends State<_CategoryManagerSheet> {
                         Text(
                           title,
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),

@@ -9,6 +9,7 @@ import '../../../../core/models/person_lookup.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_feature_tip.dart';
 import '../../../../core/widgets/app_glass.dart';
 import '../../../../core/widgets/app_floating_tab_bar.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
@@ -30,6 +31,7 @@ class LedgerListTab extends ConsumerStatefulWidget {
     required this.onCreate,
     required this.onSync,
     required this.autoSyncEnabled,
+    this.isActive = true,
     this.enableSwipeActions = true,
   });
 
@@ -42,6 +44,7 @@ class LedgerListTab extends ConsumerStatefulWidget {
   final VoidCallback onCreate;
   final Future<void> Function(Ledger ledger) onSync;
   final bool autoSyncEnabled;
+  final bool isActive;
 
   /// Phone layouts put horizontal drags to work switching tabs, so the
   /// swipe-to-delete shortcut is reserved for the wide rail layout where
@@ -109,10 +112,16 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
           icon: Icons.account_balance_wallet_outlined,
           title: '开始记账',
           message: '先创建一本账本',
-          action: FilledButton.icon(
-            onPressed: widget.onCreate,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('新建账本'),
+          action: AppFeatureTip(
+            tipId: 'create_ledger',
+            message: '先建一个账本，记下第一笔开销。',
+            enabled: widget.isActive,
+            requireOnboardingCompleted: true,
+            child: FilledButton.icon(
+              onPressed: widget.onCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('新建账本'),
+            ),
           ),
         ),
       );
