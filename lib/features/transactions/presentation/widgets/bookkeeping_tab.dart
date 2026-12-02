@@ -2045,20 +2045,13 @@ class _BookkeepingAmountPanelState extends State<_BookkeepingAmountPanel> {
                   ),
                 );
                 if (widget.currencies.length <= 1) return amountField;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 7, child: amountField),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 3,
-                      child: CurrencySelector(
-                        currencies: widget.currencies,
-                        selectedCurrency: widget.selectedCurrency,
-                        onChanged: widget.onCurrencyChanged,
-                      ),
-                    ),
-                  ],
+                return TransactionResponsivePair(
+                  first: amountField,
+                  second: CurrencySelector(
+                    currencies: widget.currencies,
+                    selectedCurrency: widget.selectedCurrency,
+                    onChanged: widget.onCurrencyChanged,
+                  ),
                 );
               },
             ),

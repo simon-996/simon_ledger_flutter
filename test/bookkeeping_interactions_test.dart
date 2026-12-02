@@ -4,11 +4,49 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simon_ledger_flutter/core/database/database_service.dart';
 import 'package:simon_ledger_flutter/core/widgets/app_components.dart';
 import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/bookkeeping_tab.dart';
+import 'package:simon_ledger_flutter/features/transactions/presentation/widgets/transaction_form_components.dart';
 import 'transaction_ux_test.dart' show fixture, mount;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(AppNotice.dismiss);
+
+  testWidgets('large-text currency picker fits the narrow bookkeeping form', (
+    tester,
+  ) async {
+    final database = DatabaseService();
+    final ledger = await fixture(database)
+      ..currencyRatesToCny = {'JPY': 0.04, 'HKD': 0.9, 'THB': 0.2};
+    await database.saveLedger(ledger);
+    await mount(
+      tester,
+      database,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.15)),
+          child: BookkeepingTab(ledgers: [ledger]),
+        ),
+      ),
+    );
+    await tester.binding.setSurfaceSize(const Size(320, 697));
+    await tester.pumpAndSettle();
+
+    final picker = find.byKey(const ValueKey('currency-picker'));
+    final arrow = find.descendant(
+      of: picker,
+      matching: find.byIcon(Icons.expand_more_rounded),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(CurrencySelector)).right,
+      greaterThanOrEqualTo(tester.getRect(arrow).right),
+    );
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HKD · 港币'), findsOneWidget);
+  });
 
   testWidgets('saved notice stays at top and leaves save button usable', (
     tester,

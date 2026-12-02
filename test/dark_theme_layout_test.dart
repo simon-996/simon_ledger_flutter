@@ -34,6 +34,42 @@ void main() {
     }
   });
 
+  testWidgets('default dark action icons contrast with the surface', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: Column(
+            children: [
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.tune_rounded),
+              ),
+              PopupMenuButton<int>(
+                icon: const Icon(Icons.more_horiz_rounded),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 0, child: Text('详情')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    for (final icon in [Icons.tune_rounded, Icons.more_horiz_rounded]) {
+      final context = tester.element(find.byIcon(icon));
+      final foreground = IconTheme.of(context).color!;
+      final background = Theme.of(context).colorScheme.surface;
+      final contrast =
+          (foreground.computeLuminance() + 0.05) /
+          (background.computeLuminance() + 0.05);
+      expect(contrast, greaterThanOrEqualTo(3.0), reason: '$icon');
+    }
+  });
+
   testWidgets('dark statistics and ledger render without light leaks', (
     tester,
   ) async {
