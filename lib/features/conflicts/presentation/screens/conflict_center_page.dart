@@ -22,83 +22,86 @@ class ConflictCenterPage extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('待核对')),
-      body: AppContentFrame(
-        child: recordsAsync.when(
-          loading: () => const AppLoadingState(
-            title: '待核对',
-            icon: Icons.compare_arrows_rounded,
-          ),
-          error: (error, stackTrace) => AppEmptyState(
-            icon: Icons.error_outline_rounded,
-            title: '读取失败',
-            message: FriendlyError.message(error, fallback: '本地数据仍然安全，请稍后重试。'),
-            action: OutlinedButton.icon(
-              onPressed: () => ref.invalidate(conflictRecordsProvider),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('重试'),
+        body: AppContentFrame(
+          child: recordsAsync.when(
+            loading: () => const AppLoadingState(
+              title: '待核对',
+              icon: Icons.compare_arrows_rounded,
             ),
-          ),
-          data: (records) {
-            if (records.isEmpty) {
-              return const AppEmptyState(
-                icon: Icons.cloud_done_outlined,
-                title: '没有待确认的数据',
-                message: '检测到版本差异时，会在这里逐项确认。',
-              );
-            }
-
-            final names = ref
-                .watch(conflictLedgerNamesProvider)
-                .maybeWhen(
-                  data: (value) => value,
-                  orElse: () => const <String, String>{},
+            error: (error, stackTrace) => AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: '读取失败',
+              message: FriendlyError.message(
+                error,
+                fallback: '本地数据仍然安全，请稍后重试。',
+              ),
+              action: OutlinedButton.icon(
+                onPressed: () => ref.invalidate(conflictRecordsProvider),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('重试'),
+              ),
+            ),
+            data: (records) {
+              if (records.isEmpty) {
+                return const AppEmptyState(
+                  icon: Icons.cloud_done_outlined,
+                  title: '没有待确认的数据',
+                  message: '检测到版本差异时，会在这里逐项确认。',
                 );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTheme.pagePadding,
-                    10,
-                    AppTheme.pagePadding,
-                    0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('conflict-use-all-remote'),
-                      onPressed: () => _useAllRemote(context, ref, records),
-                      icon: const Icon(Icons.cloud_done_outlined),
-                      label: const Text('全部以多端为准'),
+              }
+
+              final names = ref
+                  .watch(conflictLedgerNamesProvider)
+                  .maybeWhen(
+                    data: (value) => value,
+                    orElse: () => const <String, String>{},
+                  );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTheme.pagePadding,
+                      AppSpace.compactInset,
+                      AppTheme.pagePadding,
+                      0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('conflict-use-all-remote'),
+                        onPressed: () => _useAllRemote(context, ref, records),
+                        icon: const Icon(Icons.cloud_done_outlined),
+                        label: const Text('全部以多端为准'),
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ConflictCenterContent(
-                    records: records,
-                    ledgerNames: names,
-                    onRecordTap:
-                        onRecordTap ??
-                        (record) {
-                          Navigator.of(context)
-                              .push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      ConflictDetailPage(record: record),
-                                ),
-                              )
-                              .then((_) {
-                                ref.invalidate(conflictRecordsProvider);
-                                ref.invalidate(syncOverviewProvider);
-                              });
-                        },
+                  Expanded(
+                    child: ConflictCenterContent(
+                      records: records,
+                      ledgerNames: names,
+                      onRecordTap:
+                          onRecordTap ??
+                          (record) {
+                            Navigator.of(context)
+                                .push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ConflictDetailPage(record: record),
+                                  ),
+                                )
+                                .then((_) {
+                                  ref.invalidate(conflictRecordsProvider);
+                                  ref.invalidate(syncOverviewProvider);
+                                });
+                          },
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
       ),
     );
   }
@@ -113,9 +116,7 @@ Future<void> _useAllRemote(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('全部以多端为准？'),
-      content: Text(
-        '将把 ${records.length} 项待核对数据全部采用多端版本，本机版本会被覆盖。',
-      ),
+      content: Text('将把 ${records.length} 项待核对数据全部采用多端版本，本机版本会被覆盖。'),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -180,9 +181,9 @@ class ConflictCenterContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.pagePadding,
-        12,
+        AppSpace.md,
         AppTheme.pagePadding,
-        32,
+        AppSpace.xxl,
       ),
       children: [
         Text(
@@ -235,7 +236,12 @@ class _ConflictGroupCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 15, 16, 11),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.lg - AppSpace.hairline,
+                AppSpace.lg,
+                AppSpace.md - AppSpace.hairline,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -248,12 +254,12 @@ class _ConflictGroupCard extends StatelessWidget {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: AppSpace.sm + AppSpace.hairline,
+                      vertical: AppSpace.xs,
                     ),
                     decoration: BoxDecoration(
                       color: colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: AppBorderRadius.pill,
                     ),
                     child: Text(
                       '${records.length} 项',
@@ -300,14 +306,17 @@ class _ConflictRecordTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.controlInset,
+          vertical: AppSpace.xs,
+        ),
         onTap: onTap,
         leading: Container(
           width: 38,
           height: 38,
           decoration: BoxDecoration(
             color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppBorderRadius.sm,
           ),
           child: Icon(
             _entityIcon(record.entityType),

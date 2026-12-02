@@ -120,7 +120,7 @@ void main() {
       decoration.color,
       colorScheme.surfaceContainerLow.withValues(alpha: 0.58),
     );
-    expect(borderRadius.topLeft.x, 18);
+    expect(borderRadius.topLeft.x, AppRadius.md);
     expect(
       border.top.color,
       colorScheme.outlineVariant.withValues(alpha: 0.52),

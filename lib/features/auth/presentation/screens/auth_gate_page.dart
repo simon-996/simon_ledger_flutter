@@ -25,6 +25,8 @@ class AuthGatePage extends StatelessWidget {
         child: AppContentFrame(
           maxWidth: AppTheme.contentWidthNarrow,
           child: AuthPanel(
+            reserveBottomBarSpace: false,
+            showHeader: false,
             onSignedIn: () => Navigator.of(context).maybePop(true),
           ),
         ),

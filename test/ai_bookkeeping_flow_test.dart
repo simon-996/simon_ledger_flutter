@@ -1752,10 +1752,12 @@ void main() {
     device.chunks.add(Uint8List.fromList([1, 2, 3, 4]));
     await tester.pumpAndSettle();
     await tester.tap(find.text('结束录音并转写'));
+    await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('替换已有文字？'), findsOneWidget);
     await tester.tap(find.text('保留原文'));
     await tester.pumpAndSettle();
@@ -1799,6 +1801,12 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).first).enabled,
       isFalse,
     );
+    expect(
+      find.byKey(const ValueKey('app-ai-processing-overlay')),
+      findsOneWidget,
+    );
+    expect(find.text('正在解析记账描述'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
     repository.response.complete([
       const AiDraft(
         sourceText: '早餐十八元',

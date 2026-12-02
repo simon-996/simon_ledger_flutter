@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/providers.dart';
+import 'core/navigation/app_route_observer.dart';
 import 'core/network/friendly_error.dart';
 import 'core/preferences/theme_mode_preference.dart';
 import 'core/services/invite_link_service.dart';
@@ -174,6 +175,7 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
+      navigatorObservers: [AppRouteObserver.instance],
       title: 'Simon Ledger',
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN')],

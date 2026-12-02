@@ -208,9 +208,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   AppTheme.pagePadding,
-                                  10,
+                                  AppSpace.compactInset,
                                   AppTheme.pagePadding,
-                                  2,
+                                  AppSpace.xxs,
                                 ),
                                 child: ConflictNoticeBanner(
                                   count: conflictCount,

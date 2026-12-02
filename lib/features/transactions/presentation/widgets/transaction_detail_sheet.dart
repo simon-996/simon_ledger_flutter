@@ -109,7 +109,12 @@ class _TransactionDetailSheetState
           color: colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.compactInset,
+          AppSpace.lg,
+          AppSpace.xl - AppSpace.xs,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Column(
@@ -120,10 +125,10 @@ class _TransactionDetailSheetState
                 child: Container(
                   width: 40,
                   height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
+                  margin: const EdgeInsets.only(bottom: AppSpace.md),
                   decoration: BoxDecoration(
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: AppBorderRadius.hairline,
                   ),
                 ),
               ),
@@ -227,7 +232,9 @@ class _TransactionDetailSheetState
                               ledger.displayNameWithCode,
                             ),
                             const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 10),
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpace.compactInset,
+                              ),
                               child: Divider(height: 1),
                             ),
                             _buildDetailRow(
@@ -241,7 +248,9 @@ class _TransactionDetailSheetState
                                     .trim()
                                     .isNotEmpty) ...[
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpace.compactInset,
+                                ),
                                 child: Divider(height: 1),
                               ),
                               _buildDetailRow(
@@ -253,7 +262,9 @@ class _TransactionDetailSheetState
                               ),
                             ],
                             const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 10),
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpace.compactInset,
+                              ),
                               child: Divider(height: 1),
                             ),
                             _buildDetailRow(
@@ -264,7 +275,9 @@ class _TransactionDetailSheetState
                             ),
                             if (transaction.type == 0) ...[
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpace.compactInset,
+                                ),
                                 child: Divider(height: 1),
                               ),
                               _buildDetailRow(
@@ -280,7 +293,9 @@ class _TransactionDetailSheetState
                             ],
                             if (transaction.type == 2) ...[
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpace.compactInset,
+                                ),
                                 child: Divider(height: 1),
                               ),
                               _buildDetailRow(
@@ -290,7 +305,9 @@ class _TransactionDetailSheetState
                                 '${payer?.name ?? '成员'} 还给 ${transaction.personUuids.isEmpty ? '成员' : personOrFallback(personMap, transaction.personUuids.first).name}',
                               ),
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpace.compactInset,
+                                ),
                                 child: Divider(height: 1),
                               ),
                               _buildDetailRow(
@@ -302,7 +319,9 @@ class _TransactionDetailSheetState
                             ],
                             if (transaction.note.isNotEmpty) ...[
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpace.compactInset,
+                                ),
                                 child: Divider(height: 1),
                               ),
                               _buildDetailRow(
@@ -332,17 +351,20 @@ class _TransactionDetailSheetState
                         final person = personOrFallback(personMap, pid);
 
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.only(bottom: AppSpace.sm),
                           child: AppSectionCard(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                              horizontal: AppSpace.controlInset,
+                              vertical: AppSpace.md,
                             ),
                             child: Row(
                               children: [
                                 Text(
                                   person.avatar,
-                                  style: const TextStyle(fontSize: 24),
+                                  style: const TextStyle(
+                                    fontSize: AppAvatarSize.md,
+                                    height: 1,
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(

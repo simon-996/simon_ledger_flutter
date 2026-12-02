@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../navigation/app_route_observer.dart';
 import '../network/token_store.dart';
 import '../preferences/feature_tip_preference.dart';
 import '../preferences/onboarding_preference.dart';
@@ -34,15 +35,23 @@ class AppFeatureTip extends StatefulWidget {
   State<AppFeatureTip> createState() => _AppFeatureTipState();
 }
 
-class _AppFeatureTipState extends State<AppFeatureTip> {
+class _AppFeatureTipState extends State<AppFeatureTip>
+    with WidgetsBindingObserver {
   final LayerLink _link = LayerLink();
   OverlayEntry? _entry;
   String? _accountUuid;
   bool _checking = false;
+  bool _pendingCheck = false;
+  double _bubbleWidth = 300;
+  double _bubbleLeft = AppSpace.page;
+  double _targetCenterX = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppRouteObserver.instance.revision.addListener(_handleRouteChange);
+    OnboardingPreference.version.addListener(_handleOnboardingChange);
     _scheduleCheck();
   }
 
@@ -61,16 +70,48 @@ class _AppFeatureTipState extends State<AppFeatureTip> {
   }
 
   @override
+  void didChangeMetrics() {
+    if (_entry == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateBubbleMetrics();
+    });
+  }
+
+  @override
   void dispose() {
+    AppRouteObserver.instance.revision.removeListener(_handleRouteChange);
+    OnboardingPreference.version.removeListener(_handleOnboardingChange);
+    WidgetsBinding.instance.removeObserver(this);
     _removeEntry();
     super.dispose();
   }
 
+  void _handleOnboardingChange() {
+    if (widget.requireOnboardingCompleted) _scheduleCheck();
+  }
+
+  void _handleRouteChange() {
+    if (!mounted) return;
+    if (_entry != null) {
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        _removeEntry();
+        setState(() {});
+      }
+    } else if (widget.enabled) {
+      _scheduleCheck();
+    }
+  }
+
   void _scheduleCheck() {
     if (!widget.enabled) return;
+    if (_checking) {
+      _pendingCheck = true;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_maybeShow());
     });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   Future<void> _maybeShow() async {
@@ -92,24 +133,54 @@ class _AppFeatureTipState extends State<AppFeatureTip> {
       _show();
     } finally {
       _checking = false;
+      if (_pendingCheck) {
+        _pendingCheck = false;
+        _scheduleCheck();
+      }
     }
   }
 
   void _show() {
-    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _updateBubbleMetrics();
     final entry = OverlayEntry(builder: _buildBubble);
     _entry = entry;
     overlay.insert(entry);
     setState(() {});
   }
 
+  void _updateBubbleMetrics() {
+    if (!mounted) return;
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+    final targetCenter = renderObject
+        .localToGlobal(Offset(renderObject.size.width / 2, 0))
+        .dx;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxWidth = screenWidth - AppSpace.page * 2;
+    final width = maxWidth < 300 ? maxWidth : 300.0;
+    final maxLeft = screenWidth - AppSpace.page - width;
+    final left = (targetCenter - width / 2).clamp(
+      AppSpace.page,
+      maxLeft < AppSpace.page ? AppSpace.page : maxLeft,
+    );
+    if (width == _bubbleWidth &&
+        (left - _bubbleLeft).abs() < 0.5 &&
+        (targetCenter - _targetCenterX).abs() < 0.5) {
+      return;
+    }
+    _bubbleWidth = width;
+    _bubbleLeft = left.toDouble();
+    _targetCenterX = targetCenter;
+    _entry?.markNeedsBuild();
+  }
+
   Widget _buildBubble(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final above = widget.placement == AppFeatureTipPlacement.above;
-    final availableWidth =
-        MediaQuery.sizeOf(context).width - AppTheme.pagePadding * 2;
-    final bubbleWidth = availableWidth < 300 ? availableWidth : 300.0;
+    final offsetX = _bubbleLeft - _targetCenterX + _bubbleWidth / 2;
 
     // The Stack keeps this overlay entry shrink-wrapped to the bubble. Without
     // it the entry is laid out full-screen and would swallow taps meant for
@@ -121,19 +192,21 @@ class _AppFeatureTipState extends State<AppFeatureTip> {
           showWhenUnlinked: false,
           targetAnchor: above ? Alignment.topCenter : Alignment.bottomCenter,
           followerAnchor: above ? Alignment.bottomCenter : Alignment.topCenter,
-          offset: Offset(
-            0,
-            above ? -AppTheme.spacingSmall : AppTheme.spacingSmall,
-          ),
+          offset: Offset(offsetX, above ? -AppSpace.sm : AppSpace.sm),
           child: Material(
             color: Colors.transparent,
             child: SizedBox(
-              width: bubbleWidth,
+              width: _bubbleWidth,
               child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 12, 12, 6),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.controlInset,
+                  AppSpace.md,
+                  AppSpace.md,
+                  AppSpace.sm - AppSpace.xxs,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: AppBorderRadius.control,
                   border: Border.all(
                     color: colorScheme.outlineVariant.withValues(alpha: 0.9),
                     width: 0.8,
@@ -185,8 +258,11 @@ class _AppFeatureTipState extends State<AppFeatureTip> {
   }
 
   void _removeEntry() {
-    _entry?.remove();
+    final entry = _entry;
     _entry = null;
+    if (entry != null && entry.mounted) {
+      entry.remove();
+    }
   }
 
   @override

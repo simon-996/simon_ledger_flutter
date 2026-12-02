@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -71,7 +72,12 @@ class _SignedInPanel extends ConsumerWidget {
         ? 24.0
         : AppFloatingTabBar.occupiedHeight(context) + 16;
     return ListView(
-      padding: EdgeInsets.fromLTRB(18, 18, 18, bottomPadding),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.page,
+        bottomPadding,
+      ),
       children: [
         _UnifiedProfileCard(
           isSignedIn: true,
@@ -110,7 +116,7 @@ class _AppearanceSettingsCard extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Material(
@@ -118,8 +124,8 @@ class _AppearanceSettingsCard extends ConsumerWidget {
         child: ListTile(
           key: const ValueKey('account-appearance-entry'),
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 6,
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm - AppSpace.xxs,
           ),
           leading: Icon(Icons.contrast_rounded, color: colorScheme.primary),
           title: const Text(
@@ -148,7 +154,7 @@ class _AccountSecurityCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Material(
@@ -156,8 +162,8 @@ class _AccountSecurityCard extends StatelessWidget {
         child: ListTile(
           key: const ValueKey('account-security-entry'),
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 6,
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm - AppSpace.xxs,
           ),
           leading: Icon(Icons.shield_outlined, color: colorScheme.primary),
           title: const Text(
@@ -182,22 +188,11 @@ class _AccountActionsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Center(
-      child: OutlinedButton.icon(
+      child: AppButton.subtleDestructive(
+        label: '退出登录',
+        icon: Icons.logout_rounded,
         onPressed: () => _confirmLogout(context, ref),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colorScheme.error,
-          side: BorderSide.none,
-          backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.08),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        icon: const Icon(Icons.logout_rounded),
-        label: const Text('退出登录'),
       ),
     );
   }
@@ -237,7 +232,12 @@ class _LogoutConfirmSheet extends StatelessWidget {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl - AppSpace.xs,
+          0,
+          AppSpace.xl - AppSpace.xs,
+          AppSpace.xl - AppSpace.xs,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,10 +259,10 @@ class _LogoutConfirmSheet extends StatelessWidget {
               const SizedBox(height: 12),
               Container(
                 key: const ValueKey('logout-pending-warning'),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppBorderRadius.control,
                   border: Border.all(
                     color: colorScheme.error.withValues(alpha: 0.28),
                   ),
@@ -459,10 +459,10 @@ class AccountSyncCenterContent extends StatelessWidget {
           const SizedBox(height: 12),
           Container(
             key: const ValueKey('sync-center-status-panel'),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpace.controlInset),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerLow.withValues(alpha: 0.58),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppBorderRadius.md,
               border: Border.all(
                 color: colorScheme.outlineVariant.withValues(alpha: 0.52),
               ),
@@ -478,7 +478,7 @@ class AccountSyncCenterContent extends StatelessWidget {
                       height: 42,
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: AppBorderRadius.control,
                       ),
                       child: Icon(statusIcon, color: statusColor, size: 22),
                     ),
@@ -583,7 +583,12 @@ class AccountSyncCenterContent extends StatelessWidget {
         return SafeArea(
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              0,
+              AppSpace.lg,
+              AppSpace.xl - AppSpace.xs,
+            ),
             children: [
               Text('同步失败详情', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
@@ -626,7 +631,7 @@ class _ConflictCenterAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(14);
+    final radius = AppBorderRadius.control;
     return Material(
       color: colorScheme.tertiaryContainer.withValues(alpha: 0.42),
       borderRadius: radius,
@@ -635,7 +640,10 @@ class _ConflictCenterAction extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.compactInset,
+          ),
           child: Row(
             children: [
               Icon(
@@ -683,10 +691,13 @@ class _SyncCountChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.compactInset,
+        vertical: AppSpace.sm - AppSpace.xxs,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surface.withValues(alpha: 0.58),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppBorderRadius.pill,
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.62),
         ),
@@ -754,7 +765,7 @@ class _AccountLoadingOverlay extends StatelessWidget {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: colorScheme.surfaceContainerLowest,
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: AppBorderRadius.pill,
                               border: Border.all(
                                 color: colorScheme.primary.withValues(
                                   alpha: 0.2,
@@ -772,8 +783,8 @@ class _AccountLoadingOverlay extends StatelessWidget {
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 11,
+                                horizontal: AppSpace.lg,
+                                vertical: AppSpace.md - AppSpace.hairline,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -823,7 +834,7 @@ class _AccountInlineLoadingRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       child: Row(
         children: [
           SizedBox.square(
@@ -1017,10 +1028,15 @@ class _UnifiedProfileCardState extends ConsumerState<_UnifiedProfileCard> {
               child: Tooltip(
                 message: '编辑账户资料',
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+                  borderRadius: AppBorderRadius.card,
                   onTap: () => _editProfile(profile),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.page,
+                      AppSpace.page,
+                      AppSpace.page,
+                      AppSpace.lg,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1199,10 +1215,10 @@ class _ProfileSyncBanner extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: colorScheme.tertiaryContainer.withValues(alpha: 0.46),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.18)),
       ),
       child: Row(
@@ -1276,9 +1292,17 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
     return AlertDialog(
       scrollable: true,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.xl,
+      ),
       title: const Text('编辑资料', textAlign: TextAlign.center),
-      contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.md,
+        AppSpace.xl,
+        AppSpace.md,
+      ),
       content: SizedBox(
         key: const ValueKey('profile-dialog-content'),
         width: 420,
@@ -1336,7 +1360,12 @@ class _ProfileDialogState extends State<_ProfileDialog> {
           ],
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.xs,
+        AppSpace.xl,
+        AppSpace.xl - AppSpace.xs,
+      ),
       actions: [
         Row(
           children: [
@@ -1459,7 +1488,7 @@ class _ProfileAvatarPreview extends StatelessWidget {
           child: Text(
             avatar,
             key: ValueKey('profile-avatar-preview-$avatarKey'),
-            style: const TextStyle(fontSize: 40),
+            style: const TextStyle(fontSize: AppAvatarSize.hero, height: 1),
           ),
         ),
       ),
@@ -1527,12 +1556,12 @@ class _ProfileAvatarChoice extends StatelessWidget {
             color: selected
                 ? colorScheme.primary.withValues(alpha: 0.12)
                 : colorScheme.surfaceContainerHigh.withValues(alpha: 0.54),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
             border: Border.all(color: borderColor),
           ),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: ValueKey('profile-avatar-option-${option.key}'),
@@ -1540,7 +1569,7 @@ class _ProfileAvatarChoice extends StatelessWidget {
               child: Center(
                 child: Text(
                   option.avatar,
-                  style: const TextStyle(fontSize: 24),
+                  style: const TextStyle(fontSize: AppAvatarSize.md, height: 1),
                 ),
               ),
             ),
@@ -1574,12 +1603,14 @@ class _ProfileAvatarPageIndicator extends StatelessWidget {
           curve: AppMotion.standard,
           width: selected ? 18 : 6,
           height: 6,
-          margin: const EdgeInsets.symmetric(horizontal: 3),
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppSpace.xs - AppSpace.hairline,
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? colorScheme.primary.withValues(alpha: 0.62)
                 : colorScheme.outlineVariant.withValues(alpha: 0.74),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: AppBorderRadius.pill,
           ),
         );
       }),
@@ -1834,7 +1865,7 @@ class _AuthPageHeader extends StatelessWidget {
           height: 56,
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppBorderRadius.md,
           ),
           child: Icon(
             Icons.lock_person_outlined,
@@ -1864,10 +1895,18 @@ class _AuthPageHeader extends StatelessWidget {
 }
 
 class AuthPanel extends ConsumerStatefulWidget {
-  const AuthPanel({super.key, this.errorText, this.onSignedIn});
+  const AuthPanel({
+    super.key,
+    this.errorText,
+    this.onSignedIn,
+    this.reserveBottomBarSpace = true,
+    this.showHeader = true,
+  });
 
   final String? errorText;
   final VoidCallback? onSignedIn;
+  final bool reserveBottomBarSpace;
+  final bool showHeader;
 
   @override
   ConsumerState<AuthPanel> createState() => _AuthPanelState();
@@ -1907,8 +1946,10 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
     final wide =
         MediaQuery.sizeOf(context).width >= AppTheme.navigationBreakpoint;
     final bottomPadding = wide
-        ? 18.0
-        : AppFloatingTabBar.occupiedHeight(context) + 16;
+        ? AppSpace.page
+        : widget.reserveBottomBarSpace
+        ? AppFloatingTabBar.occupiedHeight(context) + AppSpace.lg
+        : AppSpace.page;
 
     return Center(
       child: ConstrainedBox(
@@ -1923,8 +1964,10 @@ class _AuthPanelState extends ConsumerState<AuthPanel> {
             bottomInset + bottomPadding,
           ),
           children: [
-            _AuthPageHeader(isRegister: _isRegister),
-            const SizedBox(height: AppTheme.spacingMedium),
+            if (widget.showHeader) ...[
+              _AuthPageHeader(isRegister: _isRegister),
+              const SizedBox(height: AppTheme.spacingMedium),
+            ],
             const _UnifiedProfileCard(isSignedIn: false),
             const SizedBox(height: AppTheme.spacingMedium),
             SegmentedButton<bool>(
@@ -2165,7 +2208,12 @@ class _AuthWelcomeSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          0,
+          AppSpace.lg,
+          AppSpace.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2174,10 +2222,10 @@ class _AuthWelcomeSheet extends StatelessWidget {
             DecoratedBox(
               decoration: BoxDecoration(
                 color: colorScheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+                borderRadius: AppBorderRadius.card,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(18),
+                padding: AppSpace.pageAll,
                 child: Row(
                   children: [
                     Expanded(
@@ -2238,7 +2286,7 @@ class _AuthWelcomeItem extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm - AppSpace.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

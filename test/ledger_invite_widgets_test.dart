@@ -72,6 +72,7 @@ void main() {
     expect(copyButtons, isNotEmpty);
     for (final button in copyButtons) {
       expect(button.style?.side?.resolve(<WidgetState>{}), BorderSide.none);
+      expect(tester.getSize(find.byWidget(button)).height, 44);
     }
   });
 

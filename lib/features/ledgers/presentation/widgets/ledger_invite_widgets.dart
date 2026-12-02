@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -84,7 +86,12 @@ class _LedgerInviteShareSheetState
           child: SizedBox(
             width: double.infinity,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.page,
+                AppSpace.xl - AppSpace.xs,
+                AppSpace.lg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,10 +142,13 @@ class _LedgerInviteShareSheetState
       ),
       const SizedBox(height: 14),
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.controlInset,
+        ),
         decoration: BoxDecoration(
           color: colorScheme.primaryContainer.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppBorderRadius.control,
           border: Border.all(
             color: colorScheme.primary.withValues(alpha: 0.18),
           ),
@@ -172,16 +182,15 @@ class _LedgerInviteShareSheetState
         ),
       ),
       const SizedBox(height: 14),
-      FilledButton.icon(
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+      AppButton.primary(
+        label: '复制邀请链接',
+        icon: Icons.link_rounded,
         onPressed: () => _copy(
           context,
           invite.code,
           InviteLinks.urlForCode(invite.code),
           '邀请链接已复制',
         ),
-        icon: const Icon(Icons.link_rounded),
-        label: const Text('复制邀请链接'),
       ),
       const SizedBox(height: 8),
       _InviteCopyActions(
@@ -192,10 +201,7 @@ class _LedgerInviteShareSheetState
     ];
   }
 
-  Future<void> _systemShare(
-    LedgerInvite invite,
-    String text,
-  ) async {
+  Future<void> _systemShare(LedgerInvite invite, String text) async {
     final box = context.findRenderObject();
     final origin = box is RenderBox
         ? box.localToGlobal(Offset.zero) & box.size
@@ -276,9 +282,12 @@ class _LedgerInviteShareSheetState
       ),
       const SizedBox(height: 8),
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.compactInset,
+          vertical: AppSpace.sm,
+        ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppBorderRadius.control,
           border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Row(
@@ -342,18 +351,12 @@ class _LedgerInviteShareSheetState
           ],
           Expanded(
             flex: hasExistingInvite ? 2 : 1,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-              ),
+            child: AppButton.primary(
+              label: _generating ? '生成中' : '生成邀请码',
+              icon: Icons.check_rounded,
+              loading: _generating,
+              expand: true,
               onPressed: _generating ? null : _regenerate,
-              icon: _generating
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.check_rounded),
-              label: Text(_generating ? '生成中' : '生成邀请码'),
             ),
           ),
         ],
@@ -478,35 +481,24 @@ class _InviteCopyActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final buttonStyle = OutlinedButton.styleFrom(
-      backgroundColor: colorScheme.surfaceContainerHigh.withValues(alpha: 0.62),
-      side: BorderSide.none,
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
     final shareButton = Tooltip(
       message: '系统分享邀请链接',
-      child: OutlinedButton.icon(
+      child: AppButton.secondary(
         key: const ValueKey('invite-system-share'),
-        style: buttonStyle,
+        label: '系统分享',
+        icon: Icons.ios_share_rounded,
         onPressed: onShare,
-        icon: const Icon(Icons.ios_share_rounded, size: 18),
-        label: const _NoWrapButtonLabel('系统分享'),
       ),
     );
-    final codeButton = OutlinedButton.icon(
-      style: buttonStyle,
+    final codeButton = AppButton.secondary(
+      label: '复制邀请码',
+      icon: Icons.key_rounded,
       onPressed: onCopyCode,
-      icon: const Icon(Icons.key_rounded, size: 18),
-      label: const _NoWrapButtonLabel('复制邀请码'),
     );
-    final textButton = OutlinedButton.icon(
-      style: buttonStyle,
+    final textButton = AppButton.secondary(
+      label: '复制全部信息',
+      icon: Icons.copy_rounded,
       onPressed: onCopyText,
-      icon: const Icon(Icons.copy_rounded, size: 18),
-      label: const _NoWrapButtonLabel('复制全部信息'),
     );
 
     return LayoutBuilder(
@@ -533,20 +525,6 @@ class _InviteCopyActions extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _NoWrapButtonLabel extends StatelessWidget {
-  const _NoWrapButtonLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(text, maxLines: 1, softWrap: false),
     );
   }
 }
@@ -674,7 +652,12 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final unavailableReason = invite.unavailableReason;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xl - AppSpace.xs,
+        AppSpace.lg,
+        AppSpace.xl - AppSpace.xs,
+        AppSpace.xxl,
+      ),
       children: [
         Text(
           '确认加入共享账本',
@@ -724,7 +707,12 @@ class _LedgerInviteJoinPageState extends ConsumerState<LedgerInviteJoinPage> {
     final isSignedIn = token != null && token.isValid;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.sm,
+          AppSpace.lg,
+          AppSpace.md,
+        ),
         child: FilledButton.icon(
           onPressed: !invite.isUsable || _joining
               ? null
@@ -845,10 +833,10 @@ class _ClaimablePeoplePicker extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       key: const ValueKey('invite-claimable-card'),
-      padding: const EdgeInsets.all(16),
+      padding: AppSpace.card,
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppBorderRadius.md,
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Column(
@@ -935,12 +923,12 @@ class LedgerInviteOverview extends StatelessWidget {
         const SizedBox(height: 14),
         Container(
           padding: EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: emphasizeCode ? 16 : 12,
+            horizontal: AppSpace.lg,
+            vertical: emphasizeCode ? AppSpace.lg : AppSpace.md,
           ),
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppBorderRadius.control,
             border: Border.all(
               color: colorScheme.primary.withValues(alpha: 0.3),
             ),
@@ -1088,7 +1076,7 @@ class _InviteMemberChip extends StatelessWidget {
       avatar: CircleAvatar(
         child: Text(
           AvatarConfig.normalizeAvatar(member.displayAvatar),
-          style: const TextStyle(fontSize: 13),
+          style: context.text.caption,
         ),
       ),
       label: Text(member.displayName),

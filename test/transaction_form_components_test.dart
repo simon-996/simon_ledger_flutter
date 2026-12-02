@@ -153,7 +153,7 @@ void main() {
           expect(selector.top, closeTo(amount.top, 0.01));
           expect(selector.bottom, closeTo(amount.bottom, 0.01));
           final visual = currencies.length == 1
-              ? find.byType(CurrencyLabel)
+              ? find.byType(AppCurrencyBadge)
               : find
                     .byKey(const ValueKey('currency-picker'))
                     .evaluate()

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/widgets/app_buttons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/common/gallery_launcher.dart';
@@ -21,6 +22,7 @@ import '../../../../core/utils/transaction_date.dart';
 import '../../../statistics/presentation/widgets/transaction_date_controls.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_glass.dart';
+import '../../../../core/widgets/currency_widgets.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
@@ -334,7 +336,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.sm,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.xl - AppSpace.xs,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,7 +525,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
         showDragHandle: true,
         builder: (context) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.sm,
+              AppSpace.xl - AppSpace.xs,
+              AppSpace.xl - AppSpace.xs,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -536,7 +548,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                 if (imageBytesList.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppBorderRadius.sm,
                     child: Image.memory(
                       imageBytesList.first,
                       height: 160,
@@ -674,7 +686,7 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
               data: (peoplePool) => transactionsAsyncValue.when(
                 data: (transactions) => _isGeneratingImage
                     ? const Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: EdgeInsets.all(AppSpace.md),
                         child: Center(
                           child: SizedBox(
                             width: 22,
@@ -823,12 +835,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                   final summaryOverview = Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppTheme.pagePadding,
-                      8,
+                      AppSpace.sm,
                       AppTheme.pagePadding,
-                      12,
+                      AppSpace.md,
                     ),
                     child: AppSectionCard(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(AppSpace.xl - AppSpace.xs),
                       color: colorScheme.primaryContainer.withValues(
                         alpha: 0.42,
                       ),
@@ -844,30 +856,36 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                             ),
                             const SizedBox(height: 12),
                           ],
-                          Text(
-                            '$summaryLabel ($_displayCurrency)',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                          Row(
+                            key: const ValueKey('dashboard-summary-heading'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                summaryLabel,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                              const SizedBox(width: AppSpace.sm),
+                              AppCurrencyBadge(
+                                code: _displayCurrency,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
                           ),
                           if (displayCurrencies.length > 1) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppSpace.sm),
                             Center(
-                              child: SegmentedButton<String>(
-                                showSelectedIcon: false,
-                                segments: displayCurrencies
-                                    .map(
-                                      (currency) => ButtonSegment(
-                                        value: currency,
-                                        label: Text(currency),
-                                      ),
-                                    )
-                                    .toList(),
-                                selected: {_displayCurrency},
-                                onSelectionChanged: (selection) {
-                                  setState(
-                                    () => _displayCurrency = selection.first,
-                                  );
+                              child: AppCurrencySwitcher(
+                                currencies: displayCurrencies,
+                                selected: _displayCurrency,
+                                onChanged: (currency) {
+                                  setState(() => _displayCurrency = currency);
                                 },
                               ),
                             ),
@@ -919,7 +937,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpace.lg,
+                          AppSpace.xxs,
+                          AppSpace.lg,
+                          AppSpace.compactInset,
+                        ),
                         child: AppSectionHeader(
                           title: '人员结余',
                           trailing: SizedBox(
@@ -931,25 +954,17 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                       key: ValueKey('empty-filter-action'),
                                       width: 1,
                                     )
-                                  : TextButton(
+                                  : AppButton.text(
                                       key: const ValueKey(
                                         'clear-filter-action',
                                       ),
-                                      style: TextButton.styleFrom(
-                                        minimumSize: const Size(0, 32),
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                      ),
+                                      label: '清除筛选',
                                       onPressed: () {
                                         setState(() {
                                           _selectedFilterPersonUuids.clear();
                                           _personFilterVersion++;
                                         });
                                       },
-                                      child: const Text('清除筛选'),
                                     ),
                             ),
                           ),
@@ -959,7 +974,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                         height: 112,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.lg,
+                          ),
                           itemCount: peopleInLedger.length,
                           separatorBuilder: (context, index) =>
                               const SizedBox(width: 10),
@@ -989,7 +1006,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                       if (_settlementRows(personStats).isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.lg,
+                          ),
                           child: AppSectionCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1033,6 +1052,28 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: AppSpace.sm),
+                                AppCurrencyBadge(
+                                  code: _displayCurrency,
+                                  mode: AppCurrencyBadgeMode.detailed,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                                if (_currentLedger.baseCurrencyCode
+                                        .trim()
+                                        .toUpperCase() !=
+                                    _displayCurrency) ...[
+                                  const SizedBox(height: AppSpace.xs),
+                                  Text(
+                                    '代付结算已按 $_displayCurrency 折算',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
                                 const SizedBox(height: 10),
                                 ..._settlementRows(personStats).map((
                                   settlement,
@@ -1046,7 +1087,9 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                     settlement.toPersonUuid,
                                   );
                                   return Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpace.sm,
+                                    ),
                                     child: AppSettlementTile(
                                       fromAvatar: from.avatar,
                                       fromName: from.isDeleted
@@ -1062,29 +1105,16 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                       ),
                                       action:
                                           _currentLedger.canRecordTransactions
-                                          ? TextButton(
+                                          ? AppButton.text(
                                               key: ValueKey(
                                                 'settlement-paid-${settlement.fromPersonUuid}-${settlement.toPersonUuid}',
                                               ),
-                                              style: TextButton.styleFrom(
-                                                foregroundColor: AppColors.of(
-                                                  context,
-                                                ).settlement,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                    ),
-                                                minimumSize: const Size(0, 32),
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                              ),
+                                              label: '已结清',
                                               onPressed: () =>
                                                   _confirmSettlement(
                                                     settlement,
                                                     peoplePool,
                                                   ),
-                                              child: const Text('已结清'),
                                             )
                                           : null,
                                     ),
@@ -1122,10 +1152,10 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                                 if (_hasActiveFilters)
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(
-                                      16,
+                                      AppSpace.lg,
                                       0,
-                                      16,
-                                      8,
+                                      AppSpace.lg,
+                                      AppSpace.sm,
                                     ),
                                     child: Align(
                                       alignment: Alignment.centerLeft,
@@ -1165,7 +1195,12 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
                       ),
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.lg,
+                            AppSpace.xs,
+                            AppSpace.lg,
+                            AppSpace.sm,
+                          ),
                           child: AppSectionHeader(
                             title: '流水明细',
                             trailing: Text(
@@ -1499,7 +1534,8 @@ class _LedgerDashboardPageState extends ConsumerState<LedgerDashboardPage> {
         amounts[transaction.uuid] = double.nan;
       }
     }
-    double amountOf(TransactionRecord transaction) => amounts[transaction.uuid]!;
+    double amountOf(TransactionRecord transaction) =>
+        amounts[transaction.uuid]!;
     final totalExpense = filteredTransactions
         .where((t) => t.type == 0)
         .fold(0.0, (sum, t) => sum + amountOf(t));
@@ -1644,7 +1680,12 @@ class _TransactionDayHeader extends StatelessWidget {
   final String income;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.lg,
+      AppSpace.controlInset,
+      AppSpace.lg,
+      AppSpace.sm - AppSpace.xxs,
+    ),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       spacing: 12,
@@ -1682,7 +1723,12 @@ class _TransactionFilterToolbar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        0,
+        AppSpace.lg,
+        AppSpace.md,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1707,13 +1753,15 @@ class _TransactionFilterToolbar extends StatelessWidget {
                         ),
                   filled: true,
                   fillColor: colorScheme.surfaceContainerLow,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                  ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppBorderRadius.control,
                     borderSide: BorderSide(color: colorScheme.outlineVariant),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppBorderRadius.control,
                     borderSide: BorderSide(color: colorScheme.outlineVariant),
                   ),
                 ),
@@ -1736,10 +1784,12 @@ class _TransactionFilterToolbar extends StatelessWidget {
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 18),
                     height: 18,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.xs + AppSpace.hairline,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.primary,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: AppBorderRadius.pill,
                       border: Border.all(
                         color: colorScheme.surface,
                         width: 1.5,
@@ -1748,10 +1798,10 @@ class _TransactionFilterToolbar extends StatelessWidget {
                     child: Text(
                       activeCount.toString(),
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      style: context.text.micro.copyWith(
                         color: colorScheme.onPrimary,
-                        fontSize: 10,
                         fontWeight: AppTheme.emphasisWeight,
+                        height: 1,
                       ),
                     ),
                   ),
@@ -1833,7 +1883,12 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
       top: false,
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl - AppSpace.xs,
+            0,
+            AppSpace.xl - AppSpace.xs,
+            AppSpace.xl - AppSpace.xs,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2078,12 +2133,12 @@ class _ShareOptionTile extends StatelessWidget {
 
     return Material(
       color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppBorderRadius.control,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpace.controlInset),
           child: Row(
             children: [
               Container(
@@ -2091,7 +2146,7 @@ class _ShareOptionTile extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppBorderRadius.control,
                 ),
                 child: Icon(icon, color: colorScheme.onPrimaryContainer),
               ),

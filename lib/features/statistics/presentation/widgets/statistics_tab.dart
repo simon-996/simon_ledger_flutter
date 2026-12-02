@@ -19,8 +19,10 @@ import '../../../ledgers/presentation/screens/ledger_dashboard_page.dart';
 import '../../../ledgers/presentation/widgets/create_ledger_sheet.dart';
 import 'transaction_date_controls.dart';
 import 'statistics_date_preference.dart';
+import '../../../../core/widgets/app_buttons.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_floating_tab_bar.dart';
+import '../../../../core/widgets/currency_widgets.dart';
 import '../../../people_pool/presentation/providers/person_provider.dart';
 import '../../../transactions/presentation/providers/transaction_provider.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
@@ -130,7 +132,12 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
         return SafeArea(
           child: ListView.separated(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              0,
+              AppSpace.lg,
+              AppSpace.lg,
+            ),
             itemCount: widget.ledgers.length,
             separatorBuilder: (context, index) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
@@ -320,9 +327,9 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppTheme.pagePadding,
-              18,
+              AppSpace.page,
               AppTheme.pagePadding,
-              12,
+              AppSpace.md,
             ),
             child: _StatsFilterPanel(
               ledger: currentLedger,
@@ -490,7 +497,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                           AppTheme.pagePadding,
                           0,
                           AppTheme.pagePadding,
-                          14,
+                          AppSpace.controlInset,
                         ),
                         child: _SummaryChartCard(
                           title: switch (_transactionType) {
@@ -548,7 +555,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                           AppTheme.pagePadding,
                           0,
                           AppTheme.pagePadding,
-                          8,
+                          AppSpace.sm,
                         ),
                         child: AppSectionHeader(
                           title: '分类占比',
@@ -625,9 +632,9 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
                                   AppTheme.pagePadding,
-                                  18,
+                                  AppSpace.page,
                                   AppTheme.pagePadding,
-                                  8,
+                                  AppSpace.sm,
                                 ),
                                 child: Text(
                                   _transactionType == 0 ? '人员分摊' : '人员收入',
@@ -641,7 +648,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
+                                    horizontal: AppSpace.lg,
                                   ),
                                   itemCount: peopleInLedger.length,
                                   separatorBuilder: (context, index) =>
@@ -671,9 +678,9 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                   .isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
+                                    AppSpace.lg,
+                                    AppSpace.md,
+                                    AppSpace.lg,
                                     0,
                                   ),
                                   child: AppSectionCard(
@@ -731,7 +738,7 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                                               );
                                               return Padding(
                                                 padding: const EdgeInsets.only(
-                                                  bottom: 8,
+                                                  bottom: AppSpace.sm,
                                                 ),
                                                 child: AppSettlementTile(
                                                   fromAvatar: from.avatar,
@@ -758,9 +765,9 @@ class _StatisticsTabState extends ConsumerState<StatisticsTab> {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppTheme.pagePadding,
-                          24,
+                          AppSpace.xl,
                           AppTheme.pagePadding,
-                          8,
+                          AppSpace.sm,
                         ),
                         child: AppSectionHeader(
                           title: '明细记录',
@@ -912,7 +919,12 @@ class _SummaryChartCard extends StatelessWidget {
 
     return AppSectionCard(
       key: const ValueKey('statistics-summary-card'),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.page,
+        AppSpace.xl - AppSpace.xs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -952,7 +964,7 @@ class _SummaryChartCard extends StatelessWidget {
                 height: 42,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppBorderRadius.control,
                 ),
                 child: Icon(
                   isExpense
@@ -964,11 +976,24 @@ class _SummaryChartCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            '$rangeLabel · 统计币种 $scope',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.xs,
+            children: [
+              Text(
+                '$rangeLabel · 统计币种',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              AppCurrencyBadge(
+                code: scope,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(comparison, style: Theme.of(context).textTheme.labelLarge),
@@ -1000,19 +1025,11 @@ class _SummaryChartCard extends StatelessWidget {
             ],
           ),
           if (displayCurrencies.length > 1) ...[
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: displayCurrencies
-                  .map(
-                    (currency) =>
-                        ButtonSegment(value: currency, label: Text(currency)),
-                  )
-                  .toList(),
-              selected: {selectedCurrency},
-              onSelectionChanged: (selection) {
-                onCurrencyChanged(selection.first);
-              },
+            const SizedBox(height: AppSpace.md),
+            AppCurrencySwitcher(
+              currencies: displayCurrencies,
+              selected: selectedCurrency,
+              onChanged: onCurrencyChanged,
             ),
           ],
           if (transactionCount > 0 && !hasPie && trend == null) ...[
@@ -1048,8 +1065,7 @@ class _SummaryChartCard extends StatelessWidget {
                                   ? '${percentage.toStringAsFixed(0)}%'
                                   : '',
                               radius: 58,
-                              titleStyle: TextStyle(
-                                fontSize: 12,
+                              titleStyle: context.text.micro.copyWith(
                                 fontWeight: AppTheme.headingWeight,
                                 color: AppColors.foregroundFor(
                                   color,
@@ -1253,7 +1269,9 @@ class _DailyTrend extends StatelessWidget {
                         }
                         final month = months[index];
                         return Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(
+                            top: AppSpace.sm - AppSpace.xxs,
+                          ),
                           child: Text(
                             '${month.month}月',
                             style: Theme.of(context).textTheme.labelSmall,
@@ -1269,7 +1287,9 @@ class _DailyTrend extends StatelessWidget {
                       final month = months[group.x];
                       return BarTooltipItem(
                         '${month.year}/${month.month}\n${formatMoney(currency, rod.toY)}',
-                        TextStyle(color: colorScheme.onSurface, fontSize: 12),
+                        context.text.micro.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
                       );
                     },
                     getTooltipColor: (_) => colorScheme.surfaceContainerHigh,
@@ -1284,7 +1304,7 @@ class _DailyTrend extends StatelessWidget {
                           toY: monthValues[i],
                           color: accent,
                           width: 14,
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: AppBorderRadius.xs,
                         ),
                       ],
                     ),
@@ -1313,10 +1333,13 @@ class _SummaryMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.compactInset,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppBorderRadius.control,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1369,15 +1392,21 @@ class _CategoryBreakdownTile extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.xs + AppSpace.hairline,
+      ),
       child: Material(
         color: colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppBorderRadius.sm,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppBorderRadius.sm,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.controlInset,
+              vertical: AppSpace.md,
+            ),
             child: Row(
               children: [
                 Container(
@@ -1385,7 +1414,7 @@ class _CategoryBreakdownTile extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadius.circular(99),
+                    borderRadius: AppBorderRadius.pill,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1408,7 +1437,7 @@ class _CategoryBreakdownTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: AppBorderRadius.pill,
                         child: LinearProgressIndicator(
                           minHeight: 6,
                           value: progress.clamp(0, 1),
@@ -1496,13 +1525,13 @@ class _StatsFilterPanel extends StatelessWidget {
 
     final ledgerPicker = InkWell(
       onTap: onLedgerTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppBorderRadius.sm,
       child: Container(
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.compactInset),
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppBorderRadius.sm,
           border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Row(
@@ -1586,8 +1615,13 @@ class _StatsFilterPanel extends StatelessWidget {
             ])
               ChoiceChip(
                 showCheckmark: false,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                labelPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.xxs,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm,
+                  vertical: AppSpace.xs,
+                ),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 label: Text(
@@ -1600,16 +1634,12 @@ class _StatsFilterPanel extends StatelessWidget {
                     (filter != TimeFilter.month || monthIsCurrent),
                 onSelected: (_) => onTimeChanged(filter),
               ),
-            Semantics(
-              label: '自定义时间',
-              button: true,
-              excludeSemantics: true,
-              child: IconButton(
-                key: const ValueKey('statistics-custom-date'),
-                tooltip: '自定义时间',
-                onPressed: () => _pickCustomRange(context),
-                icon: const Icon(Icons.calendar_month_outlined),
-              ),
+            AppIconButton(
+              key: const ValueKey('statistics-custom-date'),
+              icon: Icons.calendar_month_outlined,
+              tooltip: '自定义时间',
+              selected: timeFilter == TimeFilter.custom,
+              onPressed: () => _pickCustomRange(context),
             ),
           ],
         ),
@@ -1645,12 +1675,12 @@ class _LedgerPickerTile extends StatelessWidget {
       color: selected
           ? colorScheme.primaryContainer.withValues(alpha: 0.62)
           : colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppBorderRadius.control,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppBorderRadius.control,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Row(
             children: [
               Icon(

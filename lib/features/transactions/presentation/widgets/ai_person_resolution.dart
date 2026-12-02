@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:simon_ledger_flutter/core/theme/app_tokens.dart';
 
 import '../../../../core/models/ai_draft.dart';
 import '../../../../core/models/person.dart';
@@ -33,7 +34,7 @@ class AiPersonResolution extends StatelessWidget {
     ];
     final role = match.role == 'payer' ? '付款人' : '分摊成员';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

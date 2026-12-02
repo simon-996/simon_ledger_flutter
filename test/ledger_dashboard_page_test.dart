@@ -195,8 +195,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2025年1月2日'), findsOneWidget);
       expect(find.text('支出 CNY 21.00 · 收入 CNY 0.00'), findsOneWidget);
-      expect(find.text('支出 (CNY)'), findsOneWidget);
-      expect(find.text('结余 (CNY)'), findsNothing);
+      final heading = find.byKey(const ValueKey('dashboard-summary-heading'));
+      expect(
+        find.descendant(of: heading, matching: find.text('支出')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: heading, matching: find.text('结余')),
+        findsNothing,
+      );
       expect(
         find.descendant(
           of: find.byType(FittedBox).first,
@@ -207,10 +214,17 @@ void main() {
       expect(find.text('outside'), findsNothing);
       expect(find.text('income'), findsNothing);
       expect(find.text('2025-01-02 23:59'), findsOneWidget);
-      await tester.tap(find.text('USD').first);
+      await tester.tap(find.byKey(const ValueKey('currency-option-USD')));
       await tester.pumpAndSettle();
       expect(find.text('支出 USD 3.00 · 收入 USD 0.00'), findsOneWidget);
-      expect(find.text('支出 (USD)'), findsOneWidget);
+      expect(
+        find.descendant(of: heading, matching: find.text('支出')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: heading, matching: find.text('US\$ USD')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(FittedBox).first,
@@ -285,7 +299,11 @@ void main() {
 
     expect(
       tester.getTopLeft(find.byType(TextField)).dy,
-      lessThan(tester.getTopLeft(find.text('结余 (CNY)')).dy),
+      lessThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('dashboard-summary-heading')))
+            .dy,
+      ),
     );
     expect(find.text('6月2日'), findsOneWidget);
 
@@ -312,15 +330,25 @@ void main() {
 
     expect(find.text('工资到账'), findsOneWidget);
     expect(find.text('咖啡'), findsNothing);
-    expect(find.text('收入 (CNY)'), findsOneWidget);
-    expect(find.text('结余 (CNY)'), findsNothing);
+    final heading = find.byKey(const ValueKey('dashboard-summary-heading'));
+    expect(
+      find.descendant(of: heading, matching: find.text('收入')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: heading, matching: find.text('结余')),
+      findsNothing,
+    );
 
     await tester.tap(find.byTooltip('筛选流水'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('支出').last);
     await tester.tap(find.text('应用筛选'));
     await tester.pumpAndSettle();
-    expect(find.text('支出 (CNY)'), findsOneWidget);
+    expect(
+      find.descendant(of: heading, matching: find.text('支出')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byType(FittedBox).first,
@@ -339,7 +367,10 @@ void main() {
     expect(find.text('工资到账'), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 700));
     await tester.pumpAndSettle();
-    expect(find.text('结余 (CNY)'), findsOneWidget);
+    expect(
+      find.descendant(of: heading, matching: find.text('结余')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byType(FittedBox).first,
@@ -349,68 +380,70 @@ void main() {
     );
   });
 
-  testWidgets('settlement uses ledger person UUIDs instead of linked accounts', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.binding.setSurfaceSize(const Size(900, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final database = DatabaseService();
-    final ledger = Ledger()
-      ..uuid = 'settle-ledger'
-      ..name = '结清测试'
-      ..baseCurrencyCode = 'CNY'
-      ..personUuids = ['person-alice', 'person-bob'];
-    await database.saveLedger(ledger);
-    await database.savePerson(
-      Person()
-        ..uuid = 'person-alice'
-        ..name = 'Alice'
-        ..linkedUserUuid = 'user-alice',
-    );
-    await database.savePerson(
-      Person()
-        ..uuid = 'person-bob'
-        ..name = 'Bob'
-        ..linkedUserUuid = 'user-bob',
-    );
-    await database.saveTransaction(
-      TransactionRecord()
-        ..uuid = 'advance-1'
-        ..ledgerUuid = ledger.uuid
-        ..type = 0
-        ..amount = 211
-        ..currencyCode = 'CNY'
-        ..category = '交通'
-        ..note = ''
-        ..payerPersonUuid = 'person-bob'
-        ..personUuids = ['person-alice']
-        ..createdAt = DateTime(2026, 12, 1, 10),
-    );
+  testWidgets(
+    'settlement uses ledger person UUIDs instead of linked accounts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(900, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = DatabaseService();
+      final ledger = Ledger()
+        ..uuid = 'settle-ledger'
+        ..name = '结清测试'
+        ..baseCurrencyCode = 'CNY'
+        ..personUuids = ['person-alice', 'person-bob'];
+      await database.saveLedger(ledger);
+      await database.savePerson(
+        Person()
+          ..uuid = 'person-alice'
+          ..name = 'Alice'
+          ..linkedUserUuid = 'user-alice',
+      );
+      await database.savePerson(
+        Person()
+          ..uuid = 'person-bob'
+          ..name = 'Bob'
+          ..linkedUserUuid = 'user-bob',
+      );
+      await database.saveTransaction(
+        TransactionRecord()
+          ..uuid = 'advance-1'
+          ..ledgerUuid = ledger.uuid
+          ..type = 0
+          ..amount = 211
+          ..currencyCode = 'CNY'
+          ..category = '交通'
+          ..note = ''
+          ..payerPersonUuid = 'person-bob'
+          ..personUuids = ['person-alice']
+          ..createdAt = DateTime(2026, 12, 1, 10),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(database),
-          authTokenProvider.overrideWith((ref) async => null),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: LedgerDashboardPage(ledger: ledger),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(database),
+            authTokenProvider.overrideWith((ref) async => null),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: LedgerDashboardPage(ledger: ledger),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('已结清'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settlement-confirm')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('已结清'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settlement-confirm')));
+      await tester.pumpAndSettle();
 
-    final settlement = (await database.getTransactionsForLedger(ledger.uuid))
-        .firstWhere((transaction) => transaction.type == 2);
-    expect(settlement.payerPersonUuid, 'person-alice');
-    expect(settlement.personUuids, ['person-bob']);
-    expect(tester.takeException(), isNull);
-  });
+      final settlement = (await database.getTransactionsForLedger(
+        ledger.uuid,
+      )).firstWhere((transaction) => transaction.type == 2);
+      expect(settlement.payerPersonUuid, 'person-alice');
+      expect(settlement.personUuids, ['person-bob']);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

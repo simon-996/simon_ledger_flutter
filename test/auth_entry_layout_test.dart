@@ -30,8 +30,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('登录 Simon Ledger'), findsOneWidget);
-    expect(find.text('登录后即可在多台设备同步账本。'), findsOneWidget);
+    expect(find.text('登录后加入账本'), findsOneWidget);
+    expect(find.text('登录 Simon Ledger'), findsNothing);
+    expect(find.text('登录后即可在多台设备同步账本。'), findsNothing);
 
     final list = find.descendant(
       of: find.byType(AuthPanel),
