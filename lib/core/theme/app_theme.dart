@@ -468,6 +468,7 @@ class AppTheme {
     return light.copyWith(
       brightness: Brightness.dark,
       colorScheme: colorScheme,
+      iconTheme: IconThemeData(color: kDefaultIconLightColor),
       extensions: const [AppColors.dark],
       textTheme: textTheme,
       canvasColor: AppPalette.darkBackground,
