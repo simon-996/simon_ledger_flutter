@@ -21,9 +21,8 @@ class PlatformAiRecorderDevice implements AiRecorderDevice {
   @override
   Future<Stream<Uint8List>> startAudioStream() => _recorder.startStream(
     const RecordConfig(
-      encoder: AudioEncoder.aacLc,
-      sampleRate: 16000,
-      bitRate: 24000,
+      encoder: AudioEncoder.pcm16bits,
+      sampleRate: 22050,
       numChannels: 1,
     ),
   );
