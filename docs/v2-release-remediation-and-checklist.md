@@ -13,8 +13,8 @@
 | **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[x]` |
 | **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[x]` |
 | **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[x]` |
-| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装全量包，临时借用服务器 AI Key（仅内存注入）跑完真机与 AI 实测并重打最终包 | `[ ]` R5.1–R5.7 已全部通过；最终正式全量 APK 待 UI 分支合并后重打 |
-| **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 按顺序等待 R5 |
+| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装全量包，临时借用服务器 AI Key（仅内存注入）跑完真机与 AI 实测并重打最终包 | `[x]` R5.1–R5.7 已通过，UI 回归与正式全量 APK 验证完成 |
+| **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 等待生产确认，先备份数据库 |
 
 ### 执行记录（2026-12-01）
 
@@ -33,10 +33,18 @@
 - `R5.3`–`R5.6`：JPY 账本参考汇率、HKD 加入、EXACT 600/400 非均摊；飞行模式记账后联网自动同步、另一设备可见；viewer 无编辑入口且 `POST /transactions` 返回 403、移除成员旧邀请失效、群主转让后原群主退出；双端离线修改同笔流水触发 409，冲突中心选择多端版本后列表与统计刷新。以上均通过。
 - `R5.7`（2026-12-02 续测）：文字长句「昨晚打车35元，我付的，和R5乙均摊」成功生成草稿；语音 PCM16 22050 重采样后真机转写成功；后台白名单、用量、全局熔断均通过。OCR 凭据问题已解除：现有 ASR 子账号开通 OCR 后，API 直调泰语小票成功。新增「小众语言」开关：默认只走中英文 OCR，勾选后才传 `ConfigID=MulOCR`（100+ 语种），旁边感叹号弹窗说明语种并提示会增加耗时；OCR 请求超时单独放宽到 90 秒。DeepSeek 关闭 thinking（`reasoning.effort=none`）、`max_output_tokens=2400`、`temperature=0`。API 实测：文字 `1.53s`；中文小票默认 `1.46s`；泰语小票勾选后 `2.41s`（优化前同一张 `28.7s`），金额 450 / THB / 餐饮，泰文与日期 `02/12/2026` 完整。Flutter 全量 `605` 项、API 全量 `684` 项（18 跳过）通过，`flutter analyze` 无问题；代码已合并回两仓 `master`。
 - `R5.7` 真机通过（2026-12-02 最新 `master`）：重新构建 arm64 测试包 `build/app/outputs/flutter-apk/app-release.apk`（71,055,711 B，构建时间 `2026-12-02 14:14:19`，内置本地 API `http://127.0.0.1:18080`），`adb install -r` 覆盖安装到 `a46f435c` 并启动。默认未勾选「小众语言」时选中文小票，真机返回 `JPY 46` / 餐饮 / 备注「晚餐小票，牛肉面38.00与可乐8.00，合计46.00」；勾选「小众语言」后选泰语小票，真机返回 `THB 450.00` / 餐饮 / 泰文备注「泰国餐厅用餐，含虾炒饭、冬阴功汤和矿泉水」，数秒内出草稿，无 30 秒超时。感叹号信息弹窗列出 100+ 语种并提示会增加耗时；`am force-stop` 后重启 App，复选框仍保持勾选。`R5.7` 打勾，真机截图存于 `android-verification/07`–`11`。
-- `R5.7` 包不用于发布：`build/app/outputs/flutter-apk/app-release.apk` 的历史正式包（70,891,643 B）构建于本次代码变更之前，**已过期**；当前同路径文件已是 71,055,711 B 的本地 API 测试包。最终必须重新执行不带 `API_BASE_URL`、不拆 ABI 的正式全量构建。
+- `R5.7` 包不用于发布：`build/app/outputs/flutter-apk/app-release.apk` 的历史正式包（70,891,643 B）构建于本次代码变更之前，**已过期**；R5.7 当时同路径为 71,055,711 B 的本地 API 测试包。随后已基于 UI 修复后的 `master` 重建正式包，见下方 R5 最终记录。
 - `R5` 代码清理：移除 `AiTranscriptionService` 的 `/tmp` 诊断写入和 `AUDIO_DEBUG` 打印，移除录音临时 `AudioInterruptionMode.none`。
 - `R5` 历史正式包（已过期，仅记录）：`build/app/outputs/flutter-apk/app-release.apk`，70,891,643 B（67.6 MiB），构建时间 2026-12-02 08:30:44，SHA-256 `E447F36C58FDBD9C2C3276F669B8CB038F5217423E9042B72DDA8BA411BB3261`；`apksigner` 证书 SHA-256 `01:C5:65:67:0C:D3:09:FA:59:A5:F5:75:41:63:96:4F:3A:08:E1:E6:1C:45:E4:6D:A5:44:CE:96:1D:F4:19:08`，与 `assetlinks.json` 一致；三 ABI 的 `libapp.so` 均只含生产 `https://ledger-api.simon996.com`，`http://127.0.0.1:18080` 出现 0 次。
 
+
+### R5 最终记录（2026-12-02）
+
+- UI 合并记录为 `35e16b5` 和 `67531bc`。最终巡检发现深色操作图标对比不足、窄屏记账币种按钮溢出，修复 `49e6df8` 经独立 worktree 验证后合并为 `8d0cbe0`。`flutter analyze --no-fatal-infos` 无问题，`flutter test` 659 项通过。
+- Flutter `master` `8d0cbe0` 执行 `flutter build apk --release`，未传 `API_BASE_URL`，未拆 ABI。包名 `com.simon.ledger`，版本 `2.1.0+12`，71,055,711 B，文件 SHA-256 `D33C0982B3F7B7DB6317264DCEBA62F63AD9D2B141F716A65088980A019AB75D`。 发布文件保存在工作区 `release/SimonLedger-2.1.0+12-release.apk`，旁有 `.sha256` 校验文件。
+- `apksigner verify --verbose --print-certs` 通过，证书 SHA-256 `01:C5:65:67:0C:D3:09:FA:59:A5:F5:75:41:63:96:4F:3A:08:E1:E6:1C:45:E4:6D:A5:44:CE:96:1D:F4:19:08` 与 `web/.well-known/assetlinks.json` 一致。`libapp.so` 的 arm64-v8a / armeabi-v7a / x86_64 各含 1 次 `https://ledger-api.simon996.com`、0 次 `http://127.0.0.1:18080`。
+- 设备 Xiaomi 17 Pro（`a46f435c`），深色、字体 `1.15`，用 `wm size 1040x2264` 在 520 dpi 下模拟 320 dp 窄屏。正式包离线复测记账、账本列表、详情、统计、待核对与退出登录弹窗。币种选择器完整显示 CNY / JPY / HKD / THB，窄屏记账币种按钮无溢出，深色操作图标可读。AI 复选框与信息弹窗用同一源码树的 arm64 测试包和本机授权桩验证，覆盖原始宽度与 320 dp，弹窗正文和关闭按钮完整，复选框可切换。沿用已记录的 R5.7 OCR 服务实测。 证据为工作区 `android-verification/19`–`35`，其中 `24`–`28` 来自本机联调包。
+- 已装回正式包、退出临时账号、停止本机授权桩、移除 USB 转发，并恢复屏幕尺寸、字体、深色、息屏/常亮及飞行模式。本轮视觉验证未使用 AI Key。正式包线上联调留在 R6。 R6 等待确认，首项为数据库完整备份。
 
 ---
 
