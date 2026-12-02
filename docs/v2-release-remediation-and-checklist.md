@@ -13,7 +13,7 @@
 | **R2** | 必补配置模板 | `simon-ledger-api` | 在 `application-prod.yml.example` 补齐 `trusted-proxies` 说明，防止线上 Docker+Nginx 全站共用限流桶 | `[x]` |
 | **R3** | 发版前必改 | `simon_ledger_flutter` | 递增 `pubspec.yaml` 版本号（如 `2.0.9+11` → `2.1.0+12`）并重跑全量校验 | `[x]` |
 | **R4** | 发版前必做 | 三个仓库 | 分别把本地尚未推送的提交 `git push` 到 `origin/master` | `[x]` |
-| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装全量包，临时借用服务器 AI Key（仅内存注入）跑完真机与 AI 实测并重打最终包 | `[ ]` R5.1–R5.6 已通过；R5.7 文字/语音/后台已通过，OCR 缺生产凭据；最终 APK 已重打 |
+| **R5** | 发版前必测 | 物理 Android 真机 + 后台 | 插上真实手机安装全量包，临时借用服务器 AI Key（仅内存注入）跑完真机与 AI 实测并重打最终包 | `[ ]` R5.1–R5.6 已通过；R5.7 文字/语音/后台已通过，OCR API 已通过，真机新 UI 待验收；最终 APK 已过期待重打 |
 | **R6** | 正式上线 SOP | 数据库 → API → Admin → Web → APK | 按不可颠倒的顺序执行 SQL（**含 `010` 和 `011`**）、部署服务并验收 | `[ ]` 按顺序等待 R5 |
 
 ### 执行记录（2026-12-01）
@@ -31,9 +31,11 @@
 - `R5` 物理真机执行（2026-12-02）：设备 Xiaomi 17 Pro（`25098PN5AC`），Android 17 / API 37，serial `a46f435c`，主屏 1220×2656、density 520；使用 `flutter build apk --release` 全量通用包，未拆 ABI。
 - `R5.1` / `R5.2`：正常字体与系统字体 `1.15` 下账本详情、统计页币种按钮均完整显示 `CNY / JPY / HKD`；深色 + `1.15` 巡检账本列表、详情、统计、记账，无裁切、无白底白字。修复 `SegmentedButton` 币种 label 为纯 `Text(currency)`，并清理两处多余括号。
 - `R5.3`–`R5.6`：JPY 账本参考汇率、HKD 加入、EXACT 600/400 非均摊；飞行模式记账后联网自动同步、另一设备可见；viewer 无编辑入口且 `POST /transactions` 返回 403、移除成员旧邀请失效、群主转让后原群主退出；双端离线修改同笔流水触发 409，冲突中心选择多端版本后列表与统计刷新。以上均通过。
-- `R5.7`：文字长句「昨晚打车35元，我付的，和R5乙均摊」在 `receiveTimeout` 20s→30s 后成功生成草稿；语音改为 PCM16 22050、`application/octet-stream` + `?sampleRate=22050`，服务端 22050→16000 重采样后真机录音转写成功并生成草稿；后台白名单、用量、全局熔断均验证。OCR 仍阻断：生产 `secrets/api.env` 只有 `DEEPSEEK_API_KEY`、`TENCENT_ASR_SECRET_ID`、`TENCENT_ASR_SECRET_KEY`，无 `TENCENT_OCR_SECRET_ID/KEY`；用现有 ASR 凭据调用 `GeneralAccurateOCR` / `GeneralBasicOCR` 均返回 `AuthFailure.UnauthorizedOperation`。
-- `R5` 代码与测试：移除 `AiTranscriptionService` 的 `/tmp` 诊断写入和 `AUDIO_DEBUG` 打印，移除录音临时 `AudioInterruptionMode.none`；`flutter analyze` 无问题，`flutter test` 592 项通过；`mvn test` 全绿。最终正式全量 APK 已重打（不带 `API_BASE_URL`、不拆 ABI），产物与签名校验见下条。
-- `R5` 最终包：`build/app/outputs/flutter-apk/app-release.apk`，70,891,643 B（67.6 MiB），构建时间 2026-12-02 08:30:44，SHA-256 `E447F36C58FDBD9C2C3276F669B8CB038F5217423E9042B72DDA8BA411BB3261`；`apksigner` 证书 SHA-256 `01:C5:65:67:0C:D3:09:FA:59:A5:F5:75:41:63:96:4F:3A:08:E1:E6:1C:45:E4:6D:A5:44:CE:96:1D:F4:19:08`，与 `assetlinks.json` 一致；三 ABI 的 `libapp.so` 均只含生产 `https://ledger-api.simon996.com`，`http://127.0.0.1:18080` 出现 0 次。
+- `R5.7`（2026-12-02 续测）：文字长句「昨晚打车35元，我付的，和R5乙均摊」成功生成草稿；语音 PCM16 22050 重采样后真机转写成功；后台白名单、用量、全局熔断均通过。OCR 凭据问题已解除：现有 ASR 子账号开通 OCR 后，API 直调泰语小票成功。新增「小众语言」开关：默认只走中英文 OCR，勾选后才传 `ConfigID=MulOCR`（100+ 语种），旁边感叹号弹窗说明语种并提示会增加耗时；OCR 请求超时单独放宽到 90 秒。DeepSeek 关闭 thinking（`reasoning.effort=none`）、`max_output_tokens=2400`、`temperature=0`。API 实测：文字 `1.53s`；中文小票默认 `1.46s`；泰语小票勾选后 `2.41s`（优化前同一张 `28.7s`），金额 450 / THB / 餐饮，泰文与日期 `02/12/2026` 完整。Flutter 全量 `605` 项、API 全量 `684` 项（18 跳过）通过，`flutter analyze` 无问题；代码已合并回两仓 `master`。
+- `R5.7` 真机阻塞：新的 arm64 测试 APK 已构建（`D:\workplace\projects\simon-ledger\.tmp\r5\ocr-language-test.apk`，25,635,297 B，SHA-256 `2D15F2E86EA8A8B0060BCDF872CEDDC6CDFBB8253842743C6B15DFEB1B7B1975`，本地 API `http://127.0.0.1:18080`），但安装前真机 `a46f435c` 掉线，`adb devices` 为空，故小众语言复选框、信息弹窗、默认/勾选 OCR 与跨重启持久化尚未在物理机验收；`R5.7` 仍为 `[ ]`。
+- `R5.7` 包不用于发布：`build/app/outputs/flutter-apk/app-release.apk` 的既有正式包（70,891,643 B）构建于本次代码变更之前，**已过期**；R5.7 真机通过后必须重新执行不带 `API_BASE_URL`、不拆 ABI 的正式全量构建。
+- `R5` 代码清理：移除 `AiTranscriptionService` 的 `/tmp` 诊断写入和 `AUDIO_DEBUG` 打印，移除录音临时 `AudioInterruptionMode.none`。
+- `R5` 历史正式包（已过期，仅记录）：`build/app/outputs/flutter-apk/app-release.apk`，70,891,643 B（67.6 MiB），构建时间 2026-12-02 08:30:44，SHA-256 `E447F36C58FDBD9C2C3276F669B8CB038F5217423E9042B72DDA8BA411BB3261`；`apksigner` 证书 SHA-256 `01:C5:65:67:0C:D3:09:FA:59:A5:F5:75:41:63:96:4F:3A:08:E1:E6:1C:45:E4:6D:A5:44:CE:96:1D:F4:19:08`，与 `assetlinks.json` 一致；三 ABI 的 `libapp.so` 均只含生产 `https://ledger-api.simon996.com`，`http://127.0.0.1:18080` 出现 0 次。
 
 
 ---
@@ -381,7 +383,7 @@ git push origin master
 | **R5.4** | 断网记账 → 联网自动同步 | 打开飞行模式记 1 笔支出（立即成功并显示待同步），关闭飞行模式后自动同步上云，另一台设备刷新可见 | `[x]` 2026-12-02：飞行模式保存、待同步、联网自动同步、另一设备可见 |
 | **R5.5** | 成员治理与退群/踢人 | 群主移除一名成员后，该成员手里原有的旧邀请链接立刻失效；测试群主转让后原群主可正常退出账本；验证 `viewer` 成员既看不到编辑按钮、强行调接口也会报 403 | `[x]` 2026-12-02：viewer 无编辑入口且 API 403；移除成员旧邀请失效；转让群主后原群主退出成功 |
 | **R5.6** | 冲突解决中心 | 两台设备断网同时修改同一笔流水，先后联网触发 409 冲突，进冲突中心选「使用云端」或「保留本机」，列表与统计立即刷新正确 | `[x]` 2026-12-02：双端离线修改 11/12，恢复联网后 409、冲突中心选择多端版本、列表与统计刷新通过 |
-| **R5.7** | AI 文字 + 语音 + 小票 OCR（临时借用服务器密钥 + 本机后台开白名单） | 后台给测试号开 AI 白名单后：输入 `昨天打车两百五，吃饭180，我付的` 准确识别 `250` 和 `180`；按住录音说完转写成功；拍一张小票/选相册账单图 OCR 成功进草稿队列；在管理后台看到今日用量上升，打开「全局熔断开关」后 App 提示维护中、关闭后恢复 | `[ ]` 文字/语音/白名单/用量/熔断均通过；OCR 仍被生产 OCR 凭据阻断（`AuthFailure.UnauthorizedOperation`） |
+| **R5.7** | AI 文字 + 语音 + 小票 OCR（临时借用服务器密钥 + 本机后台开白名单） | 后台给测试号开 AI 白名单后：输入 `昨天打车两百五，吃饭180，我付的` 准确识别 `250` 和 `180`；按住录音说完转写成功；拍一张小票/选相册账单图 OCR 成功进草稿队列；默认中英文，勾选「小众语言」后识别泰语等小票；在管理后台看到今日用量上升，打开「全局熔断开关」后 App 提示维护中、关闭后恢复 | `[ ]` 文字/语音/白名单/用量/熔断通过；OCR API 通过（中文默认 `1.46s`、泰语勾选 `2.41s`，优化前 `28.7s`）；真机新 UI 因设备掉线未验收 |
 
 ### 3. R5 收尾清理、重打最终正式全量 APK 并更新文档（进入 R6 前必做！）
 
