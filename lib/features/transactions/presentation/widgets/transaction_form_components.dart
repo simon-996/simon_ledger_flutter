@@ -676,9 +676,7 @@ class _CategoryCreateSheetState extends State<_CategoryCreateSheet> {
     final duplicated = widget.categories.contains(normalized);
     final canSubmit = normalized.isNotEmpty && !duplicated;
 
-    return AnimatedPadding(
-      duration: AppMotion.fast,
-      curve: AppMotion.standard,
+    return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SafeArea(
         top: false,

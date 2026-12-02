@@ -6,6 +6,7 @@ import '../../../../core/models/conflict_record.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import 'conflict_detail_page.dart';
 
 class ConflictCenterPage extends ConsumerWidget {
@@ -17,8 +18,10 @@ class ConflictCenterPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recordsAsync = ref.watch(conflictRecordsProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('待核对')),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('待核对')),
       body: AppContentFrame(
         child: recordsAsync.when(
           loading: () => const AppLoadingState(
@@ -95,6 +98,7 @@ class ConflictCenterPage extends ConsumerWidget {
             );
           },
         ),
+      ),
       ),
     );
   }

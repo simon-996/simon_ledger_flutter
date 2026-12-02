@@ -404,7 +404,7 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final sheetHeight = _stableSheetHeight(
       viewportHeight: viewportHeight,
@@ -420,15 +420,13 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
       personProvider(includeDeleted: true, ledgerUuid: widget.ledger.uuid),
     );
 
-    return AnimatedPadding(
+    return Padding(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
         top: 8,
         bottom: bottomInset + 16,
       ),
-      duration: AppMotion.fast,
-      curve: AppMotion.standard,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -444,135 +442,128 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      AppAnimatedEntry(
-                        child: AppSectionCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TransactionTypeSelector(
-                                selectedType: _transactionType,
-                                onChanged: _setTransactionType,
-                              ),
-                              const SizedBox(height: 14),
-                              TransactionResponsivePair(
-                                breakpoint: 0,
-                                first: SizedBox(
-                                  height: _amountError == null
-                                      ? transactionAmountControlHeight
-                                      : 118,
-                                  child: TextField(
-                                    key: _amountAnchor,
-                                    focusNode: _amountFocus,
-                                    controller: _amountController,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    style: Theme.of(context)
+                      AppSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TransactionTypeSelector(
+                              selectedType: _transactionType,
+                              onChanged: _setTransactionType,
+                            ),
+                            const SizedBox(height: 14),
+                            TransactionResponsivePair(
+                              breakpoint: 0,
+                              first: SizedBox(
+                                height: _amountError == null
+                                    ? transactionAmountControlHeight
+                                    : 118,
+                                child: TextField(
+                                  key: _amountAnchor,
+                                  focusNode: _amountFocus,
+                                  controller: _amountController,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(
+                                        fontWeight: AppTheme.emphasisWeight,
+                                      ),
+                                  decoration: InputDecoration(
+                                    labelText: '金额',
+                                    errorText: _amountError,
+                                    errorMaxLines: 3,
+                                    hintText: '0.00',
+                                    hintStyle: Theme.of(context)
                                         .textTheme
-                                        .headlineSmall
+                                        .titleMedium
                                         ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.62),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                    prefixText: '$_selectedCurrency ',
+                                    prefixStyle: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
                                           fontWeight: AppTheme.emphasisWeight,
                                         ),
-                                    decoration: InputDecoration(
-                                      labelText: '金额',
-                                      errorText: _amountError,
-                                      errorMaxLines: 3,
-                                      hintText: '0.00',
-                                      hintStyle: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            color: colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.62),
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                      prefixText: '$_selectedCurrency ',
-                                      prefixStyle: Theme.of(context)
-                                          .textTheme
-                                          .labelLarge
-                                          ?.copyWith(
-                                            color: colorScheme.onSurfaceVariant,
-                                            fontWeight: AppTheme.emphasisWeight,
-                                          ),
-                                    ),
-                                    onChanged: (value) {
-                                      _limitAmountPrecision(value);
-                                      if (_usesCustomSplit &&
-                                          _splitMode == 'EXACT' &&
-                                          _shareAmounts.isEmpty) {
-                                        final amount = double.tryParse(value);
-                                        if (amount != null && amount > 0) {
-                                          _fillEqualAmountShares(
-                                            amount,
-                                            _selectedPersonIds.toList(),
-                                          );
-                                        }
-                                      }
-                                      setState(() {});
-                                    },
                                   ),
-                                ),
-                                second: CurrencySelector(
-                                  currencies: currencyOptions,
-                                  selectedCurrency: _selectedCurrency,
-                                  onChanged: (currency) {
-                                    setState(() {
-                                      _selectedCurrency = currency;
-                                    });
+                                  onChanged: (value) {
+                                    _limitAmountPrecision(value);
+                                    if (_usesCustomSplit &&
+                                        _splitMode == 'EXACT' &&
+                                        _shareAmounts.isEmpty) {
+                                      final amount = double.tryParse(value);
+                                      if (amount != null && amount > 0) {
+                                        _fillEqualAmountShares(
+                                          amount,
+                                          _selectedPersonIds.toList(),
+                                        );
+                                      }
+                                    }
+                                    setState(() {});
                                   },
                                 ),
                               ),
-                            ],
-                          ),
+                              second: CurrencySelector(
+                                currencies: currencyOptions,
+                                selectedCurrency: _selectedCurrency,
+                                onChanged: (currency) {
+                                  setState(() {
+                                    _selectedCurrency = currency;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      AppAnimatedEntry(
-                        delay: const Duration(milliseconds: 60),
-                        child: AppSectionCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              AppAnimatedSwitcher(
-                                child: AppSectionHeader(
-                                  key: ValueKey(
-                                    'edit-category-header-$_transactionType',
-                                  ),
-                                  title: '分类',
-                                  trailing: Icon(
-                                    _transactionType == 0
-                                        ? Icons.trending_down_rounded
-                                        : Icons.trending_up_rounded,
-                                    color: transactionAccentColor(
-                                      context,
-                                      _transactionType,
-                                    ),
+                      AppSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppAnimatedSwitcher(
+                              child: AppSectionHeader(
+                                key: ValueKey(
+                                  'edit-category-header-$_transactionType',
+                                ),
+                                title: '分类',
+                                trailing: Icon(
+                                  _transactionType == 0
+                                      ? Icons.trending_down_rounded
+                                      : Icons.trending_up_rounded,
+                                  color: transactionAccentColor(
+                                    context,
+                                    _transactionType,
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              CategorySelector(
-                                key: _categoryAnchor,
-                                categories: _currentCategories,
-                                selectedCategory: _selectedCategory,
-                                isIncome: _transactionType == 1,
-                                onChanged: (category) {
-                                  setState(() {
-                                    _selectedCategory = category;
-                                  });
-                                },
-                                onAddCategory: _addCurrentCategory,
-                              ),
-                              TransactionFieldError(message: _categoryError),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: 12),
+                            CategorySelector(
+                              key: _categoryAnchor,
+                              categories: _currentCategories,
+                              selectedCategory: _selectedCategory,
+                              isIncome: _transactionType == 1,
+                              onChanged: (category) {
+                                setState(() {
+                                  _selectedCategory = category;
+                                });
+                              },
+                              onAddCategory: _addCurrentCategory,
+                            ),
+                            TransactionFieldError(message: _categoryError),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      AppAnimatedEntry(
-                        delay: const Duration(milliseconds: 120),
-                        child: peopleAsyncValue.when(
+                      peopleAsyncValue.when(
                           loading: () => const AppSectionCard(
                             child: Center(
                               child: SizedBox.square(
@@ -782,7 +773,6 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                               ),
                             );
                           },
-                        ),
                       ),
                       const SizedBox(height: 14),
                       TransactionDateControl(
@@ -799,9 +789,8 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
                         },
                         onChanged: (date) => setState(() => _date = date),
                       ),
-                      AppAnimatedEntry(
+                      KeyedSubtree(
                         key: _noteAnchor,
-                        delay: const Duration(milliseconds: 180),
                         child: TextField(
                           controller: _noteController,
                           maxLength: 512,

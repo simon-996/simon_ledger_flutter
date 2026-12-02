@@ -15,7 +15,6 @@ import 'core/services/invite_link_service.dart';
 import 'core/services/profile_sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_components.dart';
-import 'core/widgets/app_glass.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/home/presentation/screens/home_page.dart';
 import 'features/ledgers/presentation/providers/ledger_provider.dart';
@@ -186,7 +185,7 @@ class _SimonLedgerAppState extends ConsumerState<SimonLedgerApp>
         final dark = Theme.of(context).brightness == Brightness.dark;
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: AppBackdrop(child: child ?? const SizedBox.shrink()),
+          child: child ?? const SizedBox.shrink(),
         );
       },
       routes: {

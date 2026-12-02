@@ -5,6 +5,7 @@ import '../../../../core/preferences/theme_mode_preference.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_floating_tab_bar.dart';
+import '../../../../core/widgets/app_glass.dart';
 
 class AppearanceSettingsPage extends ConsumerWidget {
   const AppearanceSettingsPage({super.key});
@@ -13,8 +14,10 @@ class AppearanceSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(themeModeProvider);
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('外观设置')),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('外观设置')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           AppTheme.pagePadding,
@@ -77,6 +80,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

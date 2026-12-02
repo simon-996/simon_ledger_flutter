@@ -14,10 +14,10 @@ void main() {
       ),
     );
 
-    final container = tester.widget<AnimatedContainer>(
+    final container = tester.widget<Container>(
       find.descendant(
         of: find.byType(AppSectionCard),
-        matching: find.byType(AnimatedContainer),
+        matching: find.byType(Container),
       ),
     );
     final decoration = container.decoration! as BoxDecoration;

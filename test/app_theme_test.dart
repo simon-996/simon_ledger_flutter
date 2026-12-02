@@ -23,7 +23,7 @@ void main() {
     expect(scheme.error, const Color(0xFFDC2626));
     expect(AppPalette.background, const Color(0xFFF4F5F8));
     expect(AppTheme.radiusLarge, 28);
-    expect(theme.scaffoldBackgroundColor, Colors.transparent);
+    expect(theme.scaffoldBackgroundColor, AppPalette.backdrop);
     expect(theme.appBarTheme.systemOverlayStyle, SystemUiOverlayStyle.dark);
     expect(scheme.surfaceContainerLowest, Colors.white);
     expect(scheme.surfaceContainerLow, const Color(0xFFFAFBFC));

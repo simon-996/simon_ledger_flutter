@@ -5,6 +5,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/models/ledger.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../widgets/ledger_invite_widgets.dart';
@@ -38,8 +39,10 @@ class _LedgerMembersPageState extends ConsumerState<LedgerMembersPage> {
   Widget build(BuildContext context) {
     final membersAsync = ref.watch(ledgerMembersProvider(_ledgerUuid));
     final currentUser = ref.watch(currentUserProvider).value;
-    return Scaffold(
-      appBar: AppBar(
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
         title: Text(_role == 'owner' ? '成员管理 · 群主' : '成员管理'),
         actions: [
           IconButton(
@@ -118,6 +121,7 @@ class _LedgerMembersPageState extends ConsumerState<LedgerMembersPage> {
             );
           },
         ),
+      ),
       ),
     );
   }

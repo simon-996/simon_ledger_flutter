@@ -58,6 +58,33 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
   final _searchController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _scheduleAutoSyncIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant LedgerListTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((!oldWidget.autoSyncEnabled && widget.autoSyncEnabled) ||
+        widget.ledgers.length != oldWidget.ledgers.length) {
+      _scheduleAutoSyncIfNeeded();
+    }
+  }
+
+  void _scheduleAutoSyncIfNeeded() {
+    if (!widget.autoSyncEnabled || widget.ledgers.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final token = ref.read(authTokenProvider).value;
+      final isCloudMode = token != null && token.isValid;
+      if (isCloudMode && widget.autoSyncEnabled && widget.ledgers.isNotEmpty) {
+        _autoSyncPendingLedgers();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -65,17 +92,16 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authTokenProvider, (previous, next) {
+      if (previous?.value?.isValid != true && next.value?.isValid == true) {
+        _scheduleAutoSyncIfNeeded();
+      }
+    });
     final token = ref.watch(authTokenProvider).value;
     final isCloudMode = token != null && token.isValid;
     final peopleById = ref
         .watch(cachedPeopleProvider)
         .maybeWhen(data: peopleByUuid, orElse: () => const <String, Person>{});
-
-    if (isCloudMode && widget.autoSyncEnabled && widget.ledgers.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _autoSyncPendingLedgers();
-      });
-    }
 
     if (widget.ledgers.isEmpty) {
       return SizedBox.expand(
@@ -141,9 +167,7 @@ class _LedgerListTabState extends ConsumerState<LedgerListTab> {
       final conflictCount = ref.watch(ledgerConflictCountProvider(ledger.uuid));
       final operation = _ledgerOperations[ledger.uuid];
       final isBusy = operation != null;
-      final delayMs = (index < 6 ? index : 6) * 45;
-      final card = AppAnimatedEntry(
-        delay: Duration(milliseconds: delayMs),
+      final card = RepaintBoundary(
         child: _LedgerCard(
           ledger: ledger,
           income: stats['income'] ?? 0,
@@ -807,8 +831,11 @@ class _LedgerCard extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    colorScheme.surface.withValues(alpha: 0.92),
-                    colorScheme.surface.withValues(alpha: 0.76),
+                    colorScheme.surface,
+                    Color.alphaBlend(
+                      colorScheme.surfaceContainerLow.withValues(alpha: 0.68),
+                      colorScheme.surface,
+                    ),
                   ],
                 )
               : null,
@@ -816,16 +843,10 @@ class _LedgerCard extends StatelessWidget {
           border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: isBusy ? 0.09 : 0.07),
-              blurRadius: isBusy ? 32 : 26,
-              spreadRadius: -8,
-              offset: Offset(0, isBusy ? 16 : 12),
-            ),
-            BoxShadow(
-              color: colorScheme.primary.withValues(alpha: 0.035),
-              blurRadius: 28,
-              spreadRadius: -16,
-              offset: const Offset(0, 6),
+              color: colorScheme.shadow.withValues(alpha: isBusy ? 0.08 : 0.06),
+              blurRadius: isBusy ? 16 : 12,
+              spreadRadius: -6,
+              offset: Offset(0, isBusy ? 8 : 6),
             ),
           ],
         ),

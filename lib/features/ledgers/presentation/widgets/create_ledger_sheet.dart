@@ -84,6 +84,9 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   bool _draftSelfDeselected = false;
   bool _submitting = false;
   bool _syncToCloud = true;
+  bool _didScheduleInitialFocus = false;
+  Animation<double>? _routeAnimation;
+  AnimationStatusListener? _routeAnimationListener;
 
   @override
   void initState() {
@@ -119,7 +122,34 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didScheduleInitialFocus || widget.existingLedger != null) return;
+    _didScheduleInitialFocus = true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nameFocus.requestFocus();
+      });
+    } else {
+      _routeAnimation = animation;
+      _routeAnimationListener = (status) {
+        if (status == AnimationStatus.completed) {
+          animation.removeStatusListener(_routeAnimationListener!);
+          _routeAnimationListener = null;
+          _routeAnimation = null;
+          if (mounted) _nameFocus.requestFocus();
+        }
+      };
+      animation.addStatusListener(_routeAnimationListener!);
+    }
+  }
+
+  @override
   void dispose() {
+    if (_routeAnimation != null && _routeAnimationListener != null) {
+      _routeAnimation!.removeStatusListener(_routeAnimationListener!);
+    }
     _nameController.dispose();
     _rateController.dispose();
     for (final controller in _retainedRateControllers.values) {
@@ -513,7 +543,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final canSubmit =
         _nameController.text.trim().isNotEmpty &&
         !_loadingHistoricalCurrencies &&
@@ -542,9 +572,7 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
           )
         : null;
 
-    return AnimatedPadding(
-      duration: AppMotion.fast,
-      curve: AppMotion.standard,
+    return Padding(
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
@@ -584,7 +612,6 @@ class _CreateLedgerSheetState extends ConsumerState<CreateLedgerSheet> {
                             TextField(
                               controller: _nameController,
                               focusNode: _nameFocus,
-                              autofocus: widget.existingLedger == null,
                               textInputAction: TextInputAction.next,
                               decoration: const InputDecoration(
                                 labelText: '账本名称',

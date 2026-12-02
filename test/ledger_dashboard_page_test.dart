@@ -12,7 +12,7 @@ import 'package:simon_ledger_flutter/core/theme/app_theme.dart';
 import 'package:simon_ledger_flutter/features/ledgers/presentation/screens/ledger_dashboard_page.dart';
 
 void main() {
-  testWidgets('long ledger title stays centered between toolbar actions', (
+  testWidgets('long ledger title stays clear of toolbar actions', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -53,7 +53,10 @@ void main() {
       of: find.byType(AppBar),
       matching: find.text(ledger.name),
     );
-    expect(tester.getCenter(title).dx, closeTo(195, 0.5));
+    // 64px leading + 144px actions leaves a 102px title slot centered at 155.
+    expect(tester.getCenter(title).dx, closeTo(155, 0.5));
+    expect(tester.getRect(title).left, greaterThanOrEqualTo(64));
+    expect(tester.getRect(title).right, lessThanOrEqualTo(246));
     expect(find.byType(BackButton), findsOneWidget);
     expect(find.byTooltip('刷新'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -204,7 +207,7 @@ void main() {
       expect(find.text('outside'), findsNothing);
       expect(find.text('income'), findsNothing);
       expect(find.text('2025-01-02 23:59'), findsOneWidget);
-      await tester.tap(find.text('US\$ USD').first);
+      await tester.tap(find.text('USD').first);
       await tester.pumpAndSettle();
       expect(find.text('支出 USD 3.00 · 收入 USD 0.00'), findsOneWidget);
       expect(find.text('支出 (USD)'), findsOneWidget);

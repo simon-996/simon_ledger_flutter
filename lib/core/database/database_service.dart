@@ -38,6 +38,7 @@ class DatabaseService {
   static bool _storageBusy = false;
   static final _storageQueue = <void Function()>[];
   static final _storageZoneKey = Object();
+  static final Map<String, _CachedJsonList> _jsonCache = {};
 
   static void _drainStorageQueue() {
     if (_storageBusy || _storageQueue.isEmpty) return;
@@ -742,14 +743,50 @@ class DatabaseService {
   }) async {
     return exclusive(() async {
       if (ledgerUuids.isEmpty) return [];
-      final all = <TransactionRecord>[];
+      await _ensureReady();
+      final scopes = _visibleScopes();
+      final ledgersByScope = <LocalDataScope, List<Ledger>>{
+        for (final target in scopes) target: await _readLedgersForScope(target),
+      };
+      final ledgerSetByScope = <LocalDataScope, Set<String>>{};
+      final unmappedLedgers = <String>{};
       for (final ledgerUuid in ledgerUuids) {
-        all.addAll(
-          await getTransactionsForLedger(
-            ledgerUuid,
-            includeDeleted: includeDeleted,
-          ),
-        );
+        LocalDataScope? matchedScope;
+        for (final target in scopes.reversed) {
+          final ledgers = ledgersByScope[target]!;
+          if (ledgers.any(
+            (item) =>
+                item.uuid == ledgerUuid || item.syncedRemoteUuid == ledgerUuid,
+          )) {
+            matchedScope = target;
+            break;
+          }
+        }
+        if (matchedScope != null) {
+          ledgerSetByScope.putIfAbsent(matchedScope, () => {}).add(ledgerUuid);
+        } else {
+          unmappedLedgers.add(ledgerUuid);
+        }
+      }
+
+      final all = <TransactionRecord>[];
+      for (final entry in ledgerSetByScope.entries) {
+        final transactions = await _readTransactionsForScope(entry.key);
+        for (final transaction in transactions) {
+          if (!entry.value.contains(transaction.ledgerUuid)) continue;
+          if (includeDeleted || !transaction.isDeleted) {
+            all.add(transaction);
+          }
+        }
+      }
+      if (unmappedLedgers.isNotEmpty) {
+        final visible = await _visibleTransactions();
+        for (final transaction in visible) {
+          if (!unmappedLedgers.contains(transaction.ledgerUuid)) continue;
+          if (includeDeleted || !transaction.isDeleted) {
+            all.add(transaction);
+          }
+        }
       }
       all.sort((left, right) => right.createdAt.compareTo(left.createdAt));
       return all;
@@ -1037,9 +1074,18 @@ class DatabaseService {
   Future<List<Map<String, dynamic>>> _readJsonList(String key) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(key);
-    if (raw == null || raw.isEmpty) return [];
+    if (raw == null || raw.isEmpty) {
+      _jsonCache.remove(key);
+      return [];
+    }
+    final cached = _jsonCache[key];
+    if (cached != null && identical(cached.raw, raw)) {
+      return List<Map<String, dynamic>>.of(cached.rows);
+    }
     try {
-      return _decodeJsonList(raw, key);
+      final rows = _decodeJsonList(raw, key);
+      _jsonCache[key] = _CachedJsonList(raw, List.unmodifiable(rows));
+      return List<Map<String, dynamic>>.of(rows);
     } on FormatException catch (error) {
       final backup = prefs.getString('$key.backup');
       if (backup != null && backup.isNotEmpty) {
@@ -1081,13 +1127,20 @@ class DatabaseService {
       }
       final previous = prefs.getString(key);
       if (previous != null && previous.isNotEmpty) {
-        try {
-          // Only replace the backup with a known-good snapshot. A corrupted
-          // primary must not destroy the last recoverable copy.
-          _decodeJsonList(previous, key);
+        final cached = _jsonCache[key];
+        final alreadyValidated =
+            cached != null && identical(cached.raw, previous);
+        if (alreadyValidated) {
           await prefs.setString('$key.backup', previous);
-        } on FormatException {
-          // Keep the previous backup untouched.
+        } else {
+          try {
+            // Only replace the backup with a known-good snapshot. A corrupted
+            // primary must not destroy the last recoverable copy.
+            _decodeJsonList(previous, key);
+            await prefs.setString('$key.backup', previous);
+          } on FormatException {
+            // Keep the previous backup untouched.
+          }
         }
       }
       final encoded = jsonEncode(values);
@@ -1095,6 +1148,10 @@ class DatabaseService {
       if (!saved) {
         throw StateError('本地数据写入失败：$key');
       }
+      _jsonCache[key] = _CachedJsonList(
+        encoded,
+        List<Map<String, dynamic>>.unmodifiable(values),
+      );
     });
   }
 
@@ -1316,6 +1373,13 @@ class DatabaseService {
       'isDeleted': transaction.isDeleted,
     };
   }
+}
+
+class _CachedJsonList {
+  const _CachedJsonList(this.raw, this.rows);
+
+  final String raw;
+  final List<Map<String, dynamic>> rows;
 }
 
 class _Scoped<T> {

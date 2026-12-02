@@ -14,7 +14,7 @@ import 'package:simon_ledger_flutter/features/statistics/presentation/widgets/st
 
 void main() {
   testWidgets(
-    'daily trend ends today and default headers hide internal codes',
+    'monthly trend aggregates through today and default headers hide internal codes',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final database = DatabaseService();
@@ -61,12 +61,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final chart = tester.widget<LineChart>(find.byType(LineChart));
-      expect(chart.data.lineBarsData.single.spots.length, now.day);
-      expect(
-        chart.data.lineBarsData.single.spots.last.x,
-        (now.day - 1).toDouble(),
-      );
+      final chart = tester.widget<BarChart>(find.byType(BarChart));
+      expect(chart.data.barGroups.single.barRods.single.toY, 30);
+      expect(find.text('12月'), findsWidgets);
       expect(find.text(ledger.displayCode), findsNothing);
     },
   );
@@ -393,7 +390,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byType(LineChart), findsNothing);
+    expect(find.byType(BarChart), findsNothing);
     expect(find.text('再记一天，就能看到每日趋势。'), findsOneWidget);
   });
 
@@ -421,7 +418,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byType(LineChart), findsNothing);
+    expect(find.byType(BarChart), findsNothing);
     expect(find.text('统计币种 · CNY'), findsOneWidget);
     expect(find.text('这个时间段没有记录'), findsOneWidget);
   });

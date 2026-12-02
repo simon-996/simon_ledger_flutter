@@ -868,8 +868,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
       showDragHandle: false,
       isDismissible: false,
       enableDrag: false,
-      builder: (context) => AnimatedPadding(
-        duration: AppMotion.fast,
+      builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
@@ -1099,20 +1098,18 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        AppAnimatedEntry(
-                          child: _QuickEntryHeader(
-                            key: ValueKey(
-                              'quick-header-${selectedLedger?.uuid}-$_transactionType',
-                            ),
-                            ledgers: recordableLedgers,
-                            ledger: selectedLedger,
-                            peopleById: ledgerPeopleById,
-                            currencyCode: _selectedCurrency,
-                            highlight: _highlightLedgerSelector,
-                            onLedgerChanged: (ledgerUuid) {
-                              _switchSelectedLedger(ledgerUuid);
-                            },
+                        _QuickEntryHeader(
+                          key: ValueKey(
+                            'quick-header-${selectedLedger?.uuid}-$_transactionType',
                           ),
+                          ledgers: recordableLedgers,
+                          ledger: selectedLedger,
+                          peopleById: ledgerPeopleById,
+                          currencyCode: _selectedCurrency,
+                          highlight: _highlightLedgerSelector,
+                          onLedgerChanged: (ledgerUuid) {
+                            _switchSelectedLedger(ledgerUuid);
+                          },
                         ),
                         if (aiEligible &&
                             (aiCapability?.textAvailable == true ||
@@ -1149,114 +1146,106 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                           _BookkeepingSyncBanner(status: syncStatus!),
                         ],
                         const SizedBox(height: 14),
-                        AppAnimatedEntry(
-                          delay: const Duration(milliseconds: 60),
-                          child: _BookkeepingAmountPanel(
-                            key: _amountAnchor,
-                            errorText: _amountError,
-                            enabled: !_savingTransaction,
-                            selectedType: _transactionType,
-                            onTypeChanged: (type) {
-                              _setAndPersist(() {
-                                _transactionType = type;
-                                if (type == 1) {
-                                  _payerPersonUuid = null;
-                                } else if (type == 2) {
-                                  _splitMode = 'EQUAL';
-                                  _shareAmounts.clear();
-                                  _shareRatios.clear();
-                                  _selectedCategory = '结清';
-                                  _selectedPersonIds.remove(_payerPersonUuid);
-                                  if (_selectedPersonIds.length > 1) {
-                                    final first = _selectedPersonIds.first;
-                                    _selectedPersonIds
-                                      ..clear()
-                                      ..add(first);
-                                  }
-                                } else {
-                                  _selectedCategory = _currentCategories.first;
+                        _BookkeepingAmountPanel(
+                          key: _amountAnchor,
+                          errorText: _amountError,
+                          enabled: !_savingTransaction,
+                          selectedType: _transactionType,
+                          onTypeChanged: (type) {
+                            _setAndPersist(() {
+                              _transactionType = type;
+                              if (type == 1) {
+                                _payerPersonUuid = null;
+                              } else if (type == 2) {
+                                _splitMode = 'EQUAL';
+                                _shareAmounts.clear();
+                                _shareRatios.clear();
+                                _selectedCategory = '结清';
+                                _selectedPersonIds.remove(_payerPersonUuid);
+                                if (_selectedPersonIds.length > 1) {
+                                  final first = _selectedPersonIds.first;
+                                  _selectedPersonIds
+                                    ..clear()
+                                    ..add(first);
                                 }
-                              });
-                            },
-                            amountController: _amountController,
-                            amountFocusNode: _amountFocusNode,
-                            selectedCurrency: _selectedCurrency ?? 'CNY',
-                            currencies: currencyOptions,
-                            onCurrencyChanged: (currency) {
-                              _setAndPersist(
-                                () => _selectedCurrency = currency,
-                              );
-                            },
-                            onAmountChanged: (value) {
-                              _limitAmountPrecision(value);
-                              if (_usesCustomSplit &&
-                                  _splitMode == 'EXACT' &&
-                                  _shareAmounts.isEmpty) {
-                                final amount = double.tryParse(value);
-                                if (amount != null && amount > 0) {
-                                  _fillEqualAmountShares(
-                                    amount,
-                                    _selectedPersonIds.toList(),
-                                  );
-                                }
+                              } else {
+                                _selectedCategory = _currentCategories.first;
                               }
-                              setState(() {});
-                            },
-                          ),
+                            });
+                          },
+                          amountController: _amountController,
+                          amountFocusNode: _amountFocusNode,
+                          selectedCurrency: _selectedCurrency ?? 'CNY',
+                          currencies: currencyOptions,
+                          onCurrencyChanged: (currency) {
+                            _setAndPersist(
+                              () => _selectedCurrency = currency,
+                            );
+                          },
+                          onAmountChanged: (value) {
+                            _limitAmountPrecision(value);
+                            if (_usesCustomSplit &&
+                                _splitMode == 'EXACT' &&
+                                _shareAmounts.isEmpty) {
+                              final amount = double.tryParse(value);
+                              if (amount != null && amount > 0) {
+                                _fillEqualAmountShares(
+                                  amount,
+                                  _selectedPersonIds.toList(),
+                                );
+                              }
+                            }
+                            setState(() {});
+                          },
                         ),
                         const SizedBox(height: 14),
                         if (_transactionType != 2)
-                          AppAnimatedEntry(
-                            delay: const Duration(milliseconds: 120),
-                            child: AppSectionCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  AppAnimatedSwitcher(
-                                    child: AppSectionHeader(
-                                      key: ValueKey(
-                                        'category-header-$_transactionType',
-                                      ),
-                                      title: '分类',
-                                      trailing: IconButton(
-                                        key: const ValueKey('category-manage'),
-                                        tooltip: '管理自定义分类',
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: _manageCurrentCategories,
-                                        icon: const Icon(
-                                          Icons.tune_rounded,
-                                          size: 19,
-                                        ),
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AppAnimatedSwitcher(
+                                  child: AppSectionHeader(
+                                    key: ValueKey(
+                                      'category-header-$_transactionType',
+                                    ),
+                                    title: '分类',
+                                    trailing: IconButton(
+                                      key: const ValueKey('category-manage'),
+                                      tooltip: '管理自定义分类',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: _manageCurrentCategories,
+                                      icon: const Icon(
+                                        Icons.tune_rounded,
+                                        size: 19,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  CategorySelector(
-                                    key: _categoryAnchor,
-                                    categories: _currentCategories,
-                                    selectedCategory:
-                                        _selectedCategory ??
-                                        _currentCategories.first,
-                                    isIncome: _transactionType == 1,
-                                    onChanged: (category) {
-                                      _setAndPersist(
-                                        () => _selectedCategory = category,
-                                      );
-                                    },
-                                    onAddCategory: _addCurrentCategory,
-                                  ),
-                                  TransactionFieldError(
-                                    message: _categoryError,
-                                  ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 12),
+                                CategorySelector(
+                                  key: _categoryAnchor,
+                                  categories: _currentCategories,
+                                  selectedCategory:
+                                      _selectedCategory ??
+                                      _currentCategories.first,
+                                  isIncome: _transactionType == 1,
+                                  onChanged: (category) {
+                                    _setAndPersist(
+                                      () => _selectedCategory = category,
+                                    );
+                                  },
+                                  onAddCategory: _addCurrentCategory,
+                                ),
+                                TransactionFieldError(
+                                  message: _categoryError,
+                                ),
+                              ],
                             ),
                           ),
                         const SizedBox(height: 14),
                         if (selectedLedger != null)
-                          AppAnimatedEntry(
-                            delay: const Duration(milliseconds: 180),
-                            child: peopleAsyncValue.when(
+                          peopleAsyncValue.when(
                               loading: () => const AppSectionCard(
                                 child: Center(
                                   child: CircularProgressIndicator(),
@@ -1607,7 +1596,6 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                                 );
                               },
                             ),
-                          ),
                         if (selectedLedger != null) const SizedBox(height: 14),
                         TransactionDateControl(
                           date: _date,
@@ -1623,9 +1611,8 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                           },
                           onChanged: (date) => setState(() => _date = date),
                         ),
-                        AppAnimatedEntry(
+                        KeyedSubtree(
                           key: _noteAnchor,
-                          delay: const Duration(milliseconds: 220),
                           child: TextField(
                             enabled: !_savingTransaction,
                             controller: _noteController,
@@ -1687,9 +1674,7 @@ class _BookkeepingTabState extends ConsumerState<BookkeepingTab>
                   ),
                 ),
               ),
-              AnimatedPadding(
-                duration: AppMotion.fast,
-                curve: AppMotion.standard,
+              Padding(
                 padding: EdgeInsets.only(bottom: keyboardLift),
                 child: DecoratedBox(
                   decoration: BoxDecoration(

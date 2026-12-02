@@ -101,6 +101,7 @@ class AppGlassSurface extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.borderRadius = 28,
     this.blurSigma = 24,
+    this.enableBlur = false,
     this.tint,
     this.borderColor,
     this.showHighlight = true,
@@ -112,6 +113,7 @@ class AppGlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry margin;
   final double borderRadius;
   final double blurSigma;
+  final bool enableBlur;
   final Color? tint;
   final Color? borderColor;
   final bool showHighlight;
@@ -120,66 +122,84 @@ class AppGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
-    final colorScheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final baseTint = tint ?? (dark ? AppPalette.darkSurface : Colors.white);
     final highContrast = MediaQuery.highContrastOf(context);
+    final isRouteCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    final shouldBlur =
+        enableBlur && isRouteCurrent && !highContrast && blurSigma > 0;
+    final boxShadow = shadow
+        ? [
+            BoxShadow(
+              color: (dark ? Colors.black : AppPalette.content).withValues(
+                alpha: dark ? 0.24 : 0.08,
+              ),
+              blurRadius: 16,
+              spreadRadius: -6,
+              offset: const Offset(0, 8),
+            ),
+          ]
+        : null;
+    final resolvedBorderColor =
+        borderColor ??
+        (dark
+            ? AppPalette.darkCardBorder.withValues(alpha: 0.9)
+            : Colors.white.withValues(alpha: 0.92));
 
+    if (!shouldBlur) {
+      return Container(
+        margin: margin,
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              baseTint.withValues(
+                alpha: highContrast ? 0.96 : (dark ? 0.90 : 0.92),
+              ),
+              baseTint.withValues(
+                alpha: highContrast ? 0.96 : (dark ? 0.82 : 0.84),
+              ),
+            ],
+          ),
+          border: showHighlight || borderColor != null
+              ? Border.all(color: resolvedBorderColor, width: 1.0)
+              : null,
+          boxShadow: boxShadow,
+        ),
+        child: child,
+      );
+    }
+
+    final effectiveSigma = math.min(blurSigma, 10.0);
     return Container(
       margin: margin,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: shadow
-            ? [
-                BoxShadow(
-                  color: (dark ? Colors.black : AppPalette.content).withValues(
-                    alpha: dark ? 0.32 : 0.10,
-                  ),
-                  blurRadius: 32,
-                  spreadRadius: -10,
-                  offset: const Offset(0, 14),
-                ),
-                BoxShadow(
-                  color: colorScheme.primary.withValues(alpha: 0.05),
-                  blurRadius: 22,
-                  spreadRadius: -12,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
-      ),
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: boxShadow),
       child: ClipRRect(
         borderRadius: radius,
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          filter: ui.ImageFilter.blur(
+            sigmaX: effectiveSigma,
+            sigmaY: effectiveSigma,
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  baseTint.withValues(alpha: highContrast ? 0.94 : 0.56),
-                  baseTint.withValues(alpha: highContrast ? 0.94 : 0.34),
+                  baseTint.withValues(alpha: dark ? 0.62 : 0.68),
+                  baseTint.withValues(alpha: dark ? 0.42 : 0.48),
                 ],
               ),
               borderRadius: radius,
+              border: showHighlight || borderColor != null
+                  ? Border.all(color: resolvedBorderColor, width: 1.0)
+                  : null,
             ),
-            child: Stack(
-              children: [
-                if (showHighlight)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: AppSpecularRimPainter(
-                          borderRadius: borderRadius,
-                          borderColor: borderColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                Padding(padding: padding, child: child),
-              ],
-            ),
+            child: Padding(padding: padding, child: child),
           ),
         ),
       ),

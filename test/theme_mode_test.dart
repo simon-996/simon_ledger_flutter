@@ -27,7 +27,7 @@ void main() {
   test('dark theme uses the dark palette instead of light surfaces', () {
     final theme = AppTheme.darkTheme;
     expect(theme.brightness, Brightness.dark);
-    expect(theme.scaffoldBackgroundColor, Colors.transparent);
+    expect(theme.scaffoldBackgroundColor, AppPalette.darkBackdrop);
     expect(theme.canvasColor, const Color(0xFF0E1117));
     expect(theme.colorScheme.surface, const Color(0xFF161B24));
     expect(theme.colorScheme.onSurface, const Color(0xFFF3F5F9));

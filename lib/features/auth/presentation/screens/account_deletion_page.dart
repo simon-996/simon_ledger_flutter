@@ -6,6 +6,7 @@ import '../../../../core/models/account_deletion.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/repositories/auth_repository.dart';
 import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../../ledgers/presentation/providers/ledger_provider.dart';
 import '../../../ledgers/presentation/providers/ledger_stats_provider.dart';
 import '../providers/auth_provider.dart';
@@ -77,22 +78,25 @@ class _AccountDeletionPageState extends ConsumerState<AccountDeletionPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('注销云端账号')),
-      body: AppContentFrame(
-        child: _loading
-            ? const AppLoadingState(
-                title: '注销影响预览',
-                icon: Icons.person_off_outlined,
-              )
-            : _loadError != null
-            ? AppEmptyState(
-                icon: Icons.error_outline_rounded,
-                title: '预览加载失败',
-                message: _loadError!,
-                action: FilledButton(onPressed: _load, child: const Text('重试')),
-              )
-            : _buildBody(context, colorScheme),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('注销云端账号')),
+        body: AppContentFrame(
+          child: _loading
+              ? const AppLoadingState(
+                  title: '注销影响预览',
+                  icon: Icons.person_off_outlined,
+                )
+              : _loadError != null
+              ? AppEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: '预览加载失败',
+                  message: _loadError!,
+                  action: FilledButton(onPressed: _load, child: const Text('重试')),
+                )
+              : _buildBody(context, colorScheme),
+        ),
       ),
     );
   }

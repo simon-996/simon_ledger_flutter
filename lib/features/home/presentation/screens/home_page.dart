@@ -13,6 +13,7 @@ import '../../../../core/preferences/onboarding_preference.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_components.dart';
 import '../../../../core/widgets/app_floating_tab_bar.dart';
+import '../../../../core/widgets/app_glass.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/widgets/account_tab.dart';
 import '../../../conflicts/presentation/screens/conflict_center_page.dart';
@@ -48,7 +49,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   bool _pageMotionLocked = false;
   bool _checkingOnboarding = false;
   bool _onboardingShown = false;
-  bool _navigationVisible = true;
+  final ValueNotifier<bool> _navigationVisible = ValueNotifier<bool>(true);
 
   static const _destinations = [
     AppTabDestination(icon: CupertinoIcons.square_list, label: '记账'),
@@ -72,6 +73,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ..removeListener(_syncPageProgress)
       ..dispose();
     _pageProgress.dispose();
+    _navigationVisible.dispose();
     super.dispose();
   }
 
@@ -104,8 +106,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _setNavigationVisible(bool visible) {
-    if (!mounted || _navigationVisible == visible) return;
-    setState(() => _navigationVisible = visible);
+    if (!mounted || _navigationVisible.value == visible) return;
+    _navigationVisible.value = visible;
   }
 
   void _selectTab(int index) {
@@ -113,9 +115,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (index != 0) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
+    _navigationVisible.value = true;
     setState(() {
       _currentIndex = index;
-      _navigationVisible = true;
     });
     _moveToPage(index);
   }
@@ -126,9 +128,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (index != 0) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
+    _navigationVisible.value = true;
     setState(() {
       _currentIndex = index;
-      _navigationVisible = true;
     });
   }
 
@@ -169,21 +171,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     // 监听 Provider
     final ledgersAsyncValue = ref.watch(ledgerProvider);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final hideNavigationForKeyboard = keyboardVisible && _currentIndex != 0;
     final conflictCount = ref.watch(conflictCountProvider);
-    final showLedgerFabCandidate =
-        _currentIndex == 1 &&
-        !hideNavigationForKeyboard &&
-        ledgersAsyncValue.value?.isNotEmpty == true;
+    final hasLedgers = ledgersAsyncValue.value?.isNotEmpty == true;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppTheme.navigationBreakpoint;
-        final showLedgerFab = showLedgerFabCandidate && !wide;
 
-        return Scaffold(
-          resizeToAvoidBottomInset: false,
+        return AppBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            resizeToAvoidBottomInset: false,
           extendBody: !wide,
           body: SafeArea(
             top: true,
@@ -198,46 +196,51 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onSelected: _selectTab,
                   ),
                 Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: _handleScrollNotification,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppTheme.contentMaxWidth,
-                        ),
-                        child: Column(
-                          children: [
-                            if (conflictCount > 0)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppTheme.pagePadding,
-                                  10,
-                                  AppTheme.pagePadding,
-                                  2,
-                                ),
-                                child: ConflictNoticeBanner(
-                                  count: conflictCount,
-                                  onTap: _openConflictCenter,
-                                ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppTheme.contentMaxWidth,
+                      ),
+                      child: Column(
+                        children: [
+                          if (conflictCount > 0)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppTheme.pagePadding,
+                                10,
+                                AppTheme.pagePadding,
+                                2,
                               ),
-                            Expanded(
-                              child: Listener(
-                                onPointerDown: (_) => _unlockPageMotion(),
-                                child: PageView.builder(
-                                  key: const ValueKey('home-tab-pager'),
-                                  controller: _pageController,
-                                  physics: wide
-                                      ? const NeverScrollableScrollPhysics()
-                                      : const PageScrollPhysics(
-                                          parent: BouncingScrollPhysics(),
-                                        ),
-                                  onPageChanged: _handlePageChanged,
-                                  itemCount: _destinations.length,
-                                  itemBuilder: (context, index) {
-                                    return _TabPageMotion(
-                                      controller: _pageController,
-                                      index: index,
+                              child: ConflictNoticeBanner(
+                                count: conflictCount,
+                                onTap: _openConflictCenter,
+                              ),
+                            ),
+                          Expanded(
+                            child: Listener(
+                              onPointerDown: (_) => _unlockPageMotion(),
+                              child: PageView.builder(
+                                key: const ValueKey('home-tab-pager'),
+                                controller: _pageController,
+                                physics: wide
+                                    ? const NeverScrollableScrollPhysics()
+                                    : const PageScrollPhysics(
+                                        parent: BouncingScrollPhysics(),
+                                      ),
+                                onPageChanged: _handlePageChanged,
+                                itemCount: _destinations.length,
+                                itemBuilder: (context, index) {
+                                  return _TabPageMotion(
+                                    controller: _pageController,
+                                    index: index,
+                                    child: NotificationListener<ScrollNotification>(
+                                      onNotification: (notification) {
+                                        if (index != _currentIndex) return false;
+                                        return _handleScrollNotification(
+                                          notification,
+                                        );
+                                      },
                                       child: _KeepAliveTabPage(
                                         key: ValueKey('home-tab-page-$index'),
                                         child: _buildTabPage(
@@ -246,13 +249,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                                           wide: wide,
                                         ),
                                       ),
-                                    );
-                                  },
-                                ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -260,35 +263,63 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
             ),
           ),
-          floatingActionButton: AnimatedSwitcher(
-            duration: AppMotion.normal,
-            switchInCurve: AppMotion.emphasized,
-            switchOutCurve: AppMotion.standard,
-            transitionBuilder: (child, animation) {
-              return ScaleTransition(
-                scale: animation,
-                child: FadeTransition(opacity: animation, child: child),
+          floatingActionButton: Builder(
+            builder: (context) {
+              final hideForKeyboard =
+                  MediaQuery.viewInsetsOf(context).bottom > 0 &&
+                  _currentIndex != 0;
+              final showLedgerFab =
+                  _currentIndex == 1 &&
+                  !hideForKeyboard &&
+                  hasLedgers &&
+                  !wide;
+              return AnimatedSwitcher(
+                duration: AppMotion.normal,
+                switchInCurve: AppMotion.emphasized,
+                switchOutCurve: AppMotion.standard,
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  );
+                },
+                child: showLedgerFab
+                    ? FloatingActionButton.extended(
+                        key: const ValueKey('ledger-fab'),
+                        onPressed: _openCreateLedger,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('新建账本'),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('empty-fab')),
               );
             },
-            child: showLedgerFab
-                ? FloatingActionButton.extended(
-                    key: const ValueKey('ledger-fab'),
-                    onPressed: _openCreateLedger,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('新建账本'),
-                  )
-                : const SizedBox.shrink(key: ValueKey('empty-fab')),
           ),
-          bottomNavigationBar: hideNavigationForKeyboard || wide
+          bottomNavigationBar: wide
               ? const SizedBox.shrink()
-              : AppFloatingTabBar(
-                  key: const ValueKey('home-navigation-bar'),
-                  selectedIndex: _currentIndex,
-                  selectionProgress: _pageProgress,
-                  destinations: _destinations,
-                  onSelected: _selectTab,
-                  visible: _navigationVisible,
+              : Builder(
+                  builder: (context) {
+                    final hideForKeyboard =
+                        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+                        _currentIndex != 0;
+                    if (hideForKeyboard) {
+                      return const SizedBox.shrink();
+                    }
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: _navigationVisible,
+                      builder: (context, visible, _) {
+                        return AppFloatingTabBar(
+                          key: const ValueKey('home-navigation-bar'),
+                          selectedIndex: _currentIndex,
+                          selectionProgress: _pageProgress,
+                          destinations: _destinations,
+                          onSelected: _selectTab,
+                          visible: visible,
+                        );
+                      },
+                    );
+                  },
                 ),
+          ),
         );
       },
     );
@@ -461,9 +492,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       if (returnToBookkeeping && mounted) {
         await LastSelectedLedgerPreference.setUuid(newLedger.uuid);
         if (mounted) {
+          _navigationVisible.value = true;
           setState(() {
             _currentIndex = 0;
-            _navigationVisible = true;
             _bookkeepingRevision += 1;
           });
           _moveToPage(0);
@@ -812,15 +843,12 @@ class _TabPageMotion extends StatelessWidget {
             : controller.initialPage.toDouble();
         final delta = (current - index).clamp(-1.0, 1.0);
         final distance = delta.abs();
-        final opacity = 1 - distance * 0.06;
-        final scale = 1 - distance * 0.012;
+        final scale = distance < 0.001 ? 1.0 : 1 - distance * 0.012;
+        final offset = distance < 0.001 ? Offset.zero : Offset(delta * 20, 0);
 
         return Transform.translate(
-          offset: Offset(delta * 20, 0),
-          child: Opacity(
-            opacity: opacity,
-            child: Transform.scale(scale: scale, child: child),
-          ),
+          offset: offset,
+          child: Transform.scale(scale: scale, child: child),
         );
       },
     );
